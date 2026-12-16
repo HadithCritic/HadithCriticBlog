@@ -7,7 +7,6 @@ test('research platform links stay usable without horizontal page overflow', asy
     await page.goto('/');
     const links = [
       page.locator('#corpus a[href="/hadith/"]').first(),
-      page.locator('#narrators a[href="/projects/rijal/"]').first(),
       page.locator('#tafsir a[href="/projects/tafsir/"]').first(),
       page.locator('#tarikh a[href="/projects/history/"]').first(),
     ];

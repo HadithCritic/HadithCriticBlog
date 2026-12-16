@@ -227,7 +227,7 @@ function reportMarkup(record, group, config, total, source, prepared) {
     const en = node.en || '';
     const english = formatText(en) || '<span class="role">English form not separately aligned</span>';
     const label = node.role_label ? `<span class="role">${esc(node.role_label)}</span>` : earliest && index === 0 ? '<span class="role">Earliest transmitter</span>' : '';
-    // The source's narrator id stays on the item; nothing reads it until the rijal register is rebuilt.
+    // The source's narrator id stays on the item as source data; nothing on the site reads it.
     const narratorId = node.narrator_id != null && node.narrator_id !== '' ? ` data-narrator-id="${esc(node.narrator_id)}"` : '';
     return `<li${narratorId}><span class="chain-step">${String(index + 1).padStart(2, '0')}</span><span class="chain-en">${english}${label}</span><span class="chain-ar" lang="ar" dir="rtl">${formatText(node.ar || '')}</span></li>`;
   };

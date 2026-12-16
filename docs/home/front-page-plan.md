@@ -22,13 +22,12 @@ Decisions so far (2026-11-13):
 | 1 | Method | dark panel | Five-station research pipeline | static, links to each tool |
 | 2 | Studies | dark | Category tabs over lead study and rows | `articles` collection |
 | 3 | Hadith corpus | parchment | Compiler map, facing-text card | `hadith-compilers.ts`, `hadith-library.ts`, `collection-catalogue.ts` |
-| 4 | Narrators | dark | Generation ladder and a biography card | `src/data/rijal/taqrib/` |
-| 5 | Tafsir | dark | Verse layers and a surah coverage grid | `tafsir-coverage.json`, `tafsir-library.ts` |
-| 6 | Tārīkh | parchment | Chronology rail by author death date | `history.ts` |
-| 7 | Resources | dark | Shelf of covers and the GitBook band | `resources.astro` lists (moved to data) |
-| 8 | YouTube | dark | Channel figures, featured lecture, rail | `youtube-meta.json` |
-| 9 | Open source | parchment | Setup card with tabs, repository tree | repo layout, `src/data/hadith/json/` |
-| 10 | Subscribe | photo | Existing closing form | none |
+| 4 | Tafsir | dark | Verse layers and a surah coverage grid | `tafsir-coverage.json`, `tafsir-library.ts` |
+| 5 | Tārīkh | parchment | Chronology rail by author death date | `history.ts` |
+| 6 | Resources | dark | Shelf of covers and the GitBook band | `resources.astro` lists (moved to data) |
+| 7 | YouTube | dark | Channel figures, featured lecture, rail | `youtube-meta.json` |
+| 8 | Open source | parchment | Setup card with tabs, repository tree | repo layout, `src/data/hadith/json/` |
+| 9 | Subscribe | photo | Existing closing form | none |
 
 ## 0. Hero
 

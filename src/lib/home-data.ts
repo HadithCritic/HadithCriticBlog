@@ -8,12 +8,10 @@ import { compilerFor } from './hadith-compilers';
 import { medallionThumbFor } from './hadith-art';
 import { libraryWorks, surahPageHref } from '../data/tafsir/tafsir-library';
 import tafsirCoverage from '../data/tafsir/tafsir-coverage.json';
-import taqribReport from '../data/rijal/taqrib/report.json';
 import { firstByKey, requireCount } from './home-data-core';
 import { compilerMap, featuredNarration, type CompilerMapFigure, type NarrationFigure } from './home-corpus';
 import { historyChronology, type ChronologyFigure } from './home-history';
 import { surahCoverage, verseLayers, type CoverageFigure, type VerseLayersFigure } from './home-tafsir';
-import { featuredBiography, generationLadder, type BiographyFigure, type LadderFigure } from './home-narrators';
 import { studyTabs, type StudyTab } from './home-studies';
 import { resourcesFigure, type ResourcesFigure } from './home-resources';
 import { youtubeFigure, type YoutubeFigure } from './home-youtube';
@@ -45,7 +43,6 @@ export interface HomeData {
   studies: { all: Study[]; tabs: StudyTab[] };
   hadith: { narrations: number; collections: number };
   corpus: { map: CompilerMapFigure; narration: NarrationFigure };
-  narrators: { biographies: number; generations: number; crossReferences: number; ladder: LadderFigure; biography: BiographyFigure };
   tafsir: { works: TafsirWorkFigure[]; layers: VerseLayersFigure; coverage: CoverageFigure };
   history: { chronology: ChronologyFigure };
   resources: ResourcesFigure;
@@ -94,8 +91,6 @@ export async function loadHomeData(): Promise<HomeData> {
 
   const works = tafsirWorks();
   const narrations = requireCount('hadith narrations', LIBRARY_NARRATIONS);
-  const biographies = requireCount('narrator biographies', taqribReport.narrators);
-  const generations = Object.keys(taqribReport.by_rank).filter((rank) => rank !== 'null').length;
 
   return {
     hero: {
@@ -110,13 +105,6 @@ export async function loadHomeData(): Promise<HomeData> {
       collections: requireCount('hadith collections', LIBRARY_COLLECTIONS.length),
     },
     corpus: { map: compilerMap(), narration: featuredNarration() },
-    narrators: {
-      biographies,
-      generations: requireCount('narrator generations', generations),
-      crossReferences: requireCount('narrator cross-references', taqribReport.aliases),
-      ladder: generationLadder(),
-      biography: featuredBiography(),
-    },
     tafsir: { works, layers: await verseLayers(), coverage: surahCoverage() },
     history: { chronology: historyChronology() },
     resources: resourcesFigure(),

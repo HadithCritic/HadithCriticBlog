@@ -8,7 +8,7 @@ test('homepage presents the research method, recent studies and platform links',
   await expect(page.locator('#latest .home-lead')).toHaveCount(5);
   await expect(page.locator('#latest .home-lead').first()).toBeVisible();
   await expect(page.locator('.home-rows .home-row').first()).toBeVisible();
-  for (const [section, href] of [['corpus', '/hadith/'], ['narrators', '/projects/rijal/'], ['tafsir', '/projects/tafsir/'], ['tarikh', '/projects/history/']]) {
+  for (const [section, href] of [['corpus', '/hadith/'], ['tafsir', '/projects/tafsir/'], ['tarikh', '/projects/history/']]) {
     await expect(page.locator(`#${section} a[href="${href}"]`).first()).toBeVisible();
   }
 });
