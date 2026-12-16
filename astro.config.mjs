@@ -24,9 +24,6 @@ const DEP_SCAN_ENTRIES = ['src/**/*.{astro,ts,tsx,js,mjs}'];
 // picking up the shared config.
 export default defineConfig({
   site: 'https://hadithcriticblog.com',
-  server: {
-    host: true
-  },
   adapter: cloudflare({
     configPath: './wrangler.jsonc',
     remoteBindings: useRemoteBindings,
