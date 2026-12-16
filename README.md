@@ -14,7 +14,7 @@ Designed for high performance, readability, and rich interactivity, the blog ble
 
 - **Hadith collections**: early compilations in facing Arabic and English, each built from editable HTML in `src/data/hadith/pages/`, with no authenticity gradings stored or shown. Under `/hadith`.
 - **Articles**: statically generated MDX with custom components like `IsnadDiagram`, `IsnadDilemmaVisual` and `HifzGame` embedded directly into the prose.
-- **Search**: [Pagefind](https://pagefind.app/) over the articles, client-side and built at deploy time.
+- **Search**: a client-side search over the articles, read from `/search-index.json`, which the build generates from the article collection.
 - **No client hydration**: not one `client:*` directive. Every page is HTML with hand-written vanilla `<script>` where needed.
 
 ---
@@ -23,16 +23,16 @@ Designed for high performance, readability, and rich interactivity, the blog ble
 
 - **Framework**: [Astro 7](https://astro.build). Every page is prerendered; only `/api/subscribe` runs on demand.
 - **Content Formatting**: MDX (`@astrojs/mdx`)
-- **Search**: [Pagefind](https://pagefind.app/) for articles
+- **Search**: `/search-index.json`, built from the article collection (`src/pages/search-index.json.ts`)
 - **Deployment**: **Cloudflare Workers** via the `@astrojs/cloudflare` adapter and `wrangler.jsonc`.
 
 ### Where the docs are
 
 | File                                                              | What it answers                                                                                                            |
 | :---------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------- |
-| **[DESIGN.md](DESIGN.md)**                                   | The authority on anything visual. Enforced at build time by`npm run test:design`.                                        |
+| **[scripts/site/design-audit.mjs](scripts/site/design-audit.mjs)**, **[check-contrast.mjs](scripts/site/check-contrast.mjs)** | The visual conventions, enforced at build time by `npm run test:design`.                                   |
 | **[CLAUDE.md](CLAUDE.md)**, **[AGENTS.md](AGENTS.md)**  | Working notes and the traps that have cost real time.                                                                      |
-| **[docs/COMPONENT-GUIDE.md](docs/COMPONENT-GUIDE.md)**       | The MDX components available inside an article.                                                                            |
+| **[src/components/article/](src/components/article/)**       | The MDX components available inside an article.                                                                            |
 
 ---
 
@@ -126,19 +126,17 @@ The first visit to a route can take longer while Astro compiles it. Give the ter
 | Command                                                     | Action                                                                                                   |
 | :---------------------------------------------------------- | :------------------------------------------------------------------------------------------------------- |
 | `npm run dev`                                             | Start the Astro development server at`http://127.0.0.1:4321`                                           |
-| `npm run build`                                           | Build the site to`./dist/` and generate the Pagefind search index                                      |
+| `npm run build`                                           | Build the site to `./dist/`                                                                              |
 | `npm run preview`                                         | Preview the production build locally at`http://127.0.0.1:4321` (required to test search functionality) |
 | `npm run check`                                           | Astro and TypeScript type check                                                                          |
-| `npm run validate`                                        | Full suite: footnote lint, unit tests, Arabic normalization, type check, design audit, build             |
+| `npm run validate`                                        | Full suite: footnote lint, unit tests, tafsir tests, type check, design audit, build                     |
 | `npm run lint:footnotes`                                  | Footnote structure lint across the articles                                                              |
-| `npm run test:design`                                     | Enforce the conventions in DESIGN.md                                                                     |
-| `npm run test:subscribe`                                  | Unit tests for the subscriber signup integration                                                          |
-| `npm run test:normalize`                                  | Arabic normalization and formatting                                                                      |
+| `npm run test:design`                                     | Enforce the visual conventions in `design-audit.mjs` and the contrast check                              |
+| `npm run test:lib`                                        | Every unit test in `src/lib/tests` (subscribe, normalization, research graph, home, collections)          |
+| `npm run test:normalize`                                  | Arabic normalization and formatting only (a subset of `test:lib`)                                        |
 | `npm run test:e2e`                                        | The full Playwright suite                                                                                |
 | `npm run build:e2e`                                       | Build with draft articles included, which the end-to-end run needs                                       |
 | `npm run build:og`                                        | Regenerate the Open Graph card images                                                                    |
-
-*Search Note*: The Pagefind index is only generated during the build process. To test the full search feature locally, run `npm run build` followed by `npm run preview`.
 
 ---
 
@@ -158,8 +156,7 @@ The `scripts/` directory holds the data pipelines and audits.
 | `build-og-images.mjs`                                                                                                                                        | Generates the Open Graph card images with Satori.                                                                                                                             |
 | `build-quran-data.cjs`                                                                                                                                       | Generates Quranic verse JSON data for quick citations within blog articles.                                                                                                   |
 | `optimize-images.cjs`                                                                                                                                        | Converts heavy PNG/JPG files in`public/` to optimized WebP.                                                                                                                 |
-| `test-search.mjs`                                                                                                                                            | Runs end-to-end queries against the compiled Pagefind search index.                                                                                                           |
-| `design-audit.mjs`, `check-contrast.mjs`                                                                                                                   | Enforce DESIGN.md and WCAG AA at build time.                                                                                                                                  |
+| `design-audit.mjs`, `check-contrast.mjs`                                                                                                                   | Enforce the visual conventions and WCAG AA at build time.                                                                                                                     |
 | `lint-footnotes.mjs`                                                                                                                                         | Footnote structure lint across the articles.                                                                                                                                  |
 
 ---
