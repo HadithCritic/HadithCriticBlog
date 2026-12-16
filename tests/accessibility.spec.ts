@@ -16,7 +16,7 @@ test('reduced motion keeps archive content visible', async ({ page }) => {
   await expect(page.locator('.bi-row').first()).toBeVisible();
 });
 
-test('production Pagefind returns an article result', async ({ page }) => {
+test('site search returns an article result', async ({ page }) => {
   await page.goto('/');
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+K' : 'Control+K');
   await page.locator('[data-search-input]').fill('Bedouins');

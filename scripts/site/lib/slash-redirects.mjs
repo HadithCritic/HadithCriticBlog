@@ -138,7 +138,7 @@ export function slashRedirects() {
         for (const [pattern, members] of families) {
           const regExp = sourceRegExp(pattern);
           // A pattern needs a literal first segment; `/:a` would catch every
-          // top-level file the build or Pagefind writes later.
+          // top-level file the build writes later.
           const collidesWith = pattern.startsWith('/:') ? 'every top-level path'
             : otherFiles.find((file) => regExp.test(file))
               ?? onDemandProbes.find(({ probe }) => regExp.test(probe))?.route;
