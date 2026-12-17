@@ -138,26 +138,23 @@ test('project navigation reaches the archive on desktop and mobile', async ({ pa
   await expect(page).toHaveURL(/\/projects\/history\/$/);
 });
 
-for (const theme of ['dark', 'light']) {
-  test(`the archive remains readable across phone, tablet and desktop widths in ${theme}`, async ({ page }) => {
-    await page.addInitScript(value => localStorage.setItem('theme', value), theme);
-    for (const width of [320, 375, 414, 768, 1024, 1440, 1920]) {
-      await page.setViewportSize({ width, height: 950 });
-      await page.goto(route);
-      await page.evaluate(async () => { await document.fonts.ready; });
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}: page overflow`).toBe(true);
-      const outOfBounds = await page.locator('.history-hero__copy, .history-source, .history-closing').evaluateAll(nodes => nodes.some(node => {
-        const box = node.getBoundingClientRect();
-        return box.left < -1 || box.right > innerWidth + 1;
-      }));
-      expect(outOfBounds, `${width}: content clipping`).toBe(false);
-      const wraps = await page.locator('.history-hero__actions a, .history-text-link').evaluateAll(nodes => nodes.some(node => {
-        const range = document.createRange(); range.selectNodeContents(node);
-        const rects = [...range.getClientRects()].filter(rect => rect.width > 0 && rect.height > 0);
-        return rects.some(rect => Math.abs(rect.top - rects[0].top) > 4);
-      }));
-      expect(wraps, `${width}: wrapped action text`).toBe(false);
-      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    }
-  });
-}
+test('the archive remains readable across phone, tablet and desktop widths', async ({ page }) => {
+  for (const width of [320, 375, 414, 768, 1024, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 950 });
+    await page.goto(route);
+    await page.evaluate(async () => { await document.fonts.ready; });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}: page overflow`).toBe(true);
+    const outOfBounds = await page.locator('.history-hero__copy, .history-source, .history-closing').evaluateAll(nodes => nodes.some(node => {
+      const box = node.getBoundingClientRect();
+      return box.left < -1 || box.right > innerWidth + 1;
+    }));
+    expect(outOfBounds, `${width}: content clipping`).toBe(false);
+    const wraps = await page.locator('.history-hero__actions a, .history-text-link').evaluateAll(nodes => nodes.some(node => {
+      const range = document.createRange(); range.selectNodeContents(node);
+      const rects = [...range.getClientRects()].filter(rect => rect.width > 0 && rect.height > 0);
+      return rects.some(rect => Math.abs(rect.top - rects[0].top) > 4);
+    }));
+    expect(wraps, `${width}: wrapped action text`).toBe(false);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  }
+});

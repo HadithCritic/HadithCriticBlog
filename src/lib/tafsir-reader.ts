@@ -32,7 +32,6 @@ export function initReader() {
   const reader = document.querySelector<HTMLElement>('[data-reader]');
   if (!reader) return;
   const all = <T extends Element>(selector: string) => [...reader.querySelectorAll<T>(selector)];
-  const html = document.documentElement;
 
   /* ── Toast ── */
   const toastEl = reader.querySelector<HTMLElement>('[data-toast]');
@@ -67,23 +66,6 @@ export function initReader() {
   };
   setHighlights(store.get(HIGHLIGHT_KEY) !== 'off');
   all<HTMLInputElement>('[data-highlights-switch]').forEach((s) => s.addEventListener('change', () => setHighlights(s.checked)));
-
-  /* ── Dark reading mode: the site theme ── */
-  const syncDark = () => all<HTMLInputElement>('[data-dark-switch]').forEach((s) => (s.checked = html.dataset.theme !== 'light'));
-  syncDark();
-  new MutationObserver(syncDark).observe(html, { attributes: true, attributeFilter: ['data-theme'] });
-  all<HTMLInputElement>('[data-dark-switch]').forEach((s) =>
-    s.addEventListener('change', () => {
-      const want = s.checked ? 'dark' : 'light';
-      if ((html.dataset.theme === 'light' ? 'light' : 'dark') === want) return;
-      const toggle = document.querySelector<HTMLButtonElement>('#themeToggle');
-      if (toggle) toggle.click();
-      else {
-        html.dataset.theme = want;
-        store.set('theme', want);
-      }
-    }),
-  );
 
   /* ── Focus mode and print ── */
   reader.querySelector<HTMLButtonElement>('[data-focus-toggle]')?.addEventListener('click', (event) => {

@@ -21,8 +21,7 @@
  * Usage, against a running dev server:
  *
  *   npm run dev
- *   node scripts/site/check-contrast.mjs                 # both themes, key routes
- *   node scripts/site/check-contrast.mjs --theme light   # one theme
+ *   node scripts/site/check-contrast.mjs                 # key routes
  *   node scripts/site/check-contrast.mjs --all-articles  # every article too
  *   node scripts/site/check-contrast.mjs --route /x      # one route
  *   node scripts/site/check-contrast.mjs --json          # composited bg and DOM path
@@ -39,8 +38,6 @@ import path from 'node:path';
 
 const BASE = process.env.BASE_URL || 'http://127.0.0.1:4321';
 const args = process.argv.slice(2);
-const themeArg = args.includes('--theme') ? args[args.indexOf('--theme') + 1] : null;
-const THEMES = themeArg ? [themeArg] : ['dark', 'light'];
 const ALL_ARTICLES = args.includes('--all-articles');
 const JSON_OUT = args.includes('--json');
 /* Most of the project pages hold their notes, sources and commentaries in closed
@@ -286,16 +283,8 @@ const browser = await chromium.launch();
 let failures = 0;
 const report = [];
 
-for (const theme of THEMES) {
-  // The theme has to be in localStorage before the document runs, because
-  // BaseLayout applies data-theme from it in an inline script before paint.
-  // Setting the attribute after load measured whichever theme the previous
-  // pass had left behind and reported every colour inverted, which invented a
-  // 1.31:1 failure for a wordmark that actually sits at 16.14:1.
+{
   const context = await browser.newContext({ viewport: { width: VIEWPORT_WIDTH, height: 900 } });
-  await context.addInitScript((t) => {
-    try { localStorage.setItem('theme', t); } catch {}
-  }, theme);
   const page = await context.newPage();
 
   for (const route of routes) {
@@ -311,11 +300,6 @@ for (const theme of THEMES) {
       failures += 1;
       continue;
     }
-    const applied = await page.evaluate(() => document.documentElement.getAttribute('data-theme'));
-    if (applied !== theme) {
-      process.stdout.write(`  warn: ${route} rendered as ${applied}, expected ${theme}
-`);
-    }
     if (OPEN_DETAILS) {
       await page.evaluate(() => document.querySelectorAll('details').forEach((element) => { element.open = true; }));
       await settle(page);
@@ -323,10 +307,10 @@ for (const theme of THEMES) {
     const { bad, indeterminate } = await page.evaluate(PROBE);
     if (bad.length) {
       failures += bad.length;
-      report.push({ theme, route, bad });
+      report.push({ route, bad });
       if (JSON_OUT) continue;
       process.stdout.write(`
-${theme.padEnd(5)} ${route}  ${bad.length} failing (${indeterminate} on gradients, not measurable)
+${route}  ${bad.length} failing (${indeterminate} on gradients, not measurable)
 `);
       for (const b of bad.slice(0, 8)) {
         process.stdout.write(`    ${String(b.got).padStart(5)} (needs ${b.need})  ${b.sel.padEnd(42)} ${b.color}
@@ -346,7 +330,7 @@ if (JSON_OUT) {
 }
 process.stdout.write(
   `
-${failures} contrast failure(s) across ${routes.length} route(s) x ${THEMES.length} theme(s)
+${failures} contrast failure(s) across ${routes.length} route(s)
 `
 );
 process.exit(failures ? 1 : 0);

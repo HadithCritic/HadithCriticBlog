@@ -23,20 +23,14 @@ test('site search returns an article result', async ({ page }) => {
   await expect(page.locator('[data-search-results] a').first()).toBeVisible({ timeout: 10_000 });
 });
 
-test('dark theme is the default and switching works when browser storage is disabled', async ({ page }) => {
+test('the site is always dark and has no theme switch', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.emulateMedia({ colorScheme: 'light' });
-  await page.addInitScript(() => {
-    for (const method of ['getItem', 'setItem']) {
-      Object.defineProperty(Storage.prototype, method, { value: () => { throw new DOMException('Storage disabled', 'SecurityError'); } });
-    }
-  });
+  // A choice saved while the site still had a light theme is ignored.
+  await page.addInitScript(() => localStorage.setItem('theme', 'light'));
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  const toggle = page.locator('#themeToggle');
-  await toggle.click();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('#themeToggle')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
