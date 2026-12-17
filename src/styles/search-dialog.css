@@ -1,7 +1,12 @@
-/* Site search. A quiet command palette: one field, a row of category
-   filters, then either the starting view (destinations and suggested
-   searches) or a list of results. Results are built in the browser, so
-   these rules are global rather than scoped to the component.
+/* Site search, drawn in the front page's section language (HomeSection,
+   StudiesTabs): a gold kicker with its rule, a query line set in the display
+   face, category pills that carry a count, and studies as a lead card over
+   framed rows with a category rule that slides in on the left.
+
+   The dialog re-maps the site's color tokens the way the dark HomeSection
+   tone does. Everything inside reads --hc-* and --sd-*, never a raw color.
+   Results are built in the browser, so these rules are global rather than
+   scoped to the component.
 
    html.has-modal is shared with the subscribe dialog and stops the page
    scrolling behind either one. */
@@ -10,51 +15,75 @@ html.has-modal {
   overflow: hidden;
 }
 
+/* ── Tones ───────────────────────────────────────────────────── */
+
 .search-dialog {
-  --sd-surface: var(--hc-surface-1);
-  --sd-raised: color-mix(in srgb, var(--hc-text-primary) 6%, transparent);
-  --sd-line: color-mix(in srgb, var(--hc-text-primary) 10%, transparent);
-  --sd-shadow: 0 32px 90px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  --hc-surface-0: #141413;
+  --hc-surface-1: #1d1d1b;
+  --hc-text-primary: var(--hc-fixed-parchment);
+  --hc-text-secondary: #c1bfb6;
+  --hc-text-tertiary: #a29f96;
+  --hc-gold: #dfc17d;
+  --cat-history-text: var(--hc-fixed-category-history);
+  --cat-prophecies-text: var(--hc-fixed-category-prophecies);
+  --cat-theology-text: var(--hc-fixed-category-theology);
+  --cat-philosophy-text: var(--hc-fixed-category-philosophy);
+  --sd-bg: #141413;
+  --sd-glow: radial-gradient(ellipse at 88% 0%, rgba(216, 189, 131, 0.1), transparent 46%);
+  --sd-card: #1d1d1b;
+  --sd-card-hover: #242421;
+  --sd-line: rgba(255, 255, 255, 0.1);
+  --sd-line-strong: rgba(255, 255, 255, 0.2);
+  --sd-edge: rgba(255, 255, 255, 0.08);
+  --sd-shadow: 0 40px 110px -30px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.05);
+  --sd-backdrop: rgba(8, 8, 8, 0.62);
+  --sd-mark: #5a4c2c;
+  --sd-mark-text: #fff8e8;
+  --sd-mark-rule: #e8c878;
+}
+
+/* ── Frame ───────────────────────────────────────────────────── */
+
+.search-dialog {
   position: fixed;
   inset: 0;
-  width: min(40rem, calc(100vw - 2rem));
+  width: min(58rem, calc(100vw - 2rem));
   max-width: none;
   height: fit-content;
-  max-height: min(38rem, calc(100dvh - 6rem));
-  margin: clamp(3rem, 12vh, 7.5rem) auto auto;
+  max-height: min(46rem, calc(100dvh - 4rem));
+  margin: clamp(2rem, 9vh, 5.5rem) auto auto;
   padding: 0;
   overflow: hidden;
-  border: 1px solid var(--sd-line);
-  border-radius: 16px;
-  background: var(--sd-surface);
+  border: 0;
+  border-top: 1px solid var(--sd-edge);
+  border-radius: 18px;
+  background: var(--sd-glow), var(--sd-bg);
   color: var(--hc-text-primary);
   box-shadow: var(--sd-shadow);
 }
 
-[data-theme="light"] .search-dialog {
-  --sd-surface: #fffdf9;
-  --sd-shadow: 0 32px 90px rgba(43, 40, 36, 0.22), 0 0 0 1px rgba(43, 40, 36, 0.04);
-}
-
 .search-dialog[open] {
-  animation: sd-in 200ms var(--ease-standard);
+  animation: sd-in var(--motion-base, 240ms) var(--ease-standard);
 }
 
 .search-dialog::backdrop {
-  background: rgba(8, 8, 8, 0.55);
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
-}
-
-[data-theme="light"] .search-dialog::backdrop {
-  background: rgba(43, 40, 36, 0.3);
+  background: var(--sd-backdrop, rgba(8, 8, 8, 0.62));
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
 }
 
 @keyframes sd-in {
   from {
     opacity: 0;
-    transform: translateY(-8px) scale(0.985);
+    translate: 0 -10px;
+    scale: 0.99;
   }
+}
+
+/* Views and controls toggle with the hidden attribute, which the display
+   rules below would otherwise override. */
+.search-dialog [hidden] {
+  display: none !important;
 }
 
 .sd {
@@ -63,93 +92,146 @@ html.has-modal {
   max-height: inherit;
 }
 
-/* ── Field ───────────────────────────────────────────────────── */
-
-.sd__field,
+.sd__head,
 .sd__filters,
 .sd__foot {
   flex: none;
 }
 
+/* ── Head: kicker, then the query in the display face ─────────── */
+
+.sd__head {
+  padding: clamp(1.25rem, 3vw, 1.75rem) clamp(1.25rem, 3.5vw, 2.25rem) 0;
+}
+
+.sd__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.sd__kicker {
+  display: inline-flex;
+  white-space: nowrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0;
+  color: var(--hc-gold);
+  font: 600 var(--fs-xs)/1.2 var(--font-ui);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.sd__kicker::before {
+  content: "";
+  width: 20px;
+  height: 1px;
+  background: currentColor;
+}
+
+.sd__total:not(:empty) {
+  color: var(--hc-text-tertiary);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+}
+
+.sd__total:not(:empty)::before {
+  content: "·";
+  margin: 0 0.55rem;
+  color: var(--hc-gold);
+}
+
+.sd__esc,
+.sd__clear {
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--sd-line);
+  background: transparent;
+  color: var(--hc-text-tertiary);
+  cursor: pointer;
+  transition:
+    color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard);
+}
+
+.sd__esc {
+  height: 28px;
+  padding: 0 0.6rem;
+  border-radius: 7px;
+  font: 500 var(--fs-xs)/1 var(--font-ui);
+}
+
+.sd__clear {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+}
+
+.sd__esc:hover,
+.sd__clear:hover {
+  border-color: var(--sd-line-strong);
+  color: var(--hc-text-primary);
+}
+
 .sd__field {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0 0.85rem 0 1.15rem;
-  border-bottom: 1px solid var(--sd-line);
+  gap: 0.85rem;
+  margin-top: 0.85rem;
+  border-bottom: 1px solid var(--sd-line-strong);
+  transition: border-color var(--motion-fast) var(--ease-standard);
+}
+
+.sd__field:focus-within {
+  border-bottom-color: var(--hc-gold);
 }
 
 .sd__field-icon {
   flex: none;
-  color: var(--hc-text-tertiary);
+  color: var(--hc-gold);
 }
 
 .sd__input {
   flex: 1;
   min-width: 0;
-  height: 3.75rem;
+  height: 4.25rem;
   padding: 0;
   border: 0;
   background: transparent;
   color: var(--hc-text-primary);
-  font: 400 1.125rem/1.2 var(--font-ui);
+  font: 500 clamp(1.5rem, 3.2vw, 2.125rem)/1.1 var(--font-display);
+  letter-spacing: -0.015em;
   -webkit-appearance: none;
   appearance: none;
 }
 
-/* The field sits in a framed row, so it needs no focus ring of its own. */
+/* The gold rule under the field marks focus, so the input needs no ring. */
 .search-dialog .sd__input {
   --hc-focus-width: 0;
 }
 
 .sd__input::placeholder {
   color: var(--hc-text-tertiary);
-  opacity: 0.85;
+  opacity: 1;
 }
 
 .sd__input::-webkit-search-cancel-button {
   display: none;
 }
 
-.sd__clear,
-.sd__esc {
-  flex: none;
-  display: grid;
-  place-items: center;
-  border: 0;
-  background: var(--sd-raised);
-  color: var(--hc-text-tertiary);
-  cursor: pointer;
-  transition: color var(--motion-fast) ease, background var(--motion-fast) ease;
-}
-
-.sd__clear {
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-}
-
-.sd__esc {
-  height: 26px;
-  padding: 0 0.5rem;
-  border-radius: 6px;
-  font: 500 var(--fs-xs)/1 var(--font-ui);
-}
-
-.sd__clear:hover,
-.sd__esc:hover {
-  background: color-mix(in srgb, var(--hc-text-primary) 12%, transparent);
-  color: var(--hc-text-primary);
-}
-
-/* ── Filters ─────────────────────────────────────────────────── */
+/* ── Filters: the Recent studies pills, with live counts ─────── */
 
 .sd__filters {
   display: flex;
-  gap: 0.25rem;
-  padding: 0.6rem 0.85rem;
+  gap: 0.45rem;
+  min-width: 0;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 1rem clamp(1.25rem, 3.5vw, 2.25rem) 0.25rem;
   overflow-x: auto;
-  border-bottom: 1px solid var(--sd-line);
+  border: 0;
   scrollbar-width: none;
 }
 
@@ -158,220 +240,386 @@ html.has-modal {
 }
 
 .sd__filter {
+  --sd-text: var(--hc-gold);
+  --sd-rule: var(--hc-gold);
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 0.45rem;
-  height: 30px;
-  padding: 0 0.7rem;
-  border: 1px solid transparent;
-  border-radius: 999px;
+  gap: 0.5rem;
+  min-height: 36px;
+  padding: 0.35rem 0.85rem;
+  border: 1px solid var(--sd-line-strong);
+  border-radius: var(--radius-pill, 999px);
   background: transparent;
   color: var(--hc-text-secondary);
-  font: 500 var(--fs-sm)/1 var(--font-ui);
+  font: 500 var(--fs-sm)/1.2 var(--font-ui);
+  white-space: nowrap;
   cursor: pointer;
-  transition: color var(--motion-fast) ease, background var(--motion-fast) ease, border-color var(--motion-fast) ease;
+  transition:
+    border-color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard);
+}
+
+.sd__filter b {
+  color: var(--hc-text-tertiary);
+  font-weight: 500;
+  font-size: var(--fs-xs);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.sd__filter b:empty {
+  display: none;
 }
 
 .sd__filter:hover {
+  border-color: var(--sd-rule);
   color: var(--hc-text-primary);
-  background: var(--sd-raised);
 }
 
-.sd__filter.is-active {
+.sd__filter[aria-pressed="true"] {
+  border-color: var(--sd-rule);
+  background: color-mix(in srgb, var(--sd-rule) 16%, transparent);
+  color: var(--hc-text-primary);
+}
+
+.sd__filter[aria-pressed="true"] b {
+  color: var(--sd-text);
+}
+
+/* A branch with no match for the query stays clickable but recedes,
+   in a tone that still clears AA. */
+.sd__filter.is-empty:not([aria-pressed="true"]) {
   border-color: var(--sd-line);
-  background: var(--sd-raised);
-  color: var(--hc-text-primary);
+  color: var(--hc-text-tertiary);
 }
-
-.sd__dot {
-  display: inline-block;
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--sd-cat, var(--hc-gold));
-}
-
-.sd__filter[data-category="Origins & Early History"] { --sd-cat: var(--cat-history-text); }
-.sd__filter[data-category="Prophecies & Eschatology"] { --sd-cat: var(--cat-prophecies-text); }
-.sd__filter[data-category="Theology & Epistemology"] { --sd-cat: var(--cat-theology-text); }
-.sd__filter[data-category="Transmission & Narrators"] { --sd-cat: var(--cat-philosophy-text); }
 
 /* ── Body ────────────────────────────────────────────────────── */
 
 .sd__body {
   flex: 1;
   min-height: 0;
-  padding: 0.35rem 0.6rem 0.75rem;
+  padding: 0.5rem clamp(1.25rem, 3.5vw, 2.25rem) 1.5rem;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
+.sd__status {
+  margin: 1rem 0 0.75rem;
+  color: var(--hc-text-tertiary);
+  font: 500 var(--fs-sm)/1.4 var(--font-ui);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.sd[data-view="start"] .sd__status,
+.sd[data-view="empty"] .sd__status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .sd__label {
-  margin: 0.75rem 0.6rem 0.45rem;
+  margin: 1.25rem 0 0.75rem;
   color: var(--hc-text-tertiary);
   font: 600 var(--fs-xs)/1.2 var(--font-ui);
-  letter-spacing: 0.1em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
-.sd__destinations {
+/* ── Start view: latest studies beside the platforms ─────────── */
+
+.sd__start {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.15rem;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 0 1.75rem;
+  align-items: start;
+}
+
+/* Shared row frame: the front page's .home-rows. */
+.sd__rows,
+.sd__places {
   margin: 0;
   padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--sd-line);
+  border-radius: 14px;
+  background: var(--sd-card);
   list-style: none;
 }
 
-.sd__destination {
+.sd__row,
+.sd__place {
+  --sd-text: var(--hc-gold);
+  --sd-rule: var(--hc-gold);
   position: relative;
   display: grid;
-  gap: 0.2rem;
-  padding: 0.7rem 2rem 0.7rem 0.75rem;
-  border-radius: 10px;
-  color: inherit;
-  text-decoration: none;
+  align-items: center;
   transition: background var(--motion-fast) ease;
 }
 
-.sd__destination:hover,
-.sd__destination:focus-visible {
-  background: var(--sd-raised);
+.sd__row {
+  grid-template-columns: 4rem minmax(0, 1fr) 1rem;
+  gap: 0.9rem;
+  padding: 0.8rem 1rem;
 }
 
-.sd__destination-title {
+.sd__row + .sd__row,
+.sd__places li + li {
+  border-top: 1px solid var(--sd-line);
+}
+
+.sd__row:hover,
+.sd__row:focus-within,
+.sd__place:hover,
+.sd__place:focus-visible {
+  background: var(--sd-card-hover);
+}
+
+.sd__row-main {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.sd__row-title {
+  color: var(--hc-text-primary);
+  font: 600 1.0625rem/1.25 var(--font-display);
+  letter-spacing: -0.005em;
+  text-decoration: none;
+  text-wrap: pretty;
+}
+
+/* The title link covers its row. */
+.sd__row-title::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.sd__place {
+  grid-template-columns: minmax(0, 1fr) 1rem;
+  gap: 0.15rem 0.75rem;
+  padding: 0.8rem 1rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.sd__place-title {
   font: 600 var(--fs-base)/1.25 var(--font-display);
 }
 
-.sd__destination-note {
+.sd__place-note {
+  grid-row: 2;
   color: var(--hc-text-tertiary);
-  font: 400 var(--fs-xs)/1.35 var(--font-ui);
+  font: 400 var(--fs-xs)/1.4 var(--font-ui);
 }
 
-.sd__destination-arrow {
-  position: absolute;
-  top: 50%;
-  right: 0.8rem;
-  color: var(--hc-gold);
-  opacity: 0;
-  transform: translate(-4px, -50%);
-  transition: opacity var(--motion-fast) ease, transform var(--motion-fast) ease;
-}
-
-.sd__destination:hover .sd__destination-arrow,
-.sd__destination:focus-visible .sd__destination-arrow {
-  opacity: 1;
-  transform: translate(0, -50%);
+.sd__place .sd__chev {
+  grid-column: 2;
+  grid-row: 1 / span 2;
 }
 
 .sd__suggestions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
-  padding: 0 0.6rem 0.25rem;
+  gap: 0.45rem;
 }
 
 .sd__suggestion {
-  height: 32px;
-  padding: 0 0.8rem;
-  border: 1px solid var(--sd-line);
-  border-radius: 999px;
+  min-height: 34px;
+  padding: 0.3rem 0.85rem;
+  border: 1px solid var(--sd-line-strong);
+  border-radius: var(--radius-pill, 999px);
   background: transparent;
   color: var(--hc-text-secondary);
-  font: 400 var(--fs-sm)/1 var(--font-ui);
+  font: 400 var(--fs-sm)/1.2 var(--font-ui);
   cursor: pointer;
-  transition: color var(--motion-fast) ease, border-color var(--motion-fast) ease, background var(--motion-fast) ease;
+  transition:
+    color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard);
 }
 
-.sd__suggestion:hover,
-.sd__suggestion:focus-visible {
-  border-color: color-mix(in srgb, var(--hc-gold) 55%, transparent);
-  background: color-mix(in srgb, var(--hc-gold) 8%, transparent);
+.sd__suggestion:hover {
+  border-color: var(--hc-gold);
+  background: color-mix(in srgb, var(--hc-gold) 10%, transparent);
   color: var(--hc-text-primary);
 }
 
-/* ── Results ─────────────────────────────────────────────────── */
+/* ── Shared study pieces: thumbnail, meta line, chevron ───────── */
+
+.sd__thumb {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--hc-text-primary) 8%, transparent);
+  object-fit: cover;
+}
+
+.sd__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.5rem;
+  color: var(--hc-text-tertiary);
+  font: 400 var(--fs-xs)/1.45 var(--font-ui);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.sd__meta > * + *::before {
+  content: "·";
+  margin-right: 0.5rem;
+  color: var(--hc-gold);
+}
+
+.sd__meta-category {
+  color: var(--sd-text);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* The arrow from the front page: a chevron that grows a shaft. */
+.sd__chev {
+  position: relative;
+  display: inline-block;
+  width: 16px;
+  height: 10px;
+  color: var(--sd-text, var(--hc-gold));
+}
+
+.sd__chev::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 1px;
+  width: 4px;
+  height: 1.5px;
+  background: currentColor;
+  translate: 0 -50%;
+  transition: width var(--motion-fast) var(--ease-standard);
+}
+
+.sd__chev::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 1px;
+  width: 6px;
+  height: 6px;
+  border-top: 1.5px solid currentColor;
+  border-right: 1.5px solid currentColor;
+  translate: 0 -50%;
+  rotate: 45deg;
+}
+
+.sd__row:hover .sd__chev::before,
+.sd__row:focus-within .sd__chev::before,
+.sd__place:hover .sd__chev::before,
+.sd__place:focus-visible .sd__chev::before,
+.sd__result:hover .sd__chev::before,
+.sd__result.is-selected .sd__chev::before,
+.sd__result:focus-visible .sd__chev::before,
+.sd__all:hover .sd__chev::before {
+  width: 14px;
+}
+
+/* A thin rule in the category's color slides in on the left. */
+.sd__row::before,
+.sd__result::before {
+  content: "";
+  position: absolute;
+  top: 0.85rem;
+  bottom: 0.85rem;
+  left: 0;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--sd-rule);
+  transform: scaleY(0);
+  transition: transform var(--motion-base, 240ms) var(--ease-back, ease);
+}
+
+.sd__row:hover::before,
+.sd__row:focus-within::before,
+.sd__result:hover::before,
+.sd__result.is-selected::before,
+.sd__result:focus-visible::before {
+  transform: scaleY(1);
+}
+
+/* ── Results: the best match as a lead card, the rest in a frame ─ */
 
 .sd__results {
-  display: grid;
-  gap: 0.1rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .sd__result {
+  --sd-text: var(--hc-gold);
+  --sd-rule: var(--hc-gold);
   position: relative;
   display: grid;
-  gap: 0.3rem;
-  padding: 0.75rem 2.75rem 0.8rem 0.85rem;
-  border-radius: 10px;
+  grid-template-columns: 4.5rem minmax(0, 1fr) 1rem;
+  gap: 1rem;
+  align-items: center;
+  padding: 0.95rem 1.1rem;
   color: inherit;
   text-decoration: none;
+  transition: background var(--motion-fast) ease;
 }
 
-.sd__result::before {
-  content: "";
-  position: absolute;
-  top: 0.8rem;
-  bottom: 0.8rem;
-  left: 0;
-  width: 2px;
-  border-radius: 2px;
-  background: var(--hc-gold);
-  opacity: 0;
+.sd__hit:not(.sd__hit--lead) {
+  border: 1px solid var(--sd-line);
+  border-top: 0;
+  background: var(--sd-card);
 }
 
-.sd__result:hover {
-  background: color-mix(in srgb, var(--hc-text-primary) 4%, transparent);
+.sd__hit--lead + .sd__hit {
+  margin-top: 0.75rem;
+  border-top: 1px solid var(--sd-line);
+  border-radius: 14px 14px 0 0;
 }
 
+.sd__hit:not(.sd__hit--lead):last-child {
+  border-radius: 0 0 14px 14px;
+}
+
+.sd__hit--lead + .sd__hit:last-child {
+  border-radius: 14px;
+}
+
+.sd__hit:not(.sd__hit--lead) .sd__result {
+  border-radius: inherit;
+}
+
+.sd__result:hover,
 .sd__result.is-selected,
 .sd__result:focus-visible {
-  background: color-mix(in srgb, var(--hc-gold) 9%, transparent);
+  background: var(--sd-card-hover);
 }
 
-.sd__result.is-selected::before,
-.sd__result:focus-visible::before {
-  opacity: 1;
-}
-
-.sd__result-meta {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  color: var(--sd-cat);
-  font: 600 var(--fs-xs)/1.2 var(--font-ui);
-  letter-spacing: 0.04em;
-}
-
-.sd__result-meta .sd__dot {
-  width: 6px;
-  height: 6px;
-}
-
-.sd__result-date {
-  color: var(--hc-text-tertiary);
-  font-weight: 400;
-  letter-spacing: 0;
-}
-
-.sd__result-date::before {
-  content: "·";
-  margin-right: 0.45rem;
+.sd__result-main {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
 }
 
 .sd__result-title {
   color: var(--hc-text-primary);
-  font: 600 1.0625rem/1.3 var(--font-display);
-  text-wrap: balance;
+  font: 600 1.125rem/1.25 var(--font-display);
+  letter-spacing: -0.005em;
+  text-wrap: pretty;
 }
 
 .sd__result-section {
-  color: var(--hc-gold);
-  font: 500 var(--fs-xs)/1.3 var(--font-ui);
+  color: var(--sd-text);
+  font: 500 var(--fs-xs)/1.4 var(--font-ui);
 }
 
 .sd__result-excerpt {
@@ -383,79 +631,166 @@ html.has-modal {
   -webkit-box-orient: vertical;
 }
 
+/* A matched term: an opaque gold tint, a gold underline and full-strength
+   text, so it stands out from the secondary-tone excerpt around it. Opaque
+   colors keep the contrast the same over the card and its hover state. */
 .sd__result mark {
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--hc-gold) 22%, transparent);
-  color: inherit;
+  padding: 0.02em 0.12em;
+  border-radius: 3px;
+  background: var(--sd-mark);
+  box-shadow: inset 0 -2px 0 var(--sd-mark-rule);
+  color: var(--sd-mark-text);
+  font-weight: 600;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 
-.sd__result-enter {
-  position: absolute;
-  top: 50%;
-  right: 0.85rem;
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
-  background: var(--sd-raised);
-  color: var(--hc-text-tertiary);
-  font: 500 var(--fs-xs)/1 var(--font-ui);
-  opacity: 0;
-  transform: translateY(-50%);
+/* The lead: the front page's .home-lead, with the image on the left. */
+.sd__hit--lead .sd__result {
+  grid-template-columns: minmax(0, 13rem) minmax(0, 1fr) 1rem;
+  gap: 1.35rem;
+  padding: 0.75rem 1.25rem 0.75rem 0.75rem;
+  border: 1px solid var(--sd-line);
+  border-radius: 16px;
+  background: var(--sd-card);
+  box-shadow: 0 18px 50px -32px rgba(0, 0, 0, 0.6);
 }
 
-.sd__result.is-selected .sd__result-enter {
-  opacity: 1;
+.sd__hit--lead .sd__result:hover,
+.sd__hit--lead .sd__result.is-selected,
+.sd__hit--lead .sd__result:focus-visible {
+  background: var(--sd-card-hover);
 }
+
+.sd__hit--lead .sd__result::before {
+  top: 1.1rem;
+  bottom: 1.1rem;
+}
+
+.sd__thumb--lead {
+  border-radius: 10px;
+}
+
+.sd__hit--lead .sd__result-main {
+  gap: 0.45rem;
+  padding-block: 0.4rem;
+}
+
+.sd__hit--lead .sd__result-title {
+  font-size: clamp(1.35rem, 2.4vw, 1.625rem);
+  line-height: 1.15;
+  letter-spacing: -0.012em;
+}
+
+.sd__best {
+  color: var(--hc-gold);
+  font: 600 var(--fs-xs)/1.2 var(--font-ui);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* ── Empty ───────────────────────────────────────────────────── */
 
 .sd__empty {
-  padding: 2.5rem 1rem 2rem;
+  padding: clamp(2rem, 6vw, 3.5rem) 1rem clamp(1.5rem, 4vw, 2.5rem);
   text-align: center;
 }
 
 .sd__empty-title {
-  margin: 0;
-  font: 600 var(--fs-lg)/1.2 var(--font-display);
+  max-width: 28ch;
+  margin: 0 auto;
+  font: 600 clamp(1.5rem, 3vw, 1.875rem)/1.15 var(--font-display);
+  letter-spacing: -0.012em;
+  text-wrap: balance;
 }
 
 .sd__empty-text {
-  max-width: 34ch;
-  margin: 0.5rem auto 0;
-  color: var(--hc-text-tertiary);
-  font: 400 var(--fs-sm)/1.55 var(--font-ui);
+  max-width: 40ch;
+  margin: 0.75rem auto 0;
+  color: var(--hc-text-secondary);
+  font: 400 var(--fs-base)/1.6 var(--font-body);
+}
+
+.sd__reset {
+  min-height: 40px;
+  margin-top: 1.25rem;
+  padding: 0 1.1rem;
+  border: 1px solid var(--hc-gold);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--hc-gold) 12%, transparent);
+  color: var(--hc-text-primary);
+  font: 600 var(--fs-sm)/1 var(--font-ui);
+  cursor: pointer;
+}
+
+.sd__reset:hover {
+  background: color-mix(in srgb, var(--hc-gold) 20%, transparent);
 }
 
 /* ── Footer ──────────────────────────────────────────────────── */
 
 .sd__foot {
   display: flex;
-  gap: 1.25rem;
-  padding: 0.65rem 1.15rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.8rem clamp(1.25rem, 3.5vw, 2.25rem);
   border-top: 1px solid var(--sd-line);
+}
+
+.sd__keys {
+  display: flex;
+  gap: 1.25rem;
   color: var(--hc-text-tertiary);
   font: 400 var(--fs-xs)/1 var(--font-ui);
 }
 
-.sd__foot span {
+.sd__keys span {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
 }
 
-.sd__foot kbd {
+.sd__keys kbd {
   display: inline-grid;
   place-items: center;
   min-width: 20px;
   height: 20px;
   padding: 0 0.3rem;
+  border: 1px solid var(--sd-line);
   border-radius: 5px;
-  background: var(--sd-raised);
   color: var(--hc-text-secondary);
   font: 500 var(--fs-xs)/1 var(--font-ui);
 }
 
+.sd__all {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 24px;
+  color: var(--hc-gold);
+  font: 600 var(--fs-sm)/1.3 var(--font-ui);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
 /* ── Small screens ───────────────────────────────────────────── */
+
+@media (max-width: 760px) {
+  .sd__start {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sd__hit--lead .sd__result {
+    grid-template-columns: minmax(0, 1fr) 1rem;
+    padding: 0.65rem 1rem 1rem 0.65rem;
+  }
+
+  .sd__thumb--lead {
+    grid-column: 1 / -1;
+    aspect-ratio: 16 / 7;
+  }
+}
 
 @media (max-width: 640px) {
   .search-dialog {
@@ -465,17 +800,74 @@ html.has-modal {
     border-radius: 14px;
   }
 
-  .sd__destinations {
+  .sd__filters {
+    padding-inline: 1.25rem;
+  }
+
+  .sd__total {
+    display: none;
+  }
+
+  /* The branch takes its own line, so the date never starts with a dot. */
+  .sd__meta-category {
+    flex-basis: 100%;
+  }
+
+  .sd__meta-category + *::before {
+    content: none;
+  }
+
+  .sd__input {
+    height: 3.5rem;
+  }
+
+  /* On a phone only the best match keeps its picture; rows give the
+     width to the title. */
+  .sd__row {
+    grid-template-columns: minmax(0, 1fr) 1rem;
+  }
+
+  .sd__row > .sd__thumb,
+  .sd__hit:not(.sd__hit--lead) .sd__thumb {
+    display: none;
+  }
+
+  .sd__result {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.8rem;
+    padding: 0.85rem 0.9rem;
+  }
+
+  .sd__result > .sd__chev {
+    display: none;
+  }
+
+  .sd__hit--lead .sd__result > .sd__chev {
+    display: none;
+  }
+
+  .sd__hit--lead .sd__result {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .sd__foot {
+  .sd__keys {
     display: none;
+  }
+
+  .sd__foot {
+    justify-content: flex-end;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .search-dialog[open] {
     animation: none;
+  }
+
+  .sd__row::before,
+  .sd__result::before,
+  .sd__chev::before,
+  .sd__filter {
+    transition: none;
   }
 }

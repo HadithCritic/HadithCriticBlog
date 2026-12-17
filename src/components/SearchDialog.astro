@@ -1,110 +1,140 @@
 ---
 import '../styles/search-dialog.css';
+import { CATEGORIES } from '../lib/categories';
 
-/* Shown before the reader types: the research platforms, then a few
-   searches that land on substantial studies. */
-const destinations = [
-  { href: '/blogs/', title: 'Research archive', note: 'Every published study' },
-  { href: '/hadith/', title: 'Hadith Corpus', note: 'Narrations in Arabic and English' },
-  { href: '/projects/tafsir/', title: 'Tafsīr', note: 'Commentary verse by verse' },
+/* The site search, drawn in the front page's section language: a gold
+   kicker over a query line set in the display face, category pills that
+   count their matches, then either the starting view (latest studies,
+   research platforms, suggested searches) or the results, best match first.
+
+   Everything that changes with the archive (the latest studies, the counts,
+   each result's thumbnail and category color) comes from
+   /article-catalog.json on open, so nothing here is inlined into each page. */
+const places = [
+  { href: '/blogs/', title: 'Research archive', note: 'Every published study, by year and branch' },
+  { href: '/hadith/', title: 'Hadith corpus', note: 'Early compilations in Arabic and English' },
+  { href: '/projects/tafsir/', title: 'Tafsīr library', note: 'Four commentaries, verse by verse' },
+  { href: '/projects/history/', title: 'History library', note: 'The earliest Arabic histories in English' },
 ];
 const suggestions = [
+  'Ibn Shihab al-Zuhri',
+  'Common link',
   'Messiah ben Aaron',
   'The Family of Amram',
-  'Ibn Shihab al-Zuhri',
-  'Isnad Politics',
-  'Bukhari Fourth Criterion',
-  'Zubayrid Call Narrative',
-  'Prophetic Knowledge',
-  'Plural of Participation',
+  'Isnad politics',
+  'Zubayrid call narrative',
 ];
 const filters = [
-  { value: 'all', label: 'All' },
-  { value: 'Origins & Early History', label: 'History' },
-  { value: 'Prophecies & Eschatology', label: 'Prophecies' },
-  { value: 'Theology & Epistemology', label: 'Theology' },
-  { value: 'Transmission & Narrators', label: 'Transmission' },
+  { value: 'all', label: 'All', tone: null },
+  // The pills use each branch's first word, so all five fit on one line.
+  ...CATEGORIES.map((category) => ({ value: category.name, label: category.name.split(' ')[0], tone: category.tone })),
 ];
+const toneStyle = (tone: string | null) => (tone ? `--sd-text: var(--cat-${tone}-text); --sd-rule: var(--cat-${tone})` : undefined);
 ---
 
 <dialog class="search-dialog" id="site-search-dialog" aria-label="Search the HadithCritic archive">
-  <div class="sd">
-    <div class="sd__field">
-      <svg class="sd__field-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <circle cx="11" cy="11" r="7.5"></circle>
-        <path d="m20.5 20.5-4.2-4.2"></path>
-      </svg>
-      <label class="sr-only" for="site-search-input">Search the HadithCritic archive</label>
-      <input
-        type="search"
-        id="site-search-input"
-        class="sd__input"
-        autocomplete="off"
-        spellcheck="false"
-        placeholder="Search studies, narrators, topics…"
-        data-search-input
-        aria-controls="search-results-list"
-        aria-autocomplete="list"
-      />
-      <button type="button" class="sd__clear" data-search-clear aria-label="Clear search" hidden>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
-          <path d="M18 6 6 18M6 6l12 12"></path>
+  <div class="sd" data-view="start">
+    <header class="sd__head">
+      <div class="sd__bar">
+        <p class="sd__kicker">Search the archive<span class="sd__total" data-search-total></span></p>
+        <button type="button" class="sd__esc" data-search-close aria-label="Close search">Esc</button>
+      </div>
+      <div class="sd__field">
+        <svg class="sd__field-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7.5"></circle>
+          <path d="m20.5 20.5-4.2-4.2"></path>
         </svg>
-      </button>
-      <button type="button" class="sd__esc" data-search-close aria-label="Close search">Esc</button>
-    </div>
+        <label class="sr-only" for="site-search-input">Search the HadithCritic archive</label>
+        <input
+          type="search"
+          id="site-search-input"
+          class="sd__input"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="Studies, narrators, topics"
+          data-search-input
+          aria-controls="search-results-list"
+          aria-autocomplete="list"
+        />
+        <button type="button" class="sd__clear" data-search-clear aria-label="Clear search" hidden>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
 
-    <div class="sd__filters" role="group" aria-label="Filter by category">
+    <fieldset class="sd__filters">
+      <legend class="sr-only">Search in</legend>
       {filters.map((filter, index) => (
         <button
           type="button"
-          class:list={['sd__filter', { 'is-active': index === 0 }]}
+          class="sd__filter"
           data-cat-filter={filter.value}
-          data-category={index ? filter.value : undefined}
           aria-pressed={index === 0 ? 'true' : 'false'}
+          style={toneStyle(filter.tone)}
         >
-          {index > 0 && <span class="sd__dot" aria-hidden="true"></span>}
-          {filter.label}
+          {filter.value === 'all'
+            ? <span>{filter.label}</span>
+            : <><span aria-hidden="true">{filter.label}</span><span class="sr-only">{filter.value}</span></>}
+          <b data-filter-count></b>
         </button>
       ))}
-    </div>
+    </fieldset>
 
     <div class="sd__body">
-      <p class="sd__label" data-search-status role="status" aria-live="polite">Jump to</p>
+      <p class="sd__status" data-search-status role="status" aria-live="polite"></p>
 
       <div class="sd__start" data-search-suggested>
-        <ul class="sd__destinations">
-          {destinations.map((item) => (
-            <li>
-              <a href={item.href} class="sd__destination" data-search-close-on-click>
-                <span class="sd__destination-title">{item.title}</span>
-                <span class="sd__destination-note">{item.note}</span>
-                <span class="sd__destination-arrow" aria-hidden="true">→</span>
-              </a>
-            </li>
-          ))}
-        </ul>
-        <p class="sd__label">Try searching</p>
-        <div class="sd__suggestions">
-          {suggestions.map((term) => (
-            <button type="button" class="sd__suggestion" data-suggest={term}>{term}</button>
-          ))}
+        <section class="sd__latest" aria-labelledby="sd-latest-title">
+          <h2 class="sd__label" id="sd-latest-title" data-search-latest-title>Latest studies</h2>
+          <ol class="sd__rows" data-search-latest></ol>
+        </section>
+
+        <div class="sd__side">
+          <section aria-labelledby="sd-places-title">
+            <h2 class="sd__label" id="sd-places-title">Research platforms</h2>
+            <ul class="sd__places">
+              {places.map((place) => (
+                <li>
+                  <a href={place.href} class="sd__place" data-search-close-on-click>
+                    <span class="sd__place-title">{place.title}</span>
+                    <span class="sd__place-note">{place.note}</span>
+                    <span class="sd__chev" aria-hidden="true"></span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section aria-labelledby="sd-try-title">
+            <h2 class="sd__label" id="sd-try-title">Try searching</h2>
+            <div class="sd__suggestions">
+              {suggestions.map((term) => (
+                <button type="button" class="sd__suggestion" data-suggest={term}>{term}</button>
+              ))}
+            </div>
+          </section>
         </div>
       </div>
 
       <ol class="sd__results" id="search-results-list" data-search-results hidden></ol>
 
       <div class="sd__empty" data-search-empty hidden>
-        <p class="sd__empty-title">Nothing found</p>
-        <p class="sd__empty-text">Try a narrator’s name, a shorter phrase, or clear the category filter.</p>
+        <p class="sd__empty-title" data-search-empty-title>No study matches</p>
+        <p class="sd__empty-text" data-search-empty-text>Try a narrator’s name, a place, or a shorter phrase.</p>
+        <button type="button" class="sd__reset" data-search-reset hidden>Search every category</button>
       </div>
     </div>
 
-    <div class="sd__foot" aria-hidden="true">
-      <span><kbd>↑</kbd><kbd>↓</kbd> Navigate</span>
-      <span><kbd>↵</kbd> Open</span>
-      <span><kbd>Esc</kbd> Close</span>
-    </div>
+    <footer class="sd__foot">
+      <div class="sd__keys" aria-hidden="true">
+        <span><kbd>↑</kbd><kbd>↓</kbd> Move</span>
+        <span><kbd>↵</kbd> Open</span>
+        <span><kbd>Esc</kbd> Close</span>
+      </div>
+      <a href="/blogs/" class="sd__all" data-search-close-on-click>Browse the full archive <span class="sd__chev" aria-hidden="true"></span></a>
+    </footer>
   </div>
 </dialog>
 
@@ -129,32 +159,47 @@ const filters = [
     title: string;
     description: string;
     category: string;
+    tone: string | null;
     tags: string[];
     date: string;
+    iso: string;
+    minutes: number;
+    thumb: string;
   }
   interface Result {
     url: string;
     title: string;
     excerpt: string;
-    category?: string;
-    date?: string;
+    category: string;
     sectionHeading?: string;
+    meta?: ArticleEntry;
     score: number;
   }
 
+  const RESULT_LIMIT = 16;
+  const LATEST_COUNT = 4;
+
   const dialog = document.querySelector<HTMLDialogElement>('#site-search-dialog');
+  const root = dialog?.querySelector<HTMLElement>('.sd');
   const input = dialog?.querySelector<HTMLInputElement>('[data-search-input]');
   const clearBtn = dialog?.querySelector<HTMLButtonElement>('[data-search-clear]');
   const status = dialog?.querySelector<HTMLElement>('[data-search-status]');
+  const total = dialog?.querySelector<HTMLElement>('[data-search-total]');
   const resultList = dialog?.querySelector<HTMLOListElement>('[data-search-results]');
+  const latestList = dialog?.querySelector<HTMLOListElement>('[data-search-latest]');
+  const latestTitle = dialog?.querySelector<HTMLElement>('[data-search-latest-title]');
   const startView = dialog?.querySelector<HTMLElement>('[data-search-suggested]');
   const emptyView = dialog?.querySelector<HTMLElement>('[data-search-empty]');
+  const emptyTitle = dialog?.querySelector<HTMLElement>('[data-search-empty-title]');
+  const emptyText = dialog?.querySelector<HTMLElement>('[data-search-empty-text]');
+  const resetBtn = dialog?.querySelector<HTMLButtonElement>('[data-search-reset]');
   const chipButtons = dialog ? Array.from(dialog.querySelectorAll<HTMLButtonElement>('[data-cat-filter]')) : [];
   const suggestButtons = dialog ? Array.from(dialog.querySelectorAll<HTMLButtonElement>('[data-suggest]')) : [];
 
-  // Titles, descriptions and tags only: small enough to answer before the
-  // full-text index below arrives on a slow connection.
+  // Titles, descriptions and tags, plus each study's thumbnail and color:
+  // small enough to answer before the full-text index below arrives.
   let localCatalog: ArticleEntry[] = [];
+  let metaByUrl = new Map<string, ArticleEntry>();
   let localCatalogRequest: Promise<void> | null = null;
 
   const loadLocalCatalog = () => {
@@ -163,7 +208,9 @@ const filters = [
       .then((res) => res.json() as Promise<ArticleEntry[]>)
       .then((entries) => {
         localCatalog = entries;
-        if (!deepCatalog.length && input?.value.trim()) runSearch(input.value.trim());
+        metaByUrl = new Map(entries.map((entry) => [entry.url, entry]));
+        if (total) total.textContent = `${entries.length} studies`;
+        runSearch(input?.value.trim() || '');
       })
       .catch((err) => console.error('Failed to load local article catalog', err));
     return localCatalogRequest;
@@ -239,15 +286,16 @@ const filters = [
     runSearch('');
   });
 
-  chipButtons.forEach((chip) => {
-    chip.addEventListener('click', () => {
-      chipButtons.forEach((c) => {
-        c.classList.toggle('is-active', c === chip);
-        c.setAttribute('aria-pressed', String(c === chip));
-      });
-      activeCategory = chip.dataset.catFilter || 'all';
-      runSearch(input?.value.trim() || '');
-    });
+  const setCategory = (value: string) => {
+    activeCategory = value;
+    chipButtons.forEach((chip) => chip.setAttribute('aria-pressed', String(chip.dataset.catFilter === value)));
+    runSearch(input?.value.trim() || '');
+  };
+
+  chipButtons.forEach((chip) => chip.addEventListener('click', () => setCategory(chip.dataset.catFilter || 'all')));
+  resetBtn?.addEventListener('click', () => {
+    setCategory('all');
+    input?.focus();
   });
 
   suggestButtons.forEach((btn) => {
@@ -286,66 +334,98 @@ const filters = [
   function createSnippetText(text: string, term: string): string {
     const cleaned = cleanSnippet(text);
     const idx = cleaned.toLowerCase().indexOf(term.toLowerCase());
-    if (idx === -1) return cleaned.slice(0, 140) + (cleaned.length > 140 ? '…' : '');
+    if (idx === -1) return cleaned.slice(0, 160) + (cleaned.length > 160 ? '…' : '');
     const start = Math.max(0, idx - 60);
-    const end = Math.min(cleaned.length, idx + term.length + 80);
+    const end = Math.min(cleaned.length, idx + term.length + 100);
     return (start > 0 ? '…' : '') + cleaned.slice(start, end) + (end < cleaned.length ? '…' : '');
   }
 
-  function formatDate(rawDate?: string): string {
-    if (!rawDate) return '';
-    const d = new Date(rawDate);
-    if (isNaN(d.getTime())) return rawDate;
-    return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-  }
+  const toneStyle = (entry?: ArticleEntry) =>
+    entry?.tone ? ` style="--sd-text: var(--cat-${entry.tone}-text); --sd-rule: var(--cat-${entry.tone})"` : '';
 
-  function categoryColor(category?: string): string {
-    switch (category) {
-      case 'Origins & Early History':
-        return 'var(--cat-history-text, #d5b091)';
-      case 'Prophecies & Eschatology':
-        return 'var(--cat-prophecies-text, #d7988b)';
-      case 'Theology & Epistemology':
-        return 'var(--cat-theology-text, #9cb8a4)';
-      case 'Transmission & Narrators':
-        return 'var(--cat-philosophy-text, #a3afc7)';
-      default:
-        return 'var(--hc-gold, #c89b4b)';
-    }
+  const thumbHtml = (entry: ArticleEntry | undefined, className: string) =>
+    entry?.thumb
+      ? `<img class="${className}" src="${escapeHtml(entry.thumb)}" alt="" width="160" height="107" loading="lazy" decoding="async" />`
+      : `<span class="${className} ${className}--blank" aria-hidden="true"></span>`;
+
+  function metaHtml(category: string, entry: ArticleEntry | undefined, minutes = false): string {
+    const parts = [`<span class="sd__meta-category">${escapeHtml(category || 'Study')}</span>`];
+    if (entry?.date) parts.push(`<time datetime="${escapeHtml(entry.iso)}">${escapeHtml(entry.date)}</time>`);
+    if (minutes && entry?.minutes) parts.push(`<span>${entry.minutes} min read</span>`);
+    return `<span class="sd__meta">${parts.join('')}</span>`;
   }
 
   function showView(view: 'start' | 'results' | 'empty') {
+    if (root) root.dataset.view = view;
     if (startView) startView.hidden = view !== 'start';
     if (resultList) resultList.hidden = view !== 'results';
     if (emptyView) emptyView.hidden = view !== 'empty';
   }
 
-  function renderResults(entries: Result[], query: string) {
+  const categoryLabel = () => (activeCategory === 'all' ? '' : activeCategory);
+
+  function renderLatest() {
+    if (!latestList) return;
+    const entries = localCatalog
+      .filter((entry) => activeCategory === 'all' || entry.category === activeCategory)
+      .slice(0, LATEST_COUNT);
+    if (latestTitle) latestTitle.textContent = activeCategory === 'all' ? 'Latest studies' : `Latest in ${activeCategory}`;
+    latestList.innerHTML = entries
+      .map(
+        (entry) => `
+          <li class="sd__row"${toneStyle(entry)}>
+            ${thumbHtml(entry, 'sd__thumb')}
+            <span class="sd__row-main">
+              ${metaHtml(entry.category, entry)}
+              <a class="sd__row-title" href="${escapeHtml(entry.url)}" data-search-close-on-click>${escapeHtml(entry.title)}</a>
+            </span>
+            <span class="sd__chev" aria-hidden="true"></span>
+          </li>`,
+      )
+      .join('');
+    latestList.querySelectorAll('a').forEach((link) => link.addEventListener('click', close));
+  }
+
+  function renderResults(entries: Result[], query: string, matched: number) {
     if (!resultList || !status) return;
     resultList.innerHTML = '';
     selectedIndex = -1;
+    const where = categoryLabel();
 
     if (!entries.length) {
       showView('empty');
       status.textContent = 'No results';
+      if (emptyTitle) emptyTitle.textContent = `No study matches “${query}”${where ? ` in ${where}` : ''}.`;
+      if (emptyText) {
+        emptyText.textContent = where
+          ? 'Other branches of the archive may have it.'
+          : 'Try a narrator’s name, a place, or a shorter phrase.';
+      }
+      if (resetBtn) resetBtn.hidden = !where;
       return;
     }
 
     showView('results');
-    status.textContent = `${entries.length} ${entries.length === 1 ? 'result' : 'results'}`;
+    const noun = matched === 1 ? 'study matches' : 'studies match';
+    status.textContent =
+      `${matched} ${noun} “${query}”${where ? ` in ${where}` : ''}` +
+      (matched > entries.length ? `. Showing the best ${entries.length}.` : '');
 
     entries.forEach((item, idx) => {
       const li = document.createElement('li');
-      const date = formatDate(item.date);
+      const lead = idx === 0;
+      li.className = lead ? 'sd__hit sd__hit--lead' : 'sd__hit';
       li.innerHTML = `
-        <a href="${escapeHtml(item.url)}" class="sd__result" data-index="${idx}" style="--sd-cat: ${categoryColor(item.category)};">
-          <span class="sd__result-meta">
-            <span class="sd__dot" aria-hidden="true"></span>${escapeHtml(item.category || 'Study')}${date ? `<span class="sd__result-date">${date}</span>` : ''}
+        <a href="${escapeHtml(item.url)}" class="sd__result" data-index="${idx}"${toneStyle(item.meta)}>
+          ${thumbHtml(item.meta, lead ? 'sd__thumb sd__thumb--lead' : 'sd__thumb')}
+          <span class="sd__result-main">
+            ${lead ? '<span class="sd__best">Best match</span>' : ''}
+            ${metaHtml(item.category, item.meta, lead)}
+            <span class="sd__result-title">${highlightMatches(item.title, query)}</span>
+            ${item.sectionHeading ? `<span class="sd__result-section">In the section “${highlightMatches(item.sectionHeading, query)}”</span>` : ''}
+            ${item.excerpt ? `<span class="sd__result-excerpt">${highlightMatches(item.excerpt, query)}</span>` : ''}
           </span>
-          <span class="sd__result-title">${highlightMatches(item.title, query)}</span>
-          ${item.sectionHeading ? `<span class="sd__result-section">§ ${escapeHtml(item.sectionHeading)}</span>` : ''}
-          ${item.excerpt ? `<span class="sd__result-excerpt">${highlightMatches(item.excerpt, query)}</span>` : ''}
-          <span class="sd__result-enter" aria-hidden="true">↵</span>
+          <span class="sd__chev" aria-hidden="true"></span>
         </a>
       `;
       const link = li.querySelector<HTMLAnchorElement>('a');
@@ -362,7 +442,7 @@ const filters = [
   function catalogDocs(): SearchDoc[] {
     if (deepCatalog.length) return deepCatalog;
     return localCatalog.map((c) => ({
-      id: c.url.replace('/blogs/', ''),
+      id: c.url.replace('/blogs/', '').replace(/\/$/, ''),
       title: c.title,
       description: c.description,
       category: c.category,
@@ -389,28 +469,50 @@ const filters = [
       title: item.title,
       excerpt: sectionSnippet || item.description || (item.fullText ? createSnippetText(item.fullText, q) : ''),
       category: item.category,
-      date: item.date,
       sectionHeading: section?.heading,
+      meta: metaByUrl.get(`/blogs/${item.id}/`),
       score: (inTitle ? 10 : 0) + (inTags ? 6 : 0) + (inDesc ? 4 : 0) + (section ? 5 : 0),
     };
+  }
+
+  /* Each pill counts what it would show: matches for the query, or every
+     study in its branch before anything is typed. */
+  function updateCounts(counts: Map<string, number>, all: number) {
+    chipButtons.forEach((chip) => {
+      const badge = chip.querySelector<HTMLElement>('[data-filter-count]');
+      if (!badge || !localCatalog.length) return;
+      const value = chip.dataset.catFilter || 'all';
+      const count = value === 'all' ? all : counts.get(value) ?? 0;
+      badge.textContent = String(count);
+      chip.classList.toggle('is-empty', count === 0);
+    });
   }
 
   function runSearch(query: string) {
     if (!status) return;
     if (!query) {
       if (resultList) resultList.innerHTML = '';
+      const counts = new Map<string, number>();
+      localCatalog.forEach((entry) => counts.set(entry.category, (counts.get(entry.category) ?? 0) + 1));
+      updateCounts(counts, localCatalog.length);
+      renderLatest();
       showView('start');
-      status.textContent = 'Jump to';
+      status.textContent = '';
       selectedIndex = -1;
       return;
     }
     const q = query.toLowerCase();
-    const results = catalogDocs()
-      .filter((item) => activeCategory === 'all' || item.category === activeCategory)
+    const scored = catalogDocs()
       .map((item) => scoreDoc(item, q))
-      .filter((item): item is Result => item !== null)
+      .filter((item): item is Result => item !== null);
+    const counts = new Map<string, number>();
+    scored.forEach((item) => counts.set(item.category, (counts.get(item.category) ?? 0) + 1));
+    updateCounts(counts, scored.length);
+
+    const results = scored
+      .filter((item) => activeCategory === 'all' || item.category === activeCategory)
       .sort((a, b) => b.score - a.score);
-    renderResults(results.slice(0, 16), query);
+    renderResults(results.slice(0, RESULT_LIMIT), query, results.length);
   }
 
   function updateSelection(scroll = true) {
