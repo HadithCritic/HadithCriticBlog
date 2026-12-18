@@ -82,8 +82,12 @@ export function initReader() {
   all<HTMLElement>('[data-tafsir-tools] select').forEach((node) => {
     // Typed loosely: the Worker types in this project shadow HTMLSelectElement.
     const select = node as HTMLElement & { value: string };
+    // Options hold site paths; anything that resolves off this origin is ignored.
     select.addEventListener('change', () => {
-      if (select.value && select.value !== window.location.pathname) window.location.href = select.value;
+      if (!select.value) return;
+      const target = new URL(select.value, window.location.href);
+      if (target.origin !== window.location.origin || target.pathname === window.location.pathname) return;
+      window.location.assign(target.pathname + target.search + target.hash);
     });
   });
 

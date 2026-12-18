@@ -20,9 +20,18 @@ const only = process.argv.slice(2);
 const titles = new Map(JSON.parse(fs.readFileSync('src/data/hadith/reader-editions.json', 'utf8')).map(item => [item.slug, item]));
 titles.set('al-shama-il-al-muhammadiyah', { title_en: "Al-Shama'il al-Muhammadiyah", title_ar: 'الشمائل المحمدية' });
 
-const decode = value => value
-  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&middot;/g, '·').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&');
-const plain = html => decode(String(html ?? '').replace(/<[^>]+>/g, '')).replace(/[ \t]+/g, ' ').trim();
+const ENTITIES = { lt: '<', gt: '>', quot: '"', '#39': "'", middot: '·', nbsp: ' ', amp: '&' };
+const decode = value => value.replace(/&(lt|gt|quot|#39|middot|nbsp|amp);/g, (_, name) => ENTITIES[name]);
+/** Removes tags until none are left, so a tag split by another cannot survive. */
+const stripTags = (html) => {
+  let text = html;
+  for (let previous = ''; text !== previous; ) {
+    previous = text;
+    text = text.replace(/<[^>]*>/g, '');
+  }
+  return text;
+};
+const plain = html => decode(stripTags(String(html ?? ''))).replace(/[ \t]+/g, ' ').trim();
 const first = (html, pattern) => html.match(pattern)?.[1] ?? '';
 
 /** The isnad and matn paragraphs of one language column; a placeholder line is not text. */

@@ -38,16 +38,23 @@ export interface CollectionFrontData {
 /** The template's sentence for works that had no description of their own. */
 export const GENERIC_LEDE = /^Explore the collection in its original \w+ order/;
 
-const decode = (text: string): string =>
-  text
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>');
+const ENTITIES: Record<string, string> = { nbsp: ' ', amp: '&', quot: '"', '#39': "'", lt: '<', gt: '>' };
 
-const plain = (html: string): string => decode(html.replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim();
+/* One pass, so an escaped entity such as "&amp;lt;" becomes "&lt;" and is
+   not decoded a second time. */
+const decode = (text: string): string => text.replace(/&(nbsp|amp|quot|#39|lt|gt);/g, (_, name: string) => ENTITIES[name] ?? _);
+
+/** Removes tags until none are left, so a tag split by another cannot survive. */
+function stripTags(html: string): string {
+  let text = html;
+  for (let previous = ''; text !== previous; ) {
+    previous = text;
+    text = text.replace(/<[^>]*>/g, '');
+  }
+  return text;
+}
+
+const plain = (html: string): string => decode(stripTags(html)).replace(/\s+/g, ' ').trim();
 
 /** Drops the arrows and spacing the template put inside its button labels. */
 const label = (html: string): string => plain(html).replace(/[↗↓→]/g, '').trim();
@@ -91,7 +98,7 @@ export function parseCollectionHtml(slug: string, html: string): CollectionFront
   }));
   if (notes.length === 0) throw new Error(`${slug}: collection.html has no edition notes`);
 
-  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((script) => script[1]);
+  const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script[^>]*>/gi)].map((script) => script[1]);
 
   return {
     titleHtml,

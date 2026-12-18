@@ -10,6 +10,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+/** Removes tags until none are left, so a tag split by another cannot survive. */
+const stripTags = (html) => {
+  let text = html;
+  for (let previous = ''; text !== previous; ) {
+    previous = text;
+    text = text.replace(/<[^>]*>/g, '');
+  }
+  return text;
+};
+
 const dir = process.argv[2];
 const specs = JSON.parse(fs.readFileSync('src/data/hadith/reader-editions.json', 'utf8'));
 const arabic = text => [...String(text).replace(/&[a-z#0-9]+;/g, ' ')].filter(ch => /[ء-يً-ْٰٱ]/.test(ch));
@@ -30,7 +40,7 @@ for (const spec of specs) {
     const page = fs.readFileSync(path.join(root, 'chapters', name), 'utf8');
     for (const article of page.matchAll(/<article class="hadith"[\s\S]*?<\/article>/g)) {
       const column = article[0].match(/column-ar[\s\S]*?(?=class="details-grid")/)?.[0] ?? '';
-      html += [...column.matchAll(/<p class="(?:isnad|matn)">([\s\S]*?)<\/p>/g)].map(match => match[1].replace(/<[^>]+>/g, '')).join(' ') + ' ';
+      html += [...column.matchAll(/<p class="(?:isnad|matn)">([\s\S]*?)<\/p>/g)].map(match => stripTags(match[1])).join(' ') + ' ';
     }
   }
   const got = tally(arabic(html));

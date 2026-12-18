@@ -16,9 +16,19 @@ const samples = Number(process.argv[3] ?? 3);
 const specs = JSON.parse(fs.readFileSync('src/data/hadith/reader-editions.json', 'utf8'));
 const files = fs.readdirSync(dir).filter(name => name.endsWith('.json'));
 
-const decode = value => value.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+const ENTITIES = { lt: '<', gt: '>', quot: '"', '#39': "'", amp: '&' };
+const decode = value => value.replace(/&(lt|gt|quot|#39|amp);/g, (_, name) => ENTITIES[name]);
+/** Removes tags until none are left, so a tag split by another cannot survive. */
+const stripTags = (html) => {
+  let text = html;
+  for (let previous = ''; text !== previous; ) {
+    previous = text;
+    text = text.replace(/<[^>]*>/g, '');
+  }
+  return text;
+};
 const emphasis = value => value.replace(/\*([^*\n]*[A-Za-z][^*\n]*)\*/g, '$1');
-const text = html => decode(html.replace(/<[^>]+>/g, ''));
+const text = html => decode(stripTags(html));
 const pick = (list, count) => [...list].sort(() => Math.random() - 0.5).slice(0, count);
 
 function units(raw) {

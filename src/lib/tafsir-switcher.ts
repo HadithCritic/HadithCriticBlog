@@ -16,6 +16,11 @@ const PROMPT = 'choose';
 
 const base = (work: string): string => `/projects/tafsir/${work}/`;
 
+/* The work comes from a data attribute and the surah and verse from menu
+   values; only slugs and whole numbers may become part of a URL. */
+const SLUG = /^[a-z0-9-]+$/;
+const NUMBER = /^\d+$/;
+
 function isVerseIndex(value: unknown): value is VerseIndex {
   return typeof value === 'object' && value !== null && Object.values(value).every((entry) => Array.isArray((entry as { r?: unknown }).r));
 }
@@ -38,7 +43,7 @@ function initSwitcher(form: HTMLFormElement): void {
   const general = form.dataset.general ?? 'general';
   const surahMenu = form.querySelector<Menu>('[data-switch-surah]');
   const verseMenu = form.querySelector<Menu>('[data-switch-verse]');
-  if (!work || !surahMenu || !verseMenu) return;
+  if (!work || !SLUG.test(work) || !surahMenu || !verseMenu) return;
   const startSurah = surahMenu.value;
   const startVerse = verseMenu.value;
   let index: Promise<VerseIndex> | null = null;
@@ -54,7 +59,8 @@ function initSwitcher(form: HTMLFormElement): void {
   };
 
   const goTo = (surah: string, verse: string): void => {
-    location.href = verse ? `${base(work)}${surah}/${verse}/` : `${base(work)}${surah}/`;
+    if (!NUMBER.test(surah) || (verse && !SLUG.test(verse))) return;
+    location.assign(verse ? `${base(work)}${surah}/${verse}/` : `${base(work)}${surah}/`);
   };
 
   surahMenu.addEventListener('change', async () => {

@@ -117,7 +117,7 @@ const shell = reference
   .replace(/<section class="hero" aria-labelledby="chapter-title">[\s\S]*?<\/section>/, '__HERO__')
   .replace(/<div class="toolbar-holder">[\s\S]*?(?=<main id="main-content" class="chapter">)/, '__TOOLBAR__')
   .replace(/<main id="main-content" class="chapter">[\s\S]*?<\/main>/, '__MAIN__')
-  .replace(/<script>[\s\S]*?<\/script>/, '__SCRIPT__');
+  .replace(/<script\b[^>]*>[\s\S]*?<\/script[^>]*>/i, '__SCRIPT__');
 
 const entries = [];
 for (const [index, chapter] of book.babs.entries()) {

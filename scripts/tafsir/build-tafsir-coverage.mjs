@@ -20,6 +20,16 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
+/** Removes tags until none are left, so a tag split by another cannot survive. */
+const stripTags = (html) => {
+  let text = html;
+  for (let previous = ''; text !== previous; ) {
+    previous = text;
+    text = text.replace(/<[^>]*>/g, '');
+  }
+  return text;
+};
+
 const tabariDir = resolve(process.argv[2] ?? join(homedir(), 'Desktop', 'Tafsir', 'Tafsir al-Tabari'));
 const pagesRoot = resolve('src/data/tafsir/pages');
 const json = (file) => JSON.parse(readFileSync(file, 'utf8'));
@@ -32,7 +42,7 @@ function reportsOf(id) {
     for (const [report] of html.matchAll(/<article class="report"[\s\S]*?<\/article>/g)) {
       arabic++;
       const text = report.match(/report__column--en[\s\S]*?<div class="report__text">([\s\S]*?)<\/div>/)?.[1] ?? '';
-      if (text.replace(/<[^>]+>/g, '').trim().length > 1) english++;
+      if (stripTags(text).trim().length > 1) english++;
     }
   }
   return { unit: 'report', arabic, english };
