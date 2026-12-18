@@ -1,0 +1,225 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import PlateHero from '../../../components/projects/PlateHero.astro';
+import ChainFigure from '../../../components/projects/ChainFigure.astro';
+import CompilerMap from '../../../components/home/CompilerMap.astro';
+import FacingText from '../../../components/home/FacingText.astro';
+import { OG } from '../../../lib/seo';
+import { centuryHeading, centuryOf, chronologicalCollections, COMPILER_DATES, collectionType } from '../../../lib/collection-catalogue';
+import { unitSummary } from '../../../lib/collection-units';
+import { LIBRARY_COLLECTIONS } from '../../../lib/hadith-library';
+import { compilerFor, SIX_BOOKS } from '../../../lib/hadith-compilers';
+import { compilerMap, featuredNarration } from '../../../lib/home-corpus';
+import { chainPlate } from '../../../lib/project-plates';
+import { SHORT_TREATISES } from '../../../data/hadith/short-treatises';
+import '../../../styles/home.css';
+import '../../../styles/home-sections.css';
+import '../../../styles/plates.css';
+import '../../../styles/project-hadith.css';
+
+/**
+ * Hadith library, in the plate language of its card on /projects/: the
+ * project's ground with one chain of transmission on a paper card, the map
+ * of where the compilers worked beside one narration in facing Arabic and
+ * English on the project's tint, then the collections as index cards
+ * grouped by the century of the compiler's death, each century opening with
+ * a strip of its collections shaded by size. Prerendered. Every collection is
+ * a local edition built from src/data/hadith/pages/, listed by
+ * src/lib/hadith-library.ts.
+ */
+
+const books = chronologicalCollections(LIBRARY_COLLECTIONS);
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
+const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+const dateKey = (slug: string) => (slug === 'birr-al-walidayn' ? 'sahih-al-bukhari' : slug);
+/**
+ * The chips under a card, in one order for every collection: its divisions (counted from the
+ * collection's own chapter index, in the collection's own word), then its genre.
+ */
+function chipsFor(slug: string): string[] {
+  const chips: string[] = [];
+  const units = unitSummary(slug);
+  if (units) chips.push(units.label);
+  chips.push(collectionType(slug));
+  return chips;
+}
+
+/** Collections grouped by the Hijri century of the compiler's death, oldest first. */
+const centuryOfBook = (slug: string) => centuryOf(COMPILER_DATES[dateKey(slug)] ?? Infinity);
+const centurySections = [...new Set(books.map((book) => centuryOfBook(book.slug)))]
+  .sort((a, b) => a - b)
+  .map((century) => {
+    const members = books.filter((book) => centuryOfBook(book.slug) === century);
+    const regularMembers = members.filter((book) => !SHORT_TREATISES.has(book.slug));
+    return {
+      century,
+      ...centuryHeading(century),
+      members,
+      regularMembers,
+      regularNarrations: regularMembers.reduce((sum, book) => sum + book.hadith_count, 0),
+    };
+  });
+const totalNarrations = books.reduce((sum, book) => sum + book.hadith_count, 0);
+const map = compilerMap();
+const narration = featuredNarration();
+const chain = chainPlate();
+
+/* A collection's shade in the century strips: four steps by narration count. */
+const SIZE_STEPS = [250, 1000, 4000];
+const shadeOf = (count: number) => SIZE_STEPS.filter((step) => count >= step).length + 1;
+---
+
+<BaseLayout image={OG.corpus}
+  title="Hadith Corpus & Textual Archive | HadithCritic"
+  description={`Browse ${totalNarrations.toLocaleString()} narrations across ${books.length} early hadith collections in Arabic and English, with transmission chains and source notes.`}
+  crumbs={[{ name: 'Home', url: '/' }, { name: 'Projects', url: '/projects/' }, { name: 'Hadith Corpus', url: '/projects/hadith/' }]}
+>
+  <div class="home pl-page hd-page" data-plate="hadith">
+    <PlateHero
+      id="hadith"
+      arabic="الحديث"
+      title="Read the tradition"
+      accent="from its sources."
+      titleId="corpus-title"
+      label="One chain, earliest authority first"
+      source={chain.citation}
+      sourceHref={chain.href}
+    >
+      <p>
+        Early hadith collections in facing Arabic and English, laid out the way each printed edition
+        arranges them. Each narration is given as its source records it, with no authenticity grade added.
+      </p>
+      <Fragment slot="actions">
+        <a href="#collections" class="pl-btn">Browse the collections</a>
+        <a href="#compilers" class="pl-btn pl-btn--ghost">Where they were compiled</a>
+      </Fragment>
+      <Fragment slot="register">
+        <div><dt>narrations</dt><dd>{totalNarrations.toLocaleString()}</dd></div>
+        <div><dt>collections</dt><dd>{books.length}</dd></div>
+        <div><dt>centuries of compilers</dt><dd>{centurySections.length}</dd></div>
+      </Fragment>
+      <ChainFigure slot="figure" plate={chain} />
+    </PlateHero>
+
+    <section id="compilers" class="pl-section" aria-labelledby="compilers-title">
+      <div class="pl-wrap">
+        <div class="pl-exhibit">
+          <header class="pl-head reveal">
+            <p class="pl-eyebrow">The compilers</p>
+            <h2 id="compilers-title" class="pl-heading">Where the collections were put together.</h2>
+            <p class="pl-lede">Each compiler on the map of the cities they worked in, beside one narration as its edition prints it, chain and wording in both languages.</p>
+          </header>
+          <div class="corpus-figures hd-figures">
+            <div class="reveal"><CompilerMap map={map} /></div>
+            <div class="reveal reveal--d1"><FacingText narration={narration} /></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="collections" class="pl-section hd-library" aria-labelledby="collections-title">
+      <div class="pl-wrap">
+        <header class="pl-head pl-head--split reveal">
+          <div class="hd-library__heading">
+            <p class="pl-eyebrow">The library</p>
+            <h2 id="collections-title" class="pl-heading">Every collection, by the century its compiler died.</h2>
+          </div>
+          <div class="hd-library__controls">
+            <p data-short-treatise-status aria-live="polite">Short treatises are hidden.</p>
+            <button class="hd-toggle" type="button" data-short-treatise-toggle aria-pressed="false">
+              <span>Short treatises</span><b>{SHORT_TREATISES.size}</b>
+            </button>
+          </div>
+        </header>
+
+        <nav class="hd-centuries reveal" aria-label="Centuries">
+          {centurySections.map((section) => (
+            <a href={`#century-${section.century}`} hidden={section.regularMembers.length === 0} data-century-link={section.century}>
+              <span class="hd-centuries__name">{section.name}</span>
+              <span class="hd-centuries__strip" aria-hidden="true">
+                {section.members.map((b) => SHORT_TREATISES.has(b.slug)
+                  ? <i data-level={shadeOf(b.hadith_count)} data-short-treatise="true" hidden></i>
+                  : <i data-level={shadeOf(b.hadith_count)}></i>)}
+              </span>
+              <span class="hd-centuries__count"><b data-century-link-count>{section.regularMembers.length}</b> collections</span>
+            </a>
+          ))}
+        </nav>
+        <p class="hd-centuries__key" aria-hidden="true">
+          One square for each collection, darker for more narrations:
+          <span>under 250 <i data-level="1"></i><i data-level="2"></i><i data-level="3"></i><i data-level="4"></i> 4,000 or more</span>
+        </p>
+
+        {centurySections.map((section) => (
+          <section class="hd-century" id={`century-${section.century}`} aria-labelledby={`century-${section.century}-heading`} data-century={section.century} data-century-section hidden={section.regularMembers.length === 0}>
+            <div class="hd-century__head">
+              <h3 id={`century-${section.century}-heading`}>{section.name}</h3>
+              <p><span>{section.range} AH</span> <span data-century-summary>{plural(section.regularMembers.length, 'collection')} · {section.regularNarrations.toLocaleString()} narrations</span></p>
+            </div>
+            <ol class="hd-cards">
+              {section.members.map((b) => {
+                const i = books.indexOf(b);
+                const isShortTreatise = SHORT_TREATISES.has(b.slug);
+                const compiler = compilerFor(dateKey(b.slug));
+                const canon = SIX_BOOKS.indexOf(b.slug as typeof SIX_BOOKS[number]);
+                const year = COMPILER_DATES[dateKey(b.slug)];
+                return (
+                  <li class="catalog-row" data-year={year} data-type={collectionType(b.slug)} data-title={`${b.title_en} ${b.title_ar} ${compiler?.name ?? ''}`} data-count={b.hadith_count} data-order={i} data-short-treatise={isShortTreatise ? 'true' : undefined} hidden={isShortTreatise}>
+                    <a class="pl-sheet hd-card" href={`/projects/hadith/collection/${b.slug}/`}>
+                      <span class="hd-card__top">
+                        <span class="pl-label">{year ? `d. ${year} AH` : 'Companion collection'}{compiler && ` · ${compiler.origin}`}</span>
+                        {canon >= 0 && <span class="hd-card__canon">Six Books {ROMAN[canon]}</span>}
+                      </span>
+                      {b.title_ar && <span class="hd-card__ar" lang="ar" dir="rtl">{b.title_ar}</span>}
+                      <span class="hd-card__title">{b.title_en}</span>
+                      {compiler && <span class="hd-card__by">{compiler.name}{compiler.via && <small> · {compiler.via}</small>}</span>}
+                      <span class="hd-card__foot">
+                        <span class="hd-card__count"><b>{b.hadith_count.toLocaleString()}</b> {b.slug === 'fada-il-makka' ? 'sections' : 'narrations'}</span>
+                        <span class="hd-card__chips">{chipsFor(b.slug).join(' · ')}</span>
+                      </span>
+                    </a>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+        ))}
+      </div>
+    </section>
+  </div>
+
+</BaseLayout>
+
+<script>
+  import { initHomeMotion } from '../../../lib/home-motion';
+  initHomeMotion(document);
+
+  const toggle = document.querySelector<HTMLButtonElement>('[data-short-treatise-toggle]');
+  if (toggle) {
+    const rows = [...document.querySelectorAll<HTMLLIElement>('[data-short-treatise="true"]')];
+    const sections = [...document.querySelectorAll<HTMLElement>('[data-century-section]')];
+    const status = document.querySelector<HTMLElement>('[data-short-treatise-status]');
+
+    toggle.addEventListener('click', () => {
+      const showShortTreatises = toggle.getAttribute('aria-pressed') !== 'true';
+      toggle.setAttribute('aria-pressed', String(showShortTreatises));
+
+      for (const row of rows) row.hidden = !showShortTreatises;
+
+      for (const section of sections) {
+        const visibleRows = [...section.querySelectorAll<HTMLLIElement>('.catalog-row')].filter((row) => !row.hidden);
+        const visibleNarrations = visibleRows.reduce((sum, row) => sum + Number(row.dataset.count ?? 0), 0);
+        section.hidden = visibleRows.length === 0;
+        section.querySelector<HTMLElement>('[data-century-summary]')!.textContent =
+          `${visibleRows.length.toLocaleString()} ${visibleRows.length === 1 ? 'collection' : 'collections'} · ${visibleNarrations.toLocaleString()} narrations`;
+        const centuryLink = document.querySelector<HTMLAnchorElement>(`[data-century-link="${section.dataset.century}"]`);
+        if (centuryLink) {
+          centuryLink.hidden = visibleRows.length === 0;
+          centuryLink.querySelector<HTMLElement>('[data-century-link-count]')!.textContent = String(visibleRows.length);
+        }
+      }
+
+      if (status) status.textContent = showShortTreatises ? 'Short treatises are shown.' : 'Short treatises are hidden.';
+    });
+  }
+</script>

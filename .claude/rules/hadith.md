@@ -3,7 +3,7 @@ paths:
   - "src/data/hadith/**"
   - "scripts/hadith/**"
   - "src/components/hadith/**"
-  - "src/pages/hadith/**"
+  - "src/pages/projects/hadith/**"
   - "src/lib/hadith-*.ts"
   - "src/lib/collection-*.ts"
   - "src/lib/painted-front-filter.ts"
@@ -22,7 +22,7 @@ paths:
   `src/data/hadith/pages/al-shama-il-al-muhammadiyah/chapters/`; the collection
   landing page is `src/data/hadith/pages/al-shama-il-al-muhammadiyah/collection.html`.
   The other collections follow the same layout under their own slug, and
-  `src/lib/hadith-library.ts` lists every collection on `/hadith`.
+  `src/lib/hadith-library.ts` lists every collection on `/projects/hadith/`.
 - **Each compilation keeps its own structure.** `scripts/hadith/lib/work-structure.mjs`
   decides how a page-record source is read: full narration cards (own isnad),
   a compact list under one shared chain (`nuskhat-al-zubayr-ibn-adi`), or
@@ -86,7 +86,7 @@ paths:
 - **Nine collections are redesigned single-page readers.** Their page is
   `src/data/hadith/pages/<slug>/reader.html` (hero, index, text and notes in
   one document), served by `src/components/hadith/ReaderEdition.astro` at
-  `/hadith/collection/<slug>/`. `scripts/hadith/import-reader-renovations.mjs "<folder>"`
+  `/projects/hadith/collection/<slug>/`. `scripts/hadith/import-reader-renovations.mjs "<folder>"`
   takes a standalone redesign and strips its embedded header, its html/body
   rules and its absolute links; `reader-meta.json` beside it holds the title
   and the counts the cards show. `scripts/hadith/lib/renovated-readers.mjs` lists
@@ -131,7 +131,7 @@ paths:
 - **Hadith artwork is found by file name.** Covers are
   `public/images/hadith/covers/<collection-slug>.webp`, medallions are
   `public/images/hadith/medallions/<compiler>.webp` (the `medallion` key in
-  `src/lib/hadith-compilers.ts`), and art that belongs to the `/hadith` page
+  `src/lib/hadith-compilers.ts`), and art that belongs to the `/projects/hadith/` page
   itself is in `public/images/hadith/page/`. `src/lib/hadith-art.ts` resolves
   both and holds the focal points; nothing else builds these paths. Run
   `node scripts/hadith/verify-hadith-art.mjs` after adding or renaming art.

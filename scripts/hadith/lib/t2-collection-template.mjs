@@ -15,7 +15,7 @@ export function renderCollection(config, source, entries, total) {
   })[config.slug];
   const dates = { 'birr-al-walidayn': '256', 'musnad-khalifa-ibn-khayyat': '240', 'musnad-sad-ibn-abi-waqqas': '246' };
   const noun = config.itemNoun.toLowerCase();
-  const url = `/hadith/collection/${config.slug}/`;
+  const url = `/projects/hadith/collection/${config.slug}/`;
   const recordNoun = config.recordNoun || 'entry';
   const recordPlural = config.recordPlural || (recordNoun === 'entry' ? 'entries' : `${recordNoun}s`);
   const date = config.date || dates[config.slug];

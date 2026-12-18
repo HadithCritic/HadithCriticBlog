@@ -355,7 +355,7 @@ function chapterMarkup(entry, entries, config, source, shell, preparedByRecord) 
   const previous = entries[index - 1];
   const next = entries[index + 1];
   const collection = metadataFor(source, config);
-  const url = `/hadith/collection/${config.slug}/`;
+  const url = `/projects/hadith/collection/${config.slug}/`;
   const reportOptions = entry.records.map(record => {
     const label = config.numberFor(record);
     return `<option value="hadith-${esc(slugId(record.id))}">${config.layout === 'prose' ? `Page ${esc(record.page ?? label)}` : `${esc(record.noun || collection.unit_noun || 'Entry')} ${esc(label)}`}</option>`;
@@ -378,7 +378,7 @@ function chapterMarkup(entry, entries, config, source, shell, preparedByRecord) 
   const sourceGroupHeading = entry.source_group_title_en
     ? `<p class="chapter-parent-heading">${esc(entry.source_group_title_en)}${entry.source_group_title_ar ? ` <span lang="ar" dir="rtl">${esc(entry.source_group_title_ar)}</span>` : ''}</p>`
     : '';
-  const hero = `<section class="hero" aria-labelledby="chapter-title"><div class="hero-inner"><div class="breadcrumb"><a href="/hadith/">Corpus</a><span class="slash">/</span><a href="${url}">${esc(collection.short_name || collection.title_en)}</a><span class="slash">/</span>${groupCrumb}<span>${unitNoun} ${pad(entry.number)}</span></div><div class="hero-grid"><div><div class="eyebrow">${esc(collection.title_en)} · ${unitNoun} ${pad(entry.number)}</div>${sourceGroupHeading}<h1 id="chapter-title">${esc(entry.title_en)}</h1><p class="hero-desc">Read ${reportCount} in Arabic and English, with their transmission paths and source references.</p></div><div class="hero-right"><div class="hero-ar" lang="ar" dir="rtl">${esc(entry.title_ar)}</div><div class="hero-author">${esc(config.compiler)}</div></div></div><div class="hero-footer"><span>${pad(entry.number)} / ${entries.length} ${config.noun.toLowerCase()}s</span>${navSpans}<span>${reportCount}</span>${editionSpan ? `<span>${esc(editionSpan)}</span>` : ''}</div></div></section>`;
+  const hero = `<section class="hero" aria-labelledby="chapter-title"><div class="hero-inner"><div class="breadcrumb"><a href="/projects/hadith/">Corpus</a><span class="slash">/</span><a href="${url}">${esc(collection.short_name || collection.title_en)}</a><span class="slash">/</span>${groupCrumb}<span>${unitNoun} ${pad(entry.number)}</span></div><div class="hero-grid"><div><div class="eyebrow">${esc(collection.title_en)} · ${unitNoun} ${pad(entry.number)}</div>${sourceGroupHeading}<h1 id="chapter-title">${esc(entry.title_en)}</h1><p class="hero-desc">Read ${reportCount} in Arabic and English, with their transmission paths and source references.</p></div><div class="hero-right"><div class="hero-ar" lang="ar" dir="rtl">${esc(entry.title_ar)}</div><div class="hero-author">${esc(config.compiler)}</div></div></div><div class="hero-footer"><span>${pad(entry.number)} / ${entries.length} ${config.noun.toLowerCase()}s</span>${navSpans}<span>${reportCount}</span>${editionSpan ? `<span>${esc(editionSpan)}</span>` : ''}</div></div></section>`;
   const toolbar = `<div class="toolbar-holder"><div class="toolbar"><span class="toolbar-title">${unitNoun} ${pad(entry.number)} · ${entry.sections ? 'Read the sections' : 'Read the entries'}</span><div class="toolbar-controls"><label for="jump" style="position:absolute;width:1px;height:1px;overflow:hidden">Jump to entry</label><select class="jump" id="jump"><option value="">Jump to an entry</option>${reportOptions}</select><div class="segmented" role="group" aria-label="Language display"><button type="button" data-mode-button="parallel" aria-pressed="true">Both</button><button type="button" data-mode-button="english" aria-pressed="false">English</button><button type="button" data-mode-button="arabic" aria-pressed="false">العربية</button></div></div></div></div>`;
   const before = (entry.frames_before ?? []).map(frameMarkup).join('');
   const after = (entry.frames_after ?? []).map(frameMarkup).join('');
@@ -485,7 +485,7 @@ function collectionMarkup(source, entries, config) {
   const flat = entries.filter(entry => entry.records.length);
   const listEntries = Boolean(unitNoun) && flat.length === 1;
   const excerpt = value => String(value ?? '').replace(/[\u200c\u200f\s]+/g, ' ').trim().slice(0, 64);
-  const urlBase = `/hadith/collection/${config.slug}/chapter/${flat[0]?.number}/`;
+  const urlBase = `/projects/hadith/collection/${config.slug}/chapter/${flat[0]?.number}/`;
   const entryItems = listEntries ? flat[0].records.map((record, index) => ({
     n: index + 1,
     href: `${urlBase}#hadith-${slugId(record.id)}`,
@@ -533,7 +533,7 @@ const sourceRoot = path.resolve('src/data/hadith/pages');
 const chapterReference = path.join(sourceRoot, 'musnad-khalifa-ibn-khayyat/chapters/01.html');
 const readerShell = getReaderShell(chapterReference);
 
-// One title per local edition, shared with the /hadith cards (src/data/hadith/reader-editions.json).
+// One title per local edition, shared with the /projects/hadith cards (src/data/hadith/reader-editions.json).
 const localTitles = new Map(JSON.parse(fs.readFileSync('src/data/hadith/reader-editions.json', 'utf8')).map(item => [item.slug, item.title_en]));
 const only = process.argv.slice(2);
 for (const config of configs.filter(item => !only.length || only.includes(item.slug))) {

@@ -6,7 +6,7 @@ import path from 'node:path';
 const root = path.resolve('src/data/hadith/pages/al-shama-il-al-muhammadiyah');
 const sourcePath = path.join(root, 'publication-source.json');
 const referencePath = path.join(root, 'user-supplied/HadithCritic_Shamail_Chapter_1_Avrea_Refined.html');
-const collectionUrl = '/hadith/collection/al-shama-il-al-muhammadiyah/';
+const collectionUrl = '/projects/hadith/collection/al-shama-il-al-muhammadiyah/';
 const chapterUrl = (n) => `${collectionUrl}chapter/${n}/`;
 const esc = (value = '') => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const pad = (n) => String(n).padStart(2, '0');
@@ -76,7 +76,7 @@ function heroMarkup(chapter, chapterCount) {
   const lastPage = chapter.records.at(-1)?.page_reference;
   const pages = firstPage ? `Edition pages ${firstPage}${lastPage && lastPage !== firstPage ? `&ndash;${lastPage}` : ''}` : `${chapter.records.length} narrations`;
   const number = pad(chapter.sequence);
-  return `<section class="hero" aria-labelledby="chapter-title"><div class="hero-inner"><div class="breadcrumb"><a href="/hadith/">Corpus</a><span class="slash">/</span><a href="${collectionUrl}">${esc(collection.short_name)}</a><span class="slash">/</span><span>Chapter ${number}</span></div><div class="hero-grid"><div><div class="eyebrow">${esc(collection.title_en)} &middot; Chapter ${number}</div><h1 id="chapter-title">${esc(title)}</h1><p class="hero-desc">Read all ${chapter.records.length} narrations in Arabic and English, with their transmission paths and references.</p></div><div class="hero-right"><div class="hero-ar" lang="ar" dir="rtl">${esc(chapter.title_ar || '')}</div><div class="hero-author">${esc(collection.author.name_en)}</div></div></div><div class="hero-footer"><span>${number} / ${chapterCount} chapters</span><span>${chapter.records.length} narrations</span><span>${pages}</span></div></div></section>`;
+  return `<section class="hero" aria-labelledby="chapter-title"><div class="hero-inner"><div class="breadcrumb"><a href="/projects/hadith/">Corpus</a><span class="slash">/</span><a href="${collectionUrl}">${esc(collection.short_name)}</a><span class="slash">/</span><span>Chapter ${number}</span></div><div class="hero-grid"><div><div class="eyebrow">${esc(collection.title_en)} &middot; Chapter ${number}</div><h1 id="chapter-title">${esc(title)}</h1><p class="hero-desc">Read all ${chapter.records.length} narrations in Arabic and English, with their transmission paths and references.</p></div><div class="hero-right"><div class="hero-ar" lang="ar" dir="rtl">${esc(chapter.title_ar || '')}</div><div class="hero-author">${esc(collection.author.name_en)}</div></div></div><div class="hero-footer"><span>${number} / ${chapterCount} chapters</span><span>${chapter.records.length} narrations</span><span>${pages}</span></div></div></section>`;
 }
 
 function toolbarMarkup(chapter) {

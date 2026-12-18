@@ -37,7 +37,7 @@ if (index.length !== 56) fail(`Chapter index has ${index.length} chapters.`);
 const seen = new Set();
 let pathCount = 0;
 let chainNodeCount = 0;
-const route = '/hadith/collection/al-shama-il-al-muhammadiyah/';
+const route = '/projects/hadith/collection/al-shama-il-al-muhammadiyah/';
 
 for (const [chapterIndex, chapter] of book.babs.entries()) {
   const n = chapterIndex + 1;

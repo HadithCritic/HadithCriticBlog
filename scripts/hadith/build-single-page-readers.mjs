@@ -135,7 +135,7 @@ function markup(config, source, reports, opening) {
 <a class="sf-skip" href="#sf-main">Skip to the text</a>
 
 <section class="sf-hero" aria-labelledby="sf-title"><div class="sf-container sf-hero__layout"><div>
-<div class="sf-crumb"><a href="/hadith/">Hadith library</a><b>/</b><span>Collections</span><b>/</b><span>${esc(short)}</span></div>
+<div class="sf-crumb"><a href="/projects/hadith/">Hadith library</a><b>/</b><span>Collections</span><b>/</b><span>${esc(short)}</span></div>
 <p class="sf-kicker">The early hadith corpus &nbsp; / &nbsp; ${esc(meta.kind_en || 'A reading edition')}</p>
 <h1 class="sf-title" id="sf-title">${titleLines(title).map(line => `<span>${esc(line)}</span>`).join('')}</h1>
 <p class="sf-subtitle">${esc(toPlainEnglish(blurb))}</p>
