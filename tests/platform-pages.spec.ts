@@ -1,21 +1,20 @@
 import { expect, test } from '@playwright/test';
 
-test('homepage presents the research method, recent studies and platform links', async ({ page }) => {
+test('homepage presents recent studies and platform links', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await expect(page.locator('#method .mp__step')).toHaveCount(5);
   await expect(page.locator('#latest')).toBeVisible();
   await expect(page.locator('#latest .home-lead')).toHaveCount(5);
   await expect(page.locator('#latest .home-lead').first()).toBeVisible();
   await expect(page.locator('.home-rows .home-row').first()).toBeVisible();
-  for (const [section, href] of [['corpus', '/hadith/'], ['tafsir', '/projects/tafsir/'], ['tarikh', '/projects/history/']]) {
+  for (const [section, href] of [['corpus', '/projects/hadith/'], ['tafsir', '/projects/tafsir/'], ['tarikh', '/projects/history/']]) {
     await expect(page.locator(`#${section} a[href="${href}"]`).first()).toBeVisible();
   }
 });
 
 test('the Tafsīr library is linked from the projects page and reads verse by verse', async ({ page }) => {
   await page.goto('/projects/');
-  await expect(page.locator('.pj-card a[href="/projects/tafsir/"]').first()).toBeVisible();
+  await expect(page.locator('.pj-folio a[href="/projects/tafsir/"]').first()).toBeVisible();
 
   await page.goto('/projects/tafsir/');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -51,10 +50,9 @@ test('homepage video activation uses the privacy-enhanced embed', async ({ page 
   await expect(video.locator('iframe')).toHaveAttribute('src', `https://www.youtube-nocookie.com/embed/${id}?autoplay=1`);
 });
 
-test('homepage method, latest studies and closing section remain readable on desktop', async ({ page }) => {
+test('homepage latest studies and closing section remain readable on desktop', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/');
-  await expect(page.locator('#method .mp__step')).toHaveCount(5);
   await expect(page.locator('#latest .home-rows .home-row')).toHaveCount(25);
   await expect(page.locator('#corpus')).toBeVisible();
   await expect(page.locator('.home-closing')).toBeVisible();

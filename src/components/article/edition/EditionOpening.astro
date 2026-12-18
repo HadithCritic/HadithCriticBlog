@@ -1,0 +1,76 @@
+---
+/**
+ * The opening of an article set in the edition style (frontmatter
+ * `edition: true`). It replaces ArticleHeader for those articles only.
+ *
+ * The trail to the index and the branch sits where the back link was, so
+ * nothing floats alone. A title with a question or a colon is set as a
+ * headline and a subtitle, both inside the one h1, so a long title takes two
+ * comfortable lines instead of four. The cover sits centred under the title
+ * with a line saying what it shows; the standfirst, a one-line byline and
+ * the closed contents follow it. The cover carries no type, so nothing is
+ * said twice.
+ */
+export interface Props {
+  title: string;
+  description?: string;
+  category: string;
+  categoryHref: string;
+  author: string;
+  dateISO: string;
+  dateLabel: string;
+  updatedISO?: string;
+  updatedLabel?: string;
+  readingMinutes: number;
+  folio?: string;
+  heroImage?: string;
+  heroAlt?: string;
+  heroSrcset?: string;
+  heroWidth?: number;
+  heroHeight?: number;
+  heroCaption?: string;
+}
+
+const {
+  title, description, category, categoryHref, author, dateISO, dateLabel, updatedISO, updatedLabel,
+  readingMinutes, folio, heroImage, heroAlt, heroSrcset, heroWidth = 1920, heroHeight = 1080, heroCaption
+} = Astro.props;
+
+/* "Headline? Subtitle" or "Headline: Subtitle". The question mark stays with
+   the headline; a colon becomes the break. */
+const split = title.match(/^(.{12,}?)(\?|:)\s+(.{12,})$/);
+const headline = split ? (split[2] === '?' ? `${split[1]}?` : split[1]) : title;
+const subtitle = split?.[3];
+const number = folio ? Number(folio) : undefined;
+---
+
+<header class="ed-open">
+  <nav class="ed-open__trail" aria-label="Breadcrumb">
+    <a href="/blogs/">All studies</a>
+    <a href={categoryHref} data-category={category}>{category}</a>
+    {number && <span>No. {number}</span>}
+  </nav>
+
+  <h1 id="article-title" class="ed-open__title">
+    <span class="ed-open__headline">{headline}</span>
+    {subtitle && <span class="ed-open__subtitle">{subtitle}</span>}
+  </h1>
+
+  {heroImage && (
+    <figure class="ed-open__plate">
+      <img src={heroImage} srcset={heroSrcset} sizes="(max-width: 1000px) 100vw, 960px" alt={heroAlt ?? ''} width={heroWidth} height={heroHeight} decoding="async" fetchpriority="high" />
+      {heroCaption && <figcaption>{heroCaption}</figcaption>}
+    </figure>
+  )}
+
+  <div class:list={['ed-open__intro', { 'ed-open__intro--plain': !heroImage }]}>
+    {description && <p class="ed-open__standfirst">{description}</p>}
+    <p class="ed-open__meta">
+      <span class="ed-open__author">By {author}</span>
+      <time datetime={dateISO}>{dateLabel}</time>
+      {updatedISO && <span>Revised <time datetime={updatedISO}>{updatedLabel}</time></span>}
+      <span>{readingMinutes} min read</span>
+    </p>
+    <slot />
+  </div>
+</header>

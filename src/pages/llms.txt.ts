@@ -50,7 +50,7 @@ Attribution note: this material is offered openly for retrieval, quotation and c
 ${sections.join('\n')}
 ## Reference data
 
-- [Hadith Corpus](${SITE.url}/hadith): Early hadith collections in facing Arabic and English, with transmission paths and source references.
+- [Hadith Corpus](${SITE.url}/projects/hadith): Early hadith collections in facing Arabic and English, with transmission paths and source references.
 - [Resources](${SITE.url}/resources): Primary sources, tools and reference works used across the studies.
 
 ## Optional

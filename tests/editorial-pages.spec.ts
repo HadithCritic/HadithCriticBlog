@@ -2,8 +2,8 @@ import {expect,test} from '@playwright/test';
 
 test('Projects preserves every project destination and index anchor',async({page})=>{
  await page.goto('/projects/');
- const destinations=await page.locator('.pj-lead, .pj-card').evaluateAll(items=>items.map(item=>({id:item.id,href:item.querySelector('h3 a')?.getAttribute('href')})));
- expect(destinations).toHaveLength(3);
+ const destinations=await page.locator('.pj-folio').evaluateAll(items=>items.map(item=>({id:item.id,href:item.querySelector('h3 a')?.getAttribute('href')})));
+ expect(destinations).toHaveLength(4);
  for(const project of destinations) {
   expect(project.href).toMatch(/^\//);
   await expect(page.locator(`#${project.id}`)).toHaveCount(1);

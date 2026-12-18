@@ -8,7 +8,7 @@ import { COMPILERS, type Compiler } from './hadith-compilers';
  *   public/images/hadith/covers/<collection-slug>.webp   one cover per compilation, named by its site slug
  *   public/images/hadith/medallions/<compiler>.webp      one engraved medallion per compiler, named by the
  *                                                         `medallion` key in hadith-compilers.ts
- *   public/images/hadith/page/                           art that belongs to the /hadith page, not to a work
+ *   public/images/hadith/page/                           art that belongs to the /projects/hadith page, not to a work
  *
  * A file is found by its name alone, so adding a cover is saving it under the collection's slug.
  * scripts/hadith/verify-hadith-art.mjs lists every file with the collection or compiler it belongs to.

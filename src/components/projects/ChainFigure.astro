@@ -1,0 +1,42 @@
+---
+/* Hadith Corpus card: one chain of transmission from the corpus, earliest
+   authority on the left, the compiler on the right, and the saying it
+   carries underneath in both languages. */
+import type { ChainPlate } from '../../lib/project-plates';
+
+interface Props {
+  plate: ChainPlate;
+}
+
+const { plate } = Astro.props;
+const W = 640;
+const PAD = 52;
+const step = (W - PAD * 2) / (plate.nodes.length - 1);
+const x = (i: number) => PAD + i * step;
+const LINE = 62;
+/* Neighboring names would collide, so every other node sets its names a row further out. */
+const out = (i: number) => (i % 2 === 1 ? 19 : 0);
+const summary = `A chain of transmission: ${plate.nodes.map((node) => node.en).join(', then ')}.`;
+---
+
+<div class="pj-fig pj-chain">
+  <svg viewBox={`0 0 ${W} 122`} role="img" aria-label={summary}>
+    <line class="pj-chain__line" x1={x(0)} y1={LINE} x2={x(plate.nodes.length - 1)} y2={LINE} />
+    {plate.nodes.slice(1).map((_, i) => (
+      <path class="pj-chain__dir" d={`M${x(i) + step / 2 - 3} ${LINE - 4}l4 4l-4 4`} />
+    ))}
+    {plate.nodes.map((node, i) => (
+      <g class:list={['pj-chain__node', `is-${node.role}`, { 'is-odd': i % 2 === 1 }]}>
+        {node.role === 'compiler'
+          ? <rect x={x(i) - 6} y={LINE - 6} width="12" height="12" />
+          : <circle cx={x(i)} cy={LINE} r={node.role === 'source' ? 7 : 5} />}
+        <text class="pj-chain__ar" x={x(i)} y={LINE - 18 - out(i)} text-anchor="middle" lang="ar" direction="rtl">{node.ar}</text>
+        <text class="pj-chain__en pj-fig__minor" x={x(i)} y={LINE + 28 + out(i)} text-anchor="middle">{node.en}</text>
+      </g>
+    ))}
+  </svg>
+  <blockquote class="pj-chain__words">
+    <p class="pj-chain__words-ar" lang="ar" dir="rtl"><mark>{plate.wordsAr}</mark></p>
+    <p class="pj-chain__words-en">“{plate.wordsEn}”</p>
+  </blockquote>
+</div>

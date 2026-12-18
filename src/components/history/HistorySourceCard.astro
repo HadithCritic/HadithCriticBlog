@@ -1,12 +1,19 @@
 ---
-/* One work in the history library: its author's death date at the left as the
-   library's chronology, the record in the middle, its painting at the right. */
+/* One work in the history library, as a paper sheet: its author's death
+   date at the left with where it falls among the library's other works, the
+   record in the middle, and what there is to read at the right. Styles are
+   in project-history.css. */
 import { deathDate, type HistorySource } from '../../data/history/history';
 import type { BookFacts } from '../../lib/history-library';
 import { bookHref, count } from '../../lib/history-library';
 
-interface Props { source: HistorySource; facts: BookFacts | null; }
-const { source, facts } = Astro.props;
+interface Props {
+  source: HistorySource;
+  facts: BookFacts | null;
+  /** The library's span of death years and every work's year, for the small timeline. */
+  span: { from: number; to: number; years: number[] };
+}
+const { source, facts, span } = Astro.props;
 const titleId = `${source.id}-title`;
 const href = source.reader ? bookHref(source.reader.slug) : null;
 
@@ -15,64 +22,56 @@ const href = source.reader ? bookHref(source.reader.slug) : null;
 const split = source.title.match(/^(.*?) (\(.*\))$/);
 const english = split ? split[1] : source.title;
 const original = split ? split[2] : null;
+
+/* The small timeline: 120 units wide, every work a faint tick, this one a mark. */
+const W = 120;
+const x = (year: number) => 4 + ((year - span.from) / (span.to - span.from)) * (W - 8);
 ---
 
-<article class="history-source" id={source.id} aria-labelledby={titleId} data-history-source>
-  <p class="history-source__date" aria-label={deathDate(source)}>
-    <span class="history-source__ah">{source.died.circa ? 'c. ' : ''}{source.died.ah}</span>
-    <span class="history-source__era">AH</span>
-    <span class="history-source__ce">{source.died.ce} CE</span>
-  </p>
+<article class="pl-sheet history-source" id={source.id} aria-labelledby={titleId} data-history-source>
+  <div class="history-source__when">
+    <p class="history-source__date" aria-label={deathDate(source)}>
+      <span class="history-source__ah">{source.died.circa ? 'c. ' : ''}{source.died.ah}</span>
+      <span class="history-source__era">AH</span>
+      <span class="history-source__ce">{source.died.ce} CE</span>
+    </p>
+    <svg class="history-source__rail" viewBox={`0 0 ${W} 18`} aria-hidden="true" focusable="false">
+      <line x1="0" x2={W} y1="12" y2="12" />
+      {span.years.map((year) => <line class="history-source__tick" x1={x(year)} x2={x(year)} y1="8" y2="16" />)}
+      <circle cx={x(source.died.ah)} cy="12" r="3.5" />
+    </svg>
+  </div>
 
   <div class="history-source__copy">
-    <p class="history-source__form">{source.form}</p>
+    <p class="pl-label history-source__form">{source.form}</p>
+    <p class="history-source__arabic" lang="ar" dir="rtl">{source.arabic}</p>
     <h3 id={titleId}>
       {href
         ? <a href={href}><span>{english}</span>{original && <Fragment>{' '}<span class="history-source__original">{original}</span></Fragment>}</a>
         : <Fragment><span>{english}</span>{original && <Fragment>{' '}<span class="history-source__original">{original}</span></Fragment>}</Fragment>}
     </h3>
-    <p class="history-source__arabic" lang="ar" dir="rtl">{source.arabic}</p>
     <p class="history-source__author">{source.author}</p>
     <p class="history-source__description">{source.description}</p>
-    {href && facts ? (
-      <div class="history-source__foot">
-        <ul class="history-source__facts">
-          <li>{source.arrangement}</li>
-          <li>{count(facts.chapters, 'chapter')} · {facts.time}</li>
-        </ul>
-        <p class="history-source__actions">
-          <a class="hx-btn hx-btn--solid" href={href}>Read the book <span aria-hidden="true">→</span></a>
-          <a class="hx-btn hx-btn--quiet" data-hx-resume-book={source.reader?.slug} hidden>Continue reading</a>
-        </p>
-      </div>
-    ) : (
-      <div class="history-source__foot is-soon">
-        <ul class="history-source__facts">
-          <li>{source.arrangement}</li>
-          <li>The English translation is still in progress.</li>
-        </ul>
-        <p class="history-source__actions"><span class="history-source__soon">Not open yet</span></p>
-      </div>
-    )}
   </div>
 
-  <figure class="history-source__figure">
-    <a
-      href={`${source.imageBase}-1600.webp`}
-      target="_blank"
-      rel="noopener noreferrer"
-      data-history-zoom
-      data-caption={source.imageCaption}
-      aria-label={`Enlarge the illustration for ${source.title}`}
-    >
-      <img
-        src={`${source.imageBase}-800.webp`}
-        srcset={`${source.imageBase}-800.webp 800w, ${source.imageBase}-1600.webp 1600w`}
-        sizes="(min-width: 1100px) 400px, (min-width: 760px) 34vw, calc(100vw - 2.5rem)"
-        width="1600" height="900" alt={source.imageAlt}
-        loading="lazy" decoding="async"
-      />
-    </a>
-    <figcaption>{source.imageCaption}</figcaption>
-  </figure>
+  {href && facts ? (
+    <div class="history-source__foot">
+      <ul class="history-source__facts">
+        <li>{source.arrangement}</li>
+        <li>{count(facts.chapters, 'chapter')} · {facts.time}</li>
+      </ul>
+      <p class="history-source__actions">
+        <a class="pl-btn" href={href}>Read the book</a>
+        <a class="pl-btn pl-btn--ghost" data-hx-resume-book={source.reader?.slug} hidden>Continue reading</a>
+      </p>
+    </div>
+  ) : (
+    <div class="history-source__foot is-soon">
+      <ul class="history-source__facts">
+        <li>{source.arrangement}</li>
+        <li>The English translation is still in progress.</li>
+      </ul>
+      <p class="history-source__actions"><span class="history-source__soon">Not open yet</span></p>
+    </div>
+  )}
 </article>

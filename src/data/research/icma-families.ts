@@ -7,8 +7,9 @@ interface FamilyStyle {
   accent: string;
 }
 
-/* Fixed jacket colors per research family, the same in both themes like the
-   resources tiles. Every ink and accent pair clears WCAG AA on its ground. */
+/* Jacket colors per research family. The register draws each family in
+   the lighter of its ground and accent (familyInk), which clears WCAG AA as
+   text and as a rule on the dark page. */
 export const FAMILIES: Record<IcmaFamily, FamilyStyle> = {
   polemics: { label: 'Polemics', bg: '#6b1f30', ink: '#fdf1f2', accent: '#f5b8c2' },
   geography: { label: 'Sacred Geography', bg: '#1f5140', ink: '#eff8f2', accent: '#b0dcc0' },
@@ -24,12 +25,16 @@ const luminance = (hex: string): number => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
 
-/* A family's color as text on the page's own ground: the darker of its
-   ground and accent on the light theme, the lighter on the dark one. */
-export function familyText(id: IcmaFamily): { light: string; dark: string } {
+/** A family's color as text and rule on the dark page: the lighter of its ground and accent. */
+export function familyInk(id: IcmaFamily): string {
   const { bg, accent } = FAMILIES[id];
-  const [darker, lighter] = luminance(bg) < luminance(accent) ? [bg, accent] : [accent, bg];
-  return { light: darker, dark: lighter };
+  return luminance(bg) > luminance(accent) ? bg : accent;
+}
+
+/* A family's color on paper: the darker of its ground and accent. */
+export function familyPaperInk(id: IcmaFamily): string {
+  const { bg, accent } = FAMILIES[id];
+  return luminance(bg) > luminance(accent) ? accent : bg;
 }
 
 /* Research family of each ICMA study, keyed by slug. */

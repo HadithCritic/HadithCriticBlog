@@ -40,7 +40,7 @@ const categorySlug = (name) => name.toLowerCase().replace(/&/g, '').replace(/[^a
 
 // ------------------------------------------------------------- signatures
 
-/** Library: the parchment catalogue card from the /hadith/ masthead. */
+/** Library: the parchment catalogue card from the /projects/hadith/ masthead. */
 function catalogueCard({ head, headRight, lead, figure, rows }) {
   return div({ padding: '7px', background: C.parchment, width: '372px' }, [
     div({ flexDirection: 'column', width: '100%', padding: '18px 22px 16px', border: '1px solid rgba(26,23,21,0.28)', background: C.parchment }, [

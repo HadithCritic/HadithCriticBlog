@@ -1,0 +1,345 @@
+---
+/**
+ * An evidence plate: a numbered figure drawn on an ordered-dither ground,
+ * after the Rewarding Error visual brief. The ground runs dark at the head,
+ * where the title sits, to light at the foot, where paper cards carry the
+ * evidence in one ink (ChainPanel for isnād drawings, or a plain
+ * <div class="ev-card"> for wording). A legend strip and the caption follow.
+ *
+ * Grounds come from scripts/blog/build-plate-art.mjs, one per palette, in a
+ * wide shape (two cards side by side) and a tall one (stacked on phones).
+ * Styles are global but scoped under .ev-plate, because slotted MDX markup
+ * does not receive Astro's scoped class.
+ */
+type Palette = 'indigo' | 'sage' | 'persimmon';
+type LegendKind = 'route' | 'attributed' | 'gold' | 'blue' | 'red' | 'shared' | 'error' | 'suspect' | 'source' | 'root' | 'muted';
+
+interface Props {
+  figure: number;
+  kicker: string;
+  title: string;
+  lede?: string;
+  palette?: Palette;
+  legend?: { kind: LegendKind; label: string }[];
+  caption?: string;
+  source?: string;
+  /** One card per row at every width, for a single drawing. */
+  single?: boolean;
+}
+
+const { figure, kicker, title, lede, palette = 'indigo', legend = [], caption, source, single = false } = Astro.props;
+const id = `ev-fig-${figure}`;
+const grounds = `--ev-ground-wide: url(/images/blog/plates/ground-${palette}-wide.png); --ev-ground-tall: url(/images/blog/plates/ground-${palette}-tall.png);`;
+const lines: Partial<Record<LegendKind, string>> = {
+  route: 'ink', attributed: 'muted', gold: 'gold', blue: 'blue', red: 'red'
+};
+---
+
+<figure class="ev-plate" aria-labelledby={id} data-palette={palette}>
+  <div class="ev-plate__ground" style={grounds}>
+    <header class="ev-plate__head">
+      <p class="ev-plate__kicker"><span>Fig. {figure}</span> {kicker}</p>
+      <p class="ev-plate__title" id={id}>{title}</p>
+      {lede && <p class="ev-plate__lede">{lede}</p>}
+    </header>
+
+    <div class:list={['ev-plate__cards', { 'ev-plate__cards--single': single }]}>
+      <slot />
+    </div>
+
+    {legend.length > 0 && (
+      <ul class="ev-plate__legend">
+        {legend.map((item) => (
+          <li>
+            <svg viewBox="0 0 28 12" aria-hidden="true" focusable="false">
+              {lines[item.kind]
+                ? <path d="M2 6H26" class={`ev-edge ev-edge--${item.kind === 'attributed' ? 'dashed' : 'solid'} ev-tone--${lines[item.kind]}`} />
+                : item.kind === 'source'
+                  ? <rect class="ev-node ev-node--source" x="9" y="1" width="9" height="9" transform="rotate(45 14 6)" />
+                  : <circle class={`ev-node ev-node--${item.kind === 'shared' ? 'cl' : item.kind}`} cx="14" cy="6" r={item.kind === 'shared' ? 4.5 : 4} />}
+            </svg>
+            {item.label}
+          </li>
+        ))}
+      </ul>
+    )}
+  </div>
+
+  {(caption || source) && (
+    <figcaption class="ev-plate__caption">
+      {caption && <span>{caption}</span>}
+      {source && <span class="ev-plate__source">{source}</span>}
+    </figcaption>
+  )}
+</figure>
+
+<style is:global>
+  .ev-plate {
+    /* Paper and ink for the cards, after the Rewarding Error palette:
+       ink on paper 14.9:1, muted 5.6:1, the line tones above 4.5:1. */
+    --ev-paper: #f3ecdf;
+    --ev-ink: #1e1c21;
+    --ev-muted: #5e574f;
+    --ev-gold: #8a5d0e;
+    --ev-gold-fill: #c9962f;
+    --ev-red: #a8371f;
+    --ev-blue: #2c5683;
+    --ev-head: #f3eadb;
+    --ev-head-2: #ddd2c4;
+    --ev-kicker: #edcb8e;
+    margin: calc(var(--space-block, 2.5rem) * 1.1) 0;
+  }
+
+  .ev-plate[data-palette='sage'] { --ev-kicker: #c9dcbf; }
+  .ev-plate[data-palette='persimmon'] { --ev-kicker: #f0c2a6; }
+
+  .ev-plate__ground {
+    display: grid;
+    gap: 1rem;
+    padding: clamp(1rem, 3.5vw, 1.6rem);
+    border-radius: 4px;
+    background: #17182a var(--ev-ground-wide) center / cover no-repeat;
+    image-rendering: pixelated;
+  }
+
+  .ev-plate__head {
+    max-width: 38rem;
+  }
+
+  .ev-plate .ev-plate__kicker {
+    margin: 0 0 0.35rem;
+    color: var(--ev-kicker);
+    font: 600 0.75rem/1.4 var(--font-ui);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+
+  .ev-plate__kicker span {
+    margin-right: 0.5em;
+    padding-right: 0.65em;
+    border-right: 1px solid currentColor;
+  }
+
+  .ev-plate .ev-plate__title {
+    margin: 0;
+    color: var(--ev-head);
+    font: 500 clamp(1.3rem, 1.1rem + 0.9vw, 1.65rem)/1.2 var(--font-editorial);
+    letter-spacing: -0.005em;
+  }
+
+  .ev-plate .ev-plate__lede {
+    margin: 0.4rem 0 0;
+    color: var(--ev-head-2);
+    font: 400 0.95rem/1.5 var(--font-body);
+  }
+
+  .ev-plate__cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17.5rem), 1fr));
+    gap: 0.75rem;
+    align-items: start;
+  }
+
+  /* One exhibit card, centred on the ground at a reading width. */
+  .ev-plate__cards--single {
+    grid-template-columns: minmax(0, 27rem);
+    justify-content: center;
+  }
+
+  /* ── Cards ── */
+  .ev-plate .ev-card {
+    font-size: 0.95rem;
+    display: grid;
+    gap: 0.6rem;
+    padding: 0.85rem 0.8rem 0.95rem;
+    border-radius: 3px;
+    background: var(--ev-paper);
+    color: var(--ev-ink);
+    image-rendering: auto;
+  }
+
+  .ev-plate .ev-card__label {
+    margin: 0;
+    color: var(--ev-muted);
+    font: 600 0.75rem/1.35 var(--font-ui);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .ev-plate .ev-card__label b {
+    color: var(--ev-ink);
+    font-weight: 700;
+  }
+
+  .ev-plate .ev-card p {
+    margin: 0;
+    color: var(--ev-ink);
+  }
+
+  .ev-plate .ev-card p:not([lang='ar']) {
+    font: 400 1em/1.5 var(--font-body);
+  }
+
+  .ev-plate .ev-card .ev-card__small {
+    color: var(--ev-muted);
+    font-size: 0.85rem;
+  }
+
+  /* Size, face and leading come from the shared Arabic rule (article.css). */
+  .ev-plate .ev-card [lang='ar'] {
+    color: var(--ev-ink);
+  }
+
+  /* Wording set apart by its informant: a wash under the clause. */
+  .ev-plate .ev-card mark {
+    padding: 0.05em 0.2em;
+    border-radius: 2px;
+    background: rgba(201, 150, 47, 0.3);
+    border-bottom: 2px solid var(--ev-gold);
+    color: inherit;
+  }
+
+  .ev-plate .ev-card mark.ev-mark--plain {
+    border-bottom-color: rgba(30, 28, 33, 0.45);
+    background: rgba(30, 28, 33, 0.07);
+  }
+
+  .ev-plate .ev-card hr {
+    width: 100%;
+    margin: 0.1rem 0;
+    border: 0;
+    border-top: 1px solid rgba(30, 28, 33, 0.18);
+  }
+
+  .ev-plate .ev-pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    gap: 0.6rem 1rem;
+  }
+
+  /* ── Drawings ── */
+  .ev-plate .ev-chain {
+    display: block;
+    width: 100%;
+    max-width: calc(var(--ev-w) * 1.2px);
+    height: auto;
+    margin: 0 auto;
+    overflow: visible;
+  }
+
+  .ev-plate .ev-chain text {
+    font-family: var(--font-ui);
+    paint-order: stroke;
+    stroke: var(--ev-paper);
+    stroke-width: 5px;
+    stroke-linejoin: round;
+  }
+
+  .ev-plate .ev-name {
+    fill: var(--ev-ink);
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .ev-plate .ev-sub {
+    fill: var(--ev-muted);
+    font-size: 12.5px;
+    font-weight: 400;
+  }
+
+  .ev-plate .ev-note {
+    font-size: 12.5px;
+    font-style: italic;
+    font-weight: 500;
+  }
+
+  .ev-plate .ev-edge {
+    fill: none;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+  }
+
+  .ev-plate .ev-edge--dashed {
+    stroke-dasharray: 2 4.5;
+    stroke-width: 1.7;
+  }
+
+  .ev-plate path.ev-tone--ink { stroke: var(--ev-ink); }
+  .ev-plate path.ev-tone--gold { stroke: var(--ev-gold); stroke-width: 2.4; }
+  .ev-plate path.ev-tone--red { stroke: var(--ev-red); }
+  .ev-plate path.ev-tone--blue { stroke: var(--ev-blue); stroke-width: 2; }
+  .ev-plate path.ev-tone--muted { stroke: var(--ev-muted); }
+  .ev-plate text.ev-tone--ink { fill: var(--ev-ink); }
+  .ev-plate text.ev-tone--gold { fill: var(--ev-gold); }
+  .ev-plate text.ev-tone--red { fill: var(--ev-red); }
+  .ev-plate text.ev-tone--blue { fill: var(--ev-blue); }
+  .ev-plate text.ev-tone--muted { fill: var(--ev-muted); }
+
+  .ev-plate .ev-node { stroke-width: 1.5; }
+  .ev-plate .ev-node--normal { fill: var(--ev-ink); }
+  .ev-plate .ev-node--root { fill: var(--ev-paper); stroke: var(--ev-ink); stroke-dasharray: 2.4 2.4; }
+  .ev-plate .ev-node--cl { fill: var(--ev-gold-fill); stroke: var(--ev-ink); }
+  .ev-plate .ev-node__ring { fill: none; stroke: var(--ev-gold); stroke-width: 1.3; }
+  .ev-plate .ev-node--accent { fill: var(--ev-gold-fill); stroke: var(--ev-ink); }
+  .ev-plate .ev-node--error { fill: var(--ev-red); }
+  .ev-plate .ev-node--suspect { fill: var(--ev-paper); stroke: var(--ev-red); stroke-width: 2.2; }
+  .ev-plate .ev-node--muted { fill: var(--ev-muted); }
+  .ev-plate .ev-node--pupil { fill: var(--ev-muted); }
+  .ev-plate .ev-node--source { fill: var(--ev-gold-fill); stroke: var(--ev-ink); }
+
+  /* ── Legend and caption ── */
+  .ev-plate .ev-plate__legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1.1rem;
+    margin: 0;
+    padding: 0.55rem 0.8rem;
+    border-radius: 3px;
+    background: var(--ev-paper);
+    color: var(--ev-ink);
+    list-style: none;
+    font: 500 0.8125rem/1.4 var(--font-ui);
+  }
+
+  .ev-plate .ev-plate__legend li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin: 0;
+    padding: 0;
+  }
+
+  .ev-plate .ev-plate__legend li::before {
+    content: none;
+  }
+
+  .ev-plate__legend svg {
+    width: 28px;
+    height: 12px;
+    flex: none;
+    overflow: visible;
+  }
+
+  .ev-plate .ev-plate__caption {
+    display: grid;
+    gap: 0.3rem;
+    margin: 0.75rem 0 0;
+    color: var(--r-ink-2, #c5c0b8);
+    font: 400 0.9rem/1.55 var(--font-body);
+  }
+
+  .ev-plate .ev-plate__source {
+    color: var(--r-ink-3, #9f9b93);
+    font-size: 0.8125rem;
+  }
+
+  @media (max-width: 40rem) {
+    .ev-plate__ground {
+      background-image: var(--ev-ground-tall);
+    }
+
+    .ev-plate .ev-card {
+      padding-inline: 0.6rem;
+    }
+  }
+</style>

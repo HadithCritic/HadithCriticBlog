@@ -4,6 +4,18 @@ import { generatedBlogArtwork } from './blog-artwork-generated';
 import { paintingBlogArtwork } from './blog-artwork-paintings';
 
 const editorialBlogArtwork: Record<string, BlogArtwork> = {
+  /* Kara’s Diagram 1 lifted off the page with tweezers: the supplied
+     prototype, its steel refinished by scripts/blog/plates/89-steel-tweezers.py
+     and rendered by render-89-isnad-lift.mjs. */
+  "transmission-narrators/89-is-the-prophet-a-common-link": {
+    "src": "/images/blog/plates/89-isnad-lift.webp",
+    "srcset": "/images/blog/plates/89-isnad-lift-960.webp 960w, /images/blog/plates/89-isnad-lift.webp 1920w",
+    "thumbnail": "/images/blog/plates/89-isnad-lift-320.webp",
+    "alt": "Kara’s Diagram 1, the ʿĀṣim cluster, printed on page 20 of his article: polished steel tweezers lift the label for ʿĀṣim off the page, and the three variant arrows twist up with it into the light.",
+    "width": 1920,
+    "height": 1080,
+    "fullFrame": true
+  },
   "prophecies-eschatology/86-when-kufa-filled-the-mosques-al-amash-and-the-empty-believers-prophecy": {
     "src": "/images/blog/editorial/87-kufa-empty-faith.webp",
     "srcset": "/images/blog/editorial/87-kufa-empty-faith-720.webp 720w, /images/blog/editorial/87-kufa-empty-faith.webp 1536w",

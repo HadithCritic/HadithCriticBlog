@@ -1,28 +1,40 @@
 ---
 /* Email signup pop-up for the header's Subscribe button (and the menu link
-   on small screens), centered on the screen. Every trigger is a real link to
-   /#subscribe, so without script the reader still reaches a form. */
+   on small screens), drawn like the site search: the dialog frame and tones
+   of search-dialog.css, and the field, button and rows of dispatch.css.
+   Below the form it shows the newest study, read from /article-catalog.json
+   on open, so a reader sees what the emails announce.
+
+   Every trigger is a real link to /#subscribe, so without script the reader
+   still reaches a form. */
+import '../styles/dispatch.css';
 ---
 
 <dialog class="subscribe-dialog" id="subscribe-dialog" aria-labelledby="subscribe-dialog-title">
-  <div class="sub" data-subscribe-form>
-    <button type="button" class="sub__close" data-subscribe-close aria-label="Close">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
-        <path d="M18 6 6 18M6 6l12 12"></path>
-      </svg>
-    </button>
+  <div class="sub dispatch" data-subscribe-form>
+    <header class="sub__head">
+      <div class="sub__bar">
+        <p class="dispatch__kicker">The HadithCritic Dispatch</p>
+        <button type="button" class="sub__close" data-subscribe-close aria-label="Close">
+          <span class="sub__close-key" aria-hidden="true">Esc</span>
+          <svg class="sub__close-x" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+      <h2 class="dispatch__title" id="subscribe-dialog-title">New studies, by email</h2>
+      <p class="dispatch__lede">One short email when a study is published, with a link to read it. Nothing else.</p>
+    </header>
 
-    <div class="sub__intro">
-      <img class="sub__mark" src="/images/brand/geometric-emblem-96.webp" alt="" width="30" height="30" loading="lazy" decoding="async" />
-      <p class="sub__eyebrow">The HadithCritic Dispatch</p>
-      <h2 class="sub__title" id="subscribe-dialog-title">New studies, by email</h2>
-      <p class="sub__text">One short email when a study is published, with a link to read it. Nothing else.</p>
-    </div>
-
-    <form class="sub__form" data-subscribe-form-el hidden>
-      <label class="sr-only" for="subscribe-dialog-email">Email address</label>
-      <div class="sub__field">
+    <form class="dispatch__form" data-subscribe-form-el hidden>
+      <div class="dispatch__field">
+        <svg class="dispatch__icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="5.5" width="18" height="13" rx="2"></rect>
+          <path d="m3.5 7 8.5 6.25L20.5 7"></path>
+        </svg>
+        <label class="sr-only" for="subscribe-dialog-email">Email address</label>
         <input
+          class="dispatch__input"
           type="email"
           id="subscribe-dialog-email"
           name="email"
@@ -33,30 +45,90 @@
         />
         <!-- Honeypot: never shown or focusable, so only a bot fills it. -->
         <input type="text" name="website" hidden tabindex="-1" autocomplete="off" />
-        <button type="submit">Subscribe</button>
       </div>
+      <button class="dispatch__submit" type="submit">Subscribe <span class="dispatch__chev" aria-hidden="true"></span></button>
     </form>
 
-    <p class="sub__status" data-subscribe-form-status role="status" aria-live="polite"></p>
+    <p class="dispatch__status" data-subscribe-form-status role="status" aria-live="polite"></p>
 
-    <p class="sub__note">
-      Unsubscribe anytime. Prefer a feed? <a href="/rss.xml">RSS</a>
-    </p>
-    <noscript><p class="sub__note"><a href="/#subscribe">Subscribe on the homepage</a></p></noscript>
+    <section class="sub__latest" aria-labelledby="sub-latest-title" data-subscribe-latest hidden>
+      <h3 class="dispatch__label sub__latest-label" id="sub-latest-title">Latest study <span data-latest-date></span></h3>
+      <div class="dispatch__row" data-subscribe-latest-row>
+        <img class="dispatch__thumb" alt="" width="64" height="43" loading="lazy" decoding="async" data-latest-thumb />
+        <span class="dispatch__row-main">
+          <span class="dispatch__meta">
+            <span class="dispatch__meta-category" data-latest-category></span>
+          </span>
+          <a class="dispatch__row-title" href="/blogs/" data-latest-link></a>
+        </span>
+        <span class="dispatch__chev" aria-hidden="true"></span>
+      </div>
+    </section>
+
+    <footer class="sub__foot">
+      <p class="dispatch__note"><span>Unsubscribe anytime</span><span>Prefer a feed? <a href="/rss.xml">RSS</a></span></p>
+      <noscript><p class="dispatch__note"><a href="/#subscribe">Subscribe on the homepage</a></p></noscript>
+    </footer>
   </div>
 </dialog>
 
 <script>
   import { bindSubscribeForms } from "../lib/subscribe-client";
 
+  interface CatalogEntry {
+    url: string;
+    title: string;
+    category: string;
+    tone: string | null;
+    date: string;
+    thumb: string;
+  }
+
   const dialog = document.querySelector<HTMLDialogElement>("#subscribe-dialog");
   let invoker: HTMLElement | null = null;
+  let latestRequested = false;
 
   if (dialog) bindSubscribeForms(dialog);
+
+  // The newest study, set with textContent so catalog text is never parsed
+  // as markup. A failed request leaves the section hidden.
+  const showLatest = (entry: CatalogEntry | undefined) => {
+    const section = dialog?.querySelector<HTMLElement>("[data-subscribe-latest]");
+    if (!section || !entry) return;
+    const pick = <T extends Element>(key: string) => section.querySelector<T>(`[data-latest-${key}]`);
+    const link = pick<HTMLAnchorElement>("link");
+    const thumb = pick<HTMLImageElement>("thumb");
+    if (!link || !thumb) return;
+    link.href = entry.url;
+    link.textContent = entry.title;
+    thumb.src = entry.thumb;
+    const category = pick<HTMLElement>("category");
+    const date = pick<HTMLElement>("date");
+    if (category) category.textContent = entry.category;
+    if (date) date.textContent = entry.date;
+    if (entry.tone) {
+      section.querySelector<HTMLElement>("[data-subscribe-latest-row]")?.style.setProperty("--dp-tone", `var(--cat-${entry.tone}-text)`);
+    }
+    section.hidden = false;
+  };
+
+  const loadLatest = () => {
+    if (latestRequested) return;
+    latestRequested = true;
+    fetch("/article-catalog.json")
+      .then((response) => (response.ok ? response.json() : []))
+      .then((catalog: unknown) => {
+        const first: unknown = Array.isArray(catalog) ? catalog[0] : undefined;
+        const valid = typeof first === "object" && first !== null && typeof (first as CatalogEntry).url === "string" && typeof (first as CatalogEntry).title === "string";
+        showLatest(valid ? (first as CatalogEntry) : undefined);
+      })
+      .catch(() => {});
+  };
 
   const open = (trigger: HTMLElement) => {
     if (!dialog || dialog.open) return;
     invoker = trigger;
+    loadLatest();
     dialog.showModal();
     document.documentElement.classList.add("has-modal");
     window.setTimeout(() => dialog.querySelector<HTMLInputElement>('input[type="email"]')?.focus(), 30);
@@ -70,6 +142,7 @@
   });
 
   dialog?.querySelector("[data-subscribe-close]")?.addEventListener("click", () => dialog.close());
+  dialog?.querySelector("[data-latest-link]")?.addEventListener("click", () => dialog.close());
   // A click on the backdrop lands on the dialog element itself.
   dialog?.addEventListener("click", (event) => {
     if (event.target === dialog) dialog.close();
@@ -84,192 +157,139 @@
 
 <style>
   .subscribe-dialog {
-    --sub-surface: var(--hc-surface-1);
-    --sub-line: color-mix(in srgb, var(--hc-text-primary) 10%, transparent);
-    --sub-raised: color-mix(in srgb, var(--hc-text-primary) 6%, transparent);
     position: fixed;
     inset: 0;
-    width: calc(100vw - 2rem);
-    max-width: 24rem;
+    width: min(36rem, calc(100vw - 2rem));
+    max-width: none;
     height: fit-content;
+    max-height: calc(100dvh - 2rem);
     margin: auto;
     padding: 0;
-    overflow: visible;
-    border: 1px solid var(--sub-line);
-    border-radius: 16px;
-    background: var(--sub-surface);
-    color: var(--hc-text-primary);
-    box-shadow: 0 28px 80px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.03);
+    overflow: auto;
+    border: 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 18px;
+    background: radial-gradient(ellipse at 88% 0%, rgba(216, 189, 131, 0.1), transparent 46%), #141413;
+    color: var(--hc-fixed-parchment);
+    box-shadow: 0 40px 110px -30px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.05);
   }
 
   .subscribe-dialog[open] {
-    animation: sub-in 220ms var(--ease-standard);
+    animation: sub-in var(--motion-base, 240ms) var(--ease-standard);
   }
 
   .subscribe-dialog::backdrop {
-    background: rgba(8, 8, 8, 0.5);
-    backdrop-filter: blur(3px);
-    -webkit-backdrop-filter: blur(3px);
+    background: rgba(8, 8, 8, 0.62);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
   }
 
   @keyframes sub-in {
     from {
       opacity: 0;
-      transform: translateY(8px) scale(0.97);
+      translate: 0 -10px;
+      scale: 0.99;
     }
   }
 
-  .sub {
-    position: relative;
-    padding: 1.5rem 1.5rem 1.25rem;
+  .sub__head,
+  .sub .dispatch__form,
+  .sub .dispatch__status,
+  .sub__latest {
+    margin-inline: clamp(1.25rem, 4vw, 2.25rem);
   }
 
+  .sub__head {
+    padding-top: clamp(1.25rem, 3vw, 1.75rem);
+  }
+
+  .sub__bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  /* The search dialog's Esc key on a desktop; a round X on touch screens,
+     which have no Escape key. */
   .sub__close {
-    position: absolute;
-    top: 0.75rem;
-    right: 0.75rem;
     display: grid;
+    flex: none;
     place-items: center;
-    width: 30px;
-    height: 30px;
-    border: 0;
-    border-radius: 8px;
+    height: 28px;
+    padding: 0 0.6rem;
+    border: 1px solid var(--dp-line);
+    border-radius: 7px;
     background: transparent;
-    color: var(--hc-text-tertiary);
+    color: var(--dp-ink-3);
+    font: 500 var(--fs-xs)/1 var(--font-ui);
     cursor: pointer;
-    transition: background var(--motion-fast) ease, color var(--motion-fast) ease;
+    transition:
+      color var(--motion-fast) var(--ease-standard),
+      border-color var(--motion-fast) var(--ease-standard);
   }
 
   .sub__close:hover {
-    background: var(--sub-raised);
-    color: var(--hc-text-primary);
+    border-color: var(--dp-line-strong);
+    color: var(--dp-ink);
   }
 
-  .sub__mark {
-    display: block;
-    width: 30px;
-    height: 30px;
-    margin-bottom: 1rem;
-    object-fit: contain;
+  .sub__close-x {
+    display: none;
   }
 
-  .sub__eyebrow {
-    margin: 0;
-    color: var(--hc-gold);
-    font: 600 var(--fs-xs)/1.2 var(--font-ui);
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
+  @media (hover: none) {
+    .sub__close {
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      border-radius: 50%;
+    }
+
+    .sub__close-key {
+      display: none;
+    }
+
+    .sub__close-x {
+      display: block;
+    }
   }
 
-  .sub__title {
-    margin: 0.4rem 0 0;
-    font: 600 1.5rem/1.15 var(--font-display);
-    letter-spacing: -0.01em;
+  .sub__latest {
+    margin-top: 1.75rem;
   }
 
-  .sub__text {
-    margin: 0.5rem 0 0;
-    color: var(--hc-text-secondary);
-    font: 400 var(--fs-sm)/1.55 var(--font-body);
-  }
-
-  .sub__form {
-    margin-top: 1.15rem;
-  }
-
-  /* One field with the button set inside it. */
-  .sub__field {
+  .sub__latest-label {
     display: flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 4px;
-    border: 1px solid var(--sub-line);
-    border-radius: 12px;
-    background: var(--sub-raised);
-    transition: border-color var(--motion-fast) ease, box-shadow var(--motion-fast) ease;
+    justify-content: space-between;
+    gap: 1rem;
   }
 
-  .sub__field:focus-within {
-    border-color: color-mix(in srgb, var(--hc-gold) 60%, transparent);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--hc-gold) 16%, transparent);
+  .sub__latest-label span {
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-transform: none;
+    font-variant-numeric: lining-nums tabular-nums;
   }
 
-  /* The field frame carries the focus ring, so the input itself does not. */
-  .sub__field input[type="email"] {
-    --hc-focus-width: 0;
-    flex: 1;
-    min-width: 0;
-    height: 40px;
-    padding: 0 0.6rem;
-    border: 0;
-    background: transparent;
-    color: var(--hc-text-primary);
-    font: 400 var(--fs-base)/1 var(--font-ui);
+  .sub__foot {
+    margin-top: 1.5rem;
+    padding: 0.8rem clamp(1.25rem, 4vw, 2.25rem);
+    border-top: 1px solid var(--dp-line);
   }
 
-  .sub__field input::placeholder {
-    color: var(--hc-text-tertiary);
+  .sub__foot .dispatch__note {
+    margin: 0;
   }
 
-  .sub__field button {
-    flex: none;
-    height: 40px;
-    padding: 0 1rem;
-    border: 0;
-    border-radius: 9px;
-    background: var(--hc-gold);
-    color: var(--hc-text-inverse);
-    font: 600 var(--fs-sm)/1 var(--font-ui);
-    cursor: pointer;
-    transition: background var(--motion-fast) ease;
-  }
-
-  .sub__field button:hover {
-    background: var(--hc-gold-bright);
-  }
-
-  .sub__field button:disabled {
-    opacity: 0.6;
-    cursor: progress;
-  }
-
-  .sub__status {
-    margin: 0.75rem 0 0;
-    font: 400 var(--fs-sm)/1.5 var(--font-ui);
-  }
-
-  .sub__status:empty {
-    display: none;
-  }
-
-  .sub.is-error .sub__status {
-    color: var(--hc-danger);
-  }
-
-  /* After a successful signup the form gives way to the confirmation. */
-  .sub.is-success .sub__form {
-    display: none;
-  }
-
-  .sub.is-success .sub__status {
-    padding: 0.75rem 0.85rem;
-    border-radius: 10px;
-    background: color-mix(in srgb, var(--hc-gold) 10%, transparent);
-    color: var(--hc-text-primary);
-  }
-
-  .sub__note {
-    margin: 0.85rem 0 0;
-    color: var(--hc-text-tertiary);
-    font: 400 var(--fs-xs)/1.4 var(--font-ui);
-  }
-
-  .sub__note a {
-    color: var(--hc-text-secondary);
-  }
-
-  .sub__note a:hover {
-    color: var(--hc-gold);
+  /* Phones: the dialog rises from the bottom edge, full width. */
+  @media (max-width: 30rem) {
+    .subscribe-dialog {
+      width: 100vw;
+      max-height: calc(100dvh - 1rem);
+      margin: auto 0 0;
+      border-radius: 18px 18px 0 0;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {

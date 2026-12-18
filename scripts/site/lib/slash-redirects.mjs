@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url';
  * per page fit while the site had about 540 pages; the prerendered collection
  * and Qur'an pages took it to 2,400, and the deploy was refused. Pages that
  * share a shape are now covered by one placeholder rule per family, such as
- * `/hadith/collection/:a/:b/:c /hadith/collection/:a/:b/:c/ 301`. Cloudflare
+ * `/projects/hadith/collection/:a/:b/:c /projects/hadith/collection/:a/:b/:c/ 301`. Cloudflare
  * compiles each placeholder to `[^/]+` anchored at both ends, so the rule
  * matches only the slashless URL and never the slashed one.
  *

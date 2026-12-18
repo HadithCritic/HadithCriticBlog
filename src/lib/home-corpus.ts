@@ -175,7 +175,7 @@ export function narrationFigure(slug: string, id: string, owner: string): Narrat
     compiler: compiler.name,
     number: entry.number ?? id,
     citation: entry.citation ?? data.title_en,
-    href: `/hadith/collection/${slug}/`,
+    href: `/projects/hadith/collection/${slug}/`,
     chain: en.map((name, index) => ({ en: name, ar: ar[index] })),
     matnAr: entry.matn_ar,
     matnEn: entry.matn_en,

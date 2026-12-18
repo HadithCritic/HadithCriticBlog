@@ -1,107 +1,169 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import PageHero from "../components/PageHero.astro";
+import HomeSection from "../components/home/HomeSection.astro";
+import HomeButton from "../components/home/HomeButton.astro";
+import ProjectPlate from "../components/projects/ProjectPlate.astro";
+import ChainFigure from "../components/projects/ChainFigure.astro";
+import WeaveFigure from "../components/projects/WeaveFigure.astro";
+import RailFigure from "../components/projects/RailFigure.astro";
+import ConvergenceFigure from "../components/projects/ConvergenceFigure.astro";
+import { chainPlate, convergencePlate, railPlate, weavePlate } from "../lib/project-plates";
 import { OG } from "../lib/seo";
-import { LIBRARY_COLLECTIONS } from "../lib/hadith-library";
+import { LIBRARY_COLLECTIONS, LIBRARY_NARRATIONS } from "../lib/hadith-library";
 import { historySources, openReaders } from "../data/history/history";
 import { libraryWorks, surahEntries, versePageHref } from "../data/tafsir/tafsir-library";
+import { academicStudies } from "../data/research/academic-studies";
+import { FAMILIES } from "../data/research/icma-families";
+import "../styles/home.css";
+import "../styles/home-sections.css";
+import "../styles/plates.css";
 import "../styles/projects.css";
 
-/* The projects index: the hadith corpus as one wide card, then the other
-   projects as a row of cards, each with the engraving that heads its own
-   page so a reader recognizes it on arrival, a line on its scope, and a few
-   places to start reading. The scope lines are read from each project's
-   data. */
+/* The projects index, in the front page's section language: a painted hero,
+   then one folio per project, then a parchment band for contributors. Each
+   folio opens on a plate (components/projects/): a dithered ground in the
+   project's palette with one figure drawn from the project's own data, then
+   what the project holds, the figures that measure it and places to start
+   reading. */
 
 interface Entry {
   label: string;
   href: string;
 }
 
+interface Fact {
+  value: string;
+  label: string;
+}
+
 interface Project {
   id: string;
   href: string;
-  /** Name of the plate in /images/platform/ (2172px, with a -1086 copy). */
-  art: string;
+  /** Which plate and figure the folio opens on. */
+  plate: "hadith" | "tafsir" | "history" | "icma";
+  /** What the figure shows, and where its data comes from. */
+  figure: { label: string; source: string; href?: string };
   kind: string;
   arabic: string;
   title: string;
   desc: string;
-  scope: string;
+  facts: Fact[];
   entries: Entry[];
   action: string;
 }
 
+const n = (value: number) => value.toLocaleString("en-US");
+
 const tafsirCovered = new Set(
   libraryWorks.flatMap((work) => surahEntries(work.id).filter((surah) => surah.state === "available").map((surah) => surah.n)),
 ).size;
+const icmaStudies = academicStudies.filter((study) => study.category === "icma").length;
+if (!icmaStudies) throw new Error("Projects: the ICMA Register has no studies to count.");
 
-const lead: Project = {
-  id: "hadith-corpus",
-  href: "/hadith/",
-  art: "corpus",
-  kind: "Textual corpus",
-  arabic: "الحديث",
-  title: "Hadith Corpus",
-  desc: "Early hadith collections in facing Arabic and English, each with its transmission paths and source references. Each narration is given as its source records it, with no authenticity grade added.",
-  scope: `${LIBRARY_COLLECTIONS.length} collections in Arabic and English`,
-  entries: [
-    { label: "Browse the collections", href: "/hadith/#collections-heading" },
-    { label: "Read al-Shamāʾil al-Muḥammadiyya", href: "/hadith/collection/al-shama-il-al-muhammadiyah/" },
-  ],
-  action: "Open the corpus",
-};
+const chain = chainPlate();
+const weave = weavePlate();
+const rail = railPlate();
+const convergence = convergencePlate();
 
 const projects: Project[] = [
   {
+    id: "hadith-corpus",
+    href: "/projects/hadith/",
+    plate: "hadith",
+    figure: { label: "One chain, earliest authority first", source: chain.citation, href: chain.href },
+    kind: "Textual corpus",
+    arabic: "الحديث",
+    title: "Hadith Corpus",
+    desc: "Early hadith collections in facing Arabic and English, each with its transmission paths and source references. Each narration is given as its source records it, with no authenticity grade added.",
+    facts: [
+      { value: n(LIBRARY_COLLECTIONS.length), label: "collections" },
+      { value: n(LIBRARY_NARRATIONS), label: "narrations" },
+    ],
+    entries: [
+      { label: "Browse the collections", href: "/projects/hadith/#collections" },
+      { label: "Read al-Shamāʾil al-Muḥammadiyya", href: "/projects/hadith/collection/al-shama-il-al-muhammadiyah/" },
+    ],
+    action: "Open the corpus",
+  },
+  {
     id: "tafsir",
     href: "/projects/tafsir/",
-    art: "tafsir",
-    kind: "Qur'anic commentary",
+    plate: "tafsir",
+    figure: { label: "The 114 surahs in each commentary", source: "Darker where the commentary says more" },
+    kind: "Qur’anic commentary",
     arabic: "التفسير",
     title: "Tafsīr",
     desc: "Mujāhid, al-Thawrī, al-Zamakhsharī and al-Ṭabarī one verse at a time, with the Qur’anic text, the commentary and its reports together on the page.",
-    scope: `${libraryWorks.length} commentaries, ${tafsirCovered} of 114 surahs`,
-    entries: [{ label: "Read al-Fātiḥa", href: versePageHref("tabari", 1, 1) }],
+    facts: [
+      { value: n(libraryWorks.length), label: "commentaries" },
+      { value: `${tafsirCovered} of 114`, label: "surahs" },
+    ],
+    entries: [
+      { label: "Read al-Fātiḥa in al-Ṭabarī", href: versePageHref("tabari", 1, 1) },
+      { label: "Find a surah", href: "/projects/tafsir/#contents" },
+    ],
     action: "Open the commentaries",
   },
   {
     id: "history-library",
     href: "/projects/history/",
-    art: "history-archive-v2",
+    plate: "history",
+    figure: { label: "Each book at its author’s death", source: "Bar height: English to read; outline: not open yet" },
     kind: "Historical sources",
     arabic: "التاريخ",
     title: "History (Tārīkh)",
     desc: "The earliest Arabic histories of Islam in English: chronicles, conquest narratives and genealogies, each in its own reader.",
-    scope: `${openReaders.length} of ${historySources.length} books open to read`,
+    facts: [
+      { value: `${openReaders.length} of ${historySources.length}`, label: "books open to read" },
+      { value: `${historySources[0].died.ah} to ${historySources[historySources.length - 1].died.ah}`, label: "AH, the authors’ deaths" },
+    ],
     entries: [
       { label: "Khalīfa ibn Khayyāṭ’s chronicle", href: "/projects/history/khalifa/" },
       { label: "The Conquests of the Lands", href: "/projects/history/futuh-al-buldan/" },
     ],
     action: "Open the library",
   },
+  {
+    id: "icma-register",
+    href: "/projects/icma/",
+    plate: "icma",
+    figure: {
+      label: "Where the register’s chains converge",
+      source: `${convergence.total - convergence.unplaced} of ${convergence.total} studies name a dated common link; before it the claimed strand, after it the branches (schematic)`,
+    },
+    kind: "Research register",
+    arabic: "الإسناد والمتن",
+    title: "The ICMA Register",
+    desc: "Every isnād-cum-matn study on the site in one register: the tradition each one studies, the common link its chains meet in, and when it dates the report.",
+    facts: [
+      { value: n(icmaStudies), label: "studies" },
+      { value: n(Object.keys(FAMILIES).length), label: "research families" },
+    ],
+    entries: [
+      { label: "What each entry records", href: "/projects/icma/#method" },
+      { label: "Search the register", href: "/projects/icma/#register" },
+    ],
+    action: "Open the register",
+  },
 ];
 
-const plate = (art: string) => ({
-  src: `/images/platform/${art}.webp`,
-  srcset: `/images/platform/${art}-1086.webp 1086w, /images/platform/${art}.webp 2172w`,
-});
-const leadPlate = plate(lead.art);
 ---
 
 <BaseLayout
   image={OG.projects}
   title="Projects | HadithCritic"
-  description="HadithCritic's research tools: a hadith corpus, four tafsīr commentaries, a narrator register and a library of early Arabic histories."
+  description="HadithCritic's research tools: a hadith corpus, four tafsīr commentaries, a library of early Arabic histories and a register of isnād-cum-matn studies."
 >
-  <div class="hc-page pj-page">
+  <div class="home hc-page pj-page">
     <PageHero
+      class="pj-hero"
       title="Research tools"
       accent="and registers."
       titleId="pj-title"
       kicker="Projects"
-      art="/images/editorial/projects-hero.webp"
-      focus="72% center"
+      art="/images/editorial/hero-projects.webp"
+      focus="68% center"
       measure="11ch"
     >
       <p class="hc-hero__lede">
@@ -112,104 +174,91 @@ const leadPlate = plate(lead.art);
         <a href="#projects" class="hc-btn">See the projects</a>
         <a href="#contribute" class="hc-btn hc-btn--ghost">Contribute</a>
       </Fragment>
+      <Fragment slot="register">
+        <span><strong>{projects.length}</strong> projects</span>
+        <span><strong>{n(LIBRARY_NARRATIONS)}</strong> narrations</span>
+        <span><strong>{libraryWorks.length}</strong> commentaries</span>
+        <span><strong>{openReaders.length}</strong> histories</span>
+      </Fragment>
     </PageHero>
 
-    <section class="hc-band pj-projects" id="projects" aria-labelledby="pj-projects-title">
-      <div class="hc-container">
-        <h2 id="pj-projects-title" class="hc-head__title pj-projects__title">The <span>projects</span></h2>
-
-        <!-- The corpus, as one wide card. -->
-        <article class="pj-lead" id={lead.id} aria-labelledby={`${lead.id}-title`}>
-          <a class="pj-lead__plate" href={lead.href} tabindex="-1" aria-hidden="true">
-            <img
-              src={leadPlate.src}
-              srcset={leadPlate.srcset}
-              sizes="(max-width: 860px) 100vw, 55vw"
-              alt=""
-              width="2172"
-              height="724"
-              loading="eager"
-              decoding="async"
-            />
-          </a>
-          <div class="pj-lead__copy">
-            <p class="pj-kind">{lead.kind}</p>
-            <h3 class="pj-title pj-title--lead" id={`${lead.id}-title`}>
-              <a href={lead.href}>{lead.title}</a>
-              <span class="pj-title__ar" lang="ar" dir="rtl">{lead.arabic}</span>
-            </h3>
-            <p class="pj-desc">{lead.desc}</p>
-            <p class="pj-scope">{lead.scope}</p>
-            <ul class="pj-entries" aria-label={`Start reading ${lead.title}`}>
-              {lead.entries.map((entry) => (
-                <li><a href={entry.href}>{entry.label} <span aria-hidden="true">→</span></a></li>
-              ))}
-            </ul>
-            <a class="hc-ink-btn pj-lead__action" href={lead.href}>{lead.action} <span aria-hidden="true">→</span></a>
-          </div>
-        </article>
-
-        <!-- The other projects, one card each. -->
-        <ul class="pj-grid">
-          {projects.map((project) => {
-            const art = plate(project.art);
-            return (
-              <li>
-                <article class="pj-card" id={project.id} aria-labelledby={`${project.id}-title`}>
-                  <a class="pj-card__plate" href={project.href} tabindex="-1" aria-hidden="true">
-                    <img
-                      src={art.src}
-                      srcset={art.srcset}
-                      sizes="(max-width: 640px) 100vw, (max-width: 1000px) 50vw, 420px"
-                      alt=""
-                      width="2172"
-                      height="724"
-                      loading="lazy"
-                      decoding="async"
-                    />
-                  </a>
-                  <div class="pj-card__body">
-                    <p class="pj-kind">{project.kind}</p>
-                    <h3 class="pj-title" id={`${project.id}-title`}>
+    <HomeSection
+      id="projects"
+      align="split"
+      defer={false}
+      kicker="The projects"
+      title="Read the sources a study is built on."
+      lede="Each project opens on the text itself, in the order its author or editor gave it."
+    >
+      <ol class="pj-list">
+        {projects.map((project) => {
+          return (
+            <li>
+              <article class="pj-folio reveal" id={project.id} aria-labelledby={`${project.id}-title`}>
+                <ProjectPlate
+                  id={project.plate}
+                  href={project.href}
+                  arabic={project.arabic}
+                  label={project.figure.label}
+                  source={project.figure.source}
+                  sourceHref={project.figure.href}
+                >
+                  {project.plate === "hadith" && <ChainFigure plate={chain} />}
+                  {project.plate === "tafsir" && <WeaveFigure rows={weave} />}
+                  {project.plate === "history" && <RailFigure rail={rail} />}
+                  {project.plate === "icma" && <ConvergenceFigure plate={convergence} />}
+                </ProjectPlate>
+                <div class="pj-folio__body">
+                  <div class="pj-folio__copy">
+                    <p class="home-kicker">{project.kind}</p>
+                    <h3 class="pj-folio__title" id={`${project.id}-title`}>
                       <a href={project.href}>{project.title}</a>
-                      <span class="pj-title__ar" lang="ar" dir="rtl">{project.arabic}</span>
                     </h3>
-                    <p class="pj-desc">{project.desc}</p>
-                    <p class="pj-scope">{project.scope}</p>
+                    <p class="pj-folio__desc">{project.desc}</p>
+                  </div>
+                  <div class="pj-folio__side">
+                    <dl class="pj-facts">
+                      {project.facts.map((fact) => (
+                        <div><dt>{fact.label}</dt><dd>{fact.value}</dd></div>
+                      ))}
+                    </dl>
                     <ul class="pj-entries" aria-label={`Start reading ${project.title}`}>
                       {project.entries.map((entry) => (
-                        <li><a href={entry.href}>{entry.label} <span aria-hidden="true">→</span></a></li>
+                        <li>
+                          <a href={entry.href}>
+                            <span>{entry.label}</span>
+                            <span class="pj-entries__arrow" aria-hidden="true"><i></i></span>
+                          </a>
+                        </li>
                       ))}
                     </ul>
-                    <a class="pj-card__action" href={project.href}>{project.action} <span aria-hidden="true">→</span></a>
+                    <HomeButton href={project.href} variant="light">{project.action}</HomeButton>
                   </div>
-                </article>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-    </section>
+                </div>
+              </article>
+            </li>
+          );
+        })}
+      </ol>
+    </HomeSection>
 
-    <section class="hc-band pj-closing" id="contribute" aria-labelledby="pj-closing-title">
-      <div class="hc-container">
-        <div class="pj-contribute">
-          <div class="pj-contribute__copy">
-            <h2 id="pj-closing-title" class="pj-contribute__title">Contribute to the projects</h2>
-            <p class="pj-contribute__lead">
-              Corrections, editions and translations are welcome from anyone working in manuscript
-              studies, hadith criticism or computational philology. The code and the data files are
-              on GitHub.
-            </p>
-          </div>
-          <div class="pj-contribute__actions">
-            <a href="/contact/?topic=Collaboration#contact-form" class="hc-ink-btn">Propose a collaboration <span aria-hidden="true">→</span></a>
-            <a href="https://github.com/HadithCritic/HadithCriticBlog" target="_blank" rel="noopener noreferrer" class="hc-ink-btn hc-ink-btn--ghost">
-              Source on GitHub <span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span>
-            </a>
-          </div>
-        </div>
+    <HomeSection
+      id="contribute"
+      tone="parchment"
+      align="split"
+      kicker="Contribute"
+      title="Corrections, editions and translations are welcome."
+      lede="From anyone working in manuscript studies, hadith criticism or computational philology. The code and the data files are on GitHub."
+    >
+      <div class="section-actions pj-contribute">
+        <HomeButton href="/contact/?topic=Collaboration#contact-form" variant="dark">Propose a collaboration</HomeButton>
+        <HomeButton href="https://github.com/HadithCritic/HadithCriticBlog" variant="outline" external>Source on GitHub</HomeButton>
       </div>
-    </section>
+    </HomeSection>
   </div>
 </BaseLayout>
+
+<script>
+  import { initHomeMotion } from "../lib/home-motion";
+  initHomeMotion(document);
+</script>

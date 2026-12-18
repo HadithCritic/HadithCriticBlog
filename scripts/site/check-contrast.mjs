@@ -54,9 +54,9 @@ if (!Number.isInteger(VIEWPORT_WIDTH) || VIEWPORT_WIDTH < 240 || VIEWPORT_WIDTH 
 /** The routes that carry the design system, one of each page type. */
 const ROUTES = [
   '/',
-  '/hadith',
-  '/hadith/collection/al-shama-il-al-muhammadiyah',
-  '/hadith/collection/al-shama-il-al-muhammadiyah/chapter/1',
+  '/projects/hadith',
+  '/projects/hadith/collection/al-shama-il-al-muhammadiyah',
+  '/projects/hadith/collection/al-shama-il-al-muhammadiyah/chapter/1',
   '/blogs',
   '/blogs/category/transmission-narrators',
   '/resources',

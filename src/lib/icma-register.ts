@@ -1,16 +1,18 @@
-/* The ICMA Register's grid: search, family filters and order.
+/* The ICMA Register's rows: search, family filters and order.
 
      [data-icma-query]                  the search input
      [data-icma-family="all|<family>"]  the filter buttons
-     [data-icma-order]                  newest, oldest or title
-     [data-icma-grid]                   the list of [data-study] cards
+     [data-icma-order="newest|oldest|title"]  the order buttons
+     [data-icma-grid]                   the list of [data-study] rows
      [data-icma-status]                 the count under the bar
      [data-icma-reset]                  clears search and filter
      [data-icma-empty]                  shown when nothing matches
 
    Without script every study shows, newest first, and the controls stay
    hidden ([data-js-only]). The search, family and order are kept in the URL
-   (?q=, ?family=, ?order=) so a view can be shared. */
+   (?q=, ?family=, ?order=) so a view can be shared. Rows that a change
+   brings into view rise in with a short stagger (.is-entering), skipped
+   under reduced motion. */
 
 type Order = 'newest' | 'oldest' | 'title';
 
@@ -35,7 +37,7 @@ export function initIcmaRegister(root: ParentNode = document): void {
   const grid = root.querySelector<HTMLElement>('[data-icma-grid]');
   if (!grid) return;
   const input = root.querySelector('[data-icma-query]') as HTMLInputElement | null;
-  const select = root.querySelector('[data-icma-order]') as HTMLSelectElement | null;
+  const orderButtons = [...root.querySelectorAll<HTMLButtonElement>('[data-icma-order]')];
   const status = root.querySelector<HTMLElement>('[data-icma-status]');
   const reset = root.querySelector<HTMLButtonElement>('[data-icma-reset]');
   const empty = root.querySelector<HTMLElement>('[data-icma-empty]');
@@ -51,7 +53,6 @@ export function initIcmaRegister(root: ParentNode = document): void {
   let family = families.has(params.get('family') ?? '') ? (params.get('family') as string) : 'all';
   let order: Order = ORDERS.includes(params.get('order') as Order) ? (params.get('order') as Order) : 'newest';
   if (input) input.value = params.get('q') ?? '';
-  if (select) select.value = order;
 
   const syncUrl = (raw: string): void => {
     const url = new URL(location.href);
@@ -72,7 +73,9 @@ export function initIcmaRegister(root: ParentNode = document): void {
     return `${shown} ${noun}${scope}${match}`;
   };
 
-  const apply = (): void => {
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  const apply = (animate = true): void => {
     const raw = input?.value.trim() ?? '';
     const query = fold(raw);
     let shown = 0;
@@ -81,21 +84,35 @@ export function initIcmaRegister(root: ParentNode = document): void {
         (family === 'all' || card.dataset.family === family) &&
         (query === '' || (haystacks.get(card) ?? '').includes(query));
       card.hidden = !visible;
+      card.classList.remove('is-entering');
       if (visible) shown += 1;
     }
-    [...cards].sort(compare(order)).forEach((card) => grid.appendChild(card));
+    const sorted = [...cards].sort(compare(order));
+    sorted.forEach((card) => grid.appendChild(card));
+    if (animate && !reduced.matches) {
+      void grid.offsetWidth;
+      sorted
+        .filter((card) => !card.hidden)
+        .forEach((card, index) => {
+          card.style.setProperty('--n', String(Math.min(index, 8)));
+          card.classList.add('is-entering');
+        });
+    }
     for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.icmaFamily === family));
+    for (const button of orderButtons) button.setAttribute('aria-pressed', String(button.dataset.icmaOrder === order));
     if (status) status.textContent = describe(shown, raw);
     if (reset) reset.hidden = family === 'all' && raw === '';
     if (empty) empty.hidden = shown > 0;
     syncUrl(raw);
   };
 
-  input?.addEventListener('input', apply);
-  select?.addEventListener('change', () => {
-    order = ORDERS.includes(select.value as Order) ? (select.value as Order) : 'newest';
-    apply();
-  });
+  input?.addEventListener('input', () => apply());
+  for (const button of orderButtons) {
+    button.addEventListener('click', () => {
+      order = ORDERS.includes(button.dataset.icmaOrder as Order) ? (button.dataset.icmaOrder as Order) : 'newest';
+      apply();
+    });
+  }
   for (const button of buttons) {
     button.addEventListener('click', () => {
       family = button.dataset.icmaFamily ?? 'all';
@@ -121,5 +138,5 @@ export function initIcmaRegister(root: ParentNode = document): void {
     input?.focus();
   });
 
-  apply();
+  apply(false);
 }

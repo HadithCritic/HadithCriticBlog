@@ -21,7 +21,7 @@ for (const slug of designed) {
     const front = parseCollectionHtml(slug, fs.readFileSync(pageFor(slug), 'utf8'));
     assert.ok(front.titleHtml.length > 3);
     assert.ok(front.compiler.length > 3);
-    assert.match(front.beginHref, new RegExp(`^/hadith/collection/${slug}/`));
+    assert.match(front.beginHref, new RegExp(`^/projects/hadith/collection/${slug}/`));
     assert.equal(front.exploreHref, '#chapters');
     assert.match(front.indexHtml, /^<section id="chapters"[\s\S]*<\/section>$/);
     assert.ok((front.indexHtml.match(/data-filter-row/g) ?? []).length > 0, 'index has no rows');

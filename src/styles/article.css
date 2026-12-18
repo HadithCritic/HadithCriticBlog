@@ -3,9 +3,9 @@
 
    Set like a printed critical edition rather than a dashboard: no
    shadows, no ornaments, no side stripes. Hierarchy comes from type,
-   space and flat grounds. Newsreader for the title, the section heads and
-   the notes; Literata for the text; Public Sans for interface
-   apparatus and the tracked labels over components.
+   space and flat grounds. Source Serif 4 sets every Latin line of a blog
+   post, from the title to the notes; Amiri sets the Arabic. Latin text is
+   set ragged right and Arabic flush right; nothing is justified.
 
    Sources (the Qur'an, reports, quotations) sit on one flat panel with
    the English first and the Arabic beneath a hairline. A finding sits on
@@ -62,16 +62,33 @@
   --r-mark-red: #d77a74;
   --r-mark-violet: #ad8fcb;
 
-  /* The article column. Below 992px it is a plain reading measure; from
-     there it follows a wide editorial layout: three quarters of a container
-     that is the window less 64px, capped at 1360px, with the content set
-     12px inside the column edges. The header and every block in the body
-     share this column. */
-  --measure: 46rem;
-  --inset: 0px;
-  /* Sources are set in by this much; verse numbers hang in it. */
+  /* The article width: one value for the header and every block in the
+     body (paragraphs, headings, lists, tables, sources, figures), so their
+     edges line up. Below 992px it is a reading measure that narrows with
+     the window; from there it is three quarters of the window less 64px,
+     capped at 1360px, less 24px. */
+  --article-width: 46rem;
+  /* Verse numbers hang in this much. */
   --indent: clamp(0rem, 5vw, 2.75rem);
   --space-block: 2.5rem;
+
+  /* Type on blog pages only: Source Serif 4 (self-hosted, see global.css)
+     for every Latin line, Amiri for every Arabic one. */
+  --font-blog: "Source Serif 4", "Georgia", serif;
+  --font-editorial: var(--font-blog);
+  --font-display: var(--font-blog);
+  --font-body: var(--font-blog);
+  --font-critical: var(--font-blog);
+  --font-ui: var(--font-blog);
+  --font-arabic: "Amiri", "Noto Naskh Arabic", serif;
+  --font-quran: "Amiri", "Noto Naskh Arabic", serif;
+  /* The serif sets the interface text here too, so the two smallest
+     steps are a pixel larger than the site's. */
+  --fs-xs: 0.8125rem;
+  --fs-sm: 0.9375rem;
+  /* Arabic is set relative to the Latin text around it. */
+  --arabic-size: 0.9em;
+  --leading-arabic: 1.9;
 
   /* Re-point the site tokens so figures and components inside the
      article inherit the reader palette instead of their own. */
@@ -89,6 +106,7 @@
 
   color: var(--r-ink);
   background: var(--r-bg);
+  font-family: var(--font-blog);
   min-height: 100vh;
 }
 
@@ -108,16 +126,14 @@ body:has(.hc-article) {
    closed list rather than in a side rail, so the text gets the room. */
 @media (min-width: 992px) {
   .hc-article {
-    --measure: calc(min(100vw - 64px, 1360px) * 0.75);
-    --inset: 12px;
+    --article-width: max(46rem, calc(min(100vw - 64px, 1360px) * 0.75 - 24px));
   }
 }
 
 .hc-article__grid {
-  width: min(100% - (var(--pad) * 2), var(--measure));
+  width: min(100% - (var(--pad) * 2), var(--article-width));
   margin-inline: auto;
   padding-block: clamp(var(--space-lg), 5vw, var(--space-2xl)) clamp(var(--space-2xl), 8vw, var(--space-3xl));
-  padding-inline: var(--inset);
 }
 
 .hc-article__main {
@@ -143,15 +159,15 @@ body:has(.hc-article) {
 }
 
 /* ── Header: the opening ──────────────────────────────────────────
-   A centred block (branch, title, standfirst, byline) with the cover image
-   underneath at the column's width, rounded like every other image on the
-   site. The back link stays at the column's left edge. Every rule is scoped
-   to .hc-article: this file is global, and house.css uses .hc-head too. */
+   A centred block: branch and title, the cover image directly beneath at up
+   to 60rem, rounded like every other image on the site, then the standfirst
+   and a one-line byline. The back link stays at the column's left edge.
+   Every rule is scoped to .hc-article: this file is global, and house.css
+   uses .hc-head too. */
 
 .hc-article .hc-head {
-  width: min(100% - (var(--pad) * 2), var(--measure));
+  width: min(100% - (var(--pad) * 2), var(--article-width));
   margin: clamp(var(--space-lg), 6vw, var(--space-2xl)) auto 0;
-  padding-inline: var(--inset);
 }
 
 .hc-article .hc-head__back {
@@ -223,9 +239,16 @@ body:has(.hc-article) {
   margin-inline: 0.05em;
 }
 
+.hc-article .hc-head__intro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
 .hc-article .hc-head__standfirst {
-  max-width: 40em;
-  margin: var(--space-md) 0 0;
+  max-width: 44rem;
+  margin: clamp(var(--space-md), 3vw, var(--space-lg)) 0 0;
   color: var(--r-ink-2);
   font: 400 var(--fs-md)/1.55 var(--font-body);
   text-wrap: pretty;
@@ -235,7 +258,7 @@ body:has(.hc-article) {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  margin: var(--space-md) 0 0;
+  margin: var(--space-xs) 0 0;
   color: var(--r-ink-3);
   font: 400 var(--fs-sm)/1.6 var(--font-ui);
   font-variant-numeric: lining-nums;
@@ -246,6 +269,18 @@ body:has(.hc-article) {
   margin-inline: var(--space-2xs);
 }
 
+/* On a phone the byline may wrap; a gap reads better than a dot left at
+   the start of the second line. */
+@media (max-width: 519px) {
+  .hc-article .hc-head__meta {
+    column-gap: var(--space-sm);
+  }
+
+  .hc-article .hc-head__meta > :not(:first-child)::before {
+    content: none;
+  }
+}
+
 .hc-article .hc-head__author {
   color: var(--r-ink-2);
   font-weight: 500;
@@ -253,7 +288,8 @@ body:has(.hc-article) {
 
 .hc-article .hc-head__plate {
   position: relative;
-  margin: clamp(var(--space-lg), 5vw, var(--space-xl)) 0 0;
+  width: min(100%, 60rem);
+  margin: clamp(var(--space-md), 4vw, var(--space-xl)) auto 0;
   overflow: hidden;
   border-radius: 12px;
   aspect-ratio: var(--plate-ratio, 16 / 9);
@@ -400,17 +436,12 @@ body:has(.hc-article) {
 .hc-article-body {
   color: var(--r-ink);
   font-family: var(--font-body);
-  font-size: clamp(1.0625rem, 0.99rem + 0.3vw, 1.175rem);
+  font-size: clamp(1.125rem, 1.02rem + 0.4vw, 1.3rem);
   line-height: 1.7;
   overflow-wrap: break-word;
   font-variant-numeric: oldstyle-nums proportional-nums;
   font-kerning: normal;
-}
-
-@media (max-width: 719px) {
-  .hc-article-body > p {
-    hyphens: auto;
-  }
+  container: article-body / inline-size;
 }
 
 .hc-article-body > :first-child {
@@ -422,11 +453,15 @@ body:has(.hc-article) {
   min-width: 0;
 }
 
+/* One rule for every paragraph, list and quotation: no first-line indent;
+   paragraphs are separated by space below them. Running text is set ragged
+   right, never justified; Arabic is set flush right (see "Arabic" below). */
 .hc-article-body p {
   margin: 0 0 1.1em;
 }
 
 .hc-article-body > p {
+  text-align: left;
   text-wrap: pretty;
 }
 
@@ -566,40 +601,33 @@ body:has(.hc-article) {
 
 /* ── Arabic ───────────────────────────────────────────────────── */
 
-.hc-article-body :lang(ar),
-.hc-article-body :is(p, blockquote, div, td, th)[dir="rtl"] {
+/* One rule for all Arabic on a blog page, in running text, tables and
+   sources alike: Amiri, sized against the Latin text around it. Arabic
+   inside Arabic keeps its parent's size rather than shrinking again. */
+.hc-article :is(:lang(ar), [dir="rtl"], .hc-fig__ar, .hc-verse__ar, .ar-inline, .ar-block, .hadith-block__arabic):not(svg *) {
   font-family: var(--font-arabic);
-  direction: rtl;
+  font-size: var(--arabic-size);
+  line-height: var(--leading-arabic);
+  font-style: normal;
   font-variant-numeric: normal;
   font-variant-caps: normal;
   letter-spacing: 0;
+  text-transform: none;
 }
 
-.hc-article-body :is(p, div, blockquote)[dir="rtl"],
-.hc-article-body :is(p, div):lang(ar) {
-  font-size: 1.28em;
-  line-height: var(--leading-arabic);
+.hc-article :is(:lang(ar), [dir="rtl"], .hc-fig__ar, .hc-verse__ar, .hadith-block__arabic) :is(:lang(ar), [dir="rtl"]) {
+  font-size: 1em;
+}
+
+.hc-article :is(p, div, blockquote, td, th, li):is(:lang(ar), [dir="rtl"]),
+.hc-article :is(.ar-block, .hadith-block__arabic) {
+  direction: rtl;
   text-align: right;
 }
 
-/* Only an Arabic run inside Latin text is enlarged. Spans inside an Arabic
-   block (verse segments, the ayah marker) keep their own sizes. */
-.hc-article-body :not(:lang(ar)) > span:lang(ar),
-.hc-article-body .ar-inline {
-  font-size: 1.1em;
-  line-height: inherit;
-}
-
-.hc-article-body .ar-block {
+.hc-article .ar-block {
   display: block;
   margin: var(--space-sm) 0;
-  font-size: 1.28em;
-  line-height: var(--leading-arabic);
-  text-align: right;
-}
-
-.hc-article-body .hc-quran {
-  font-family: var(--font-quran);
 }
 
 /* ── Highlights ───────────────────────────────────────────────── */
@@ -711,18 +739,12 @@ body:has(.hc-article) {
   display: block;
   margin: 0.15rem 0 var(--space-2xs);
   color: var(--r-ink);
-  font-family: var(--font-arabic);
-  font-size: 1.24em;
-  line-height: 1.9;
   direction: rtl;
   text-align: right;
-  font-variant-caps: normal;
-  letter-spacing: 0;
 }
 
 span.hc-fig__ar {
   display: inline;
-  font-size: 1.1em;
 }
 
 .hc-fig__quote {
@@ -936,28 +958,52 @@ span.hc-fig__ar {
   -webkit-box-orient: vertical;
 }
 
-/* Closing band: the signup as the page's last action. */
+/* Closing band: the signup as the page's last action, in the frame of the
+   site search and the subscribe pop-up (dispatch.css sets what is inside).
+   A faint eight-point star, the site's emblem, sits in the far corner. */
 .hc-end__band {
+  position: relative;
   margin-top: var(--space-2xl);
-  padding: clamp(var(--space-lg), 5vw, var(--space-2xl)) var(--space-md);
-  border: 1px solid var(--r-rule);
-  border-radius: 16px;
-  background: var(--r-surface);
-  text-align: center;
+  padding: clamp(1.5rem, 5vw, 2.5rem) clamp(1.25rem, 5vw, 2.75rem) clamp(1.25rem, 4vw, 2rem);
+  overflow: hidden;
+  border: 0;
+  border-top: 1px solid var(--dp-edge);
+  border-radius: 18px;
+  background: var(--dp-glow), var(--dp-bg);
+  box-shadow: 0 30px 80px -40px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(255, 255, 255, 0.05);
+  scroll-margin-top: 6rem;
 }
 
-.hc-article .hc-end__band-title {
-  max-width: 24ch;
-  margin: 0 auto;
-  color: var(--r-ink);
-  font: 500 var(--fs-2xl)/1.1 var(--font-editorial);
-  text-wrap: balance;
+.hc-end__band::after {
+  content: "";
+  position: absolute;
+  top: -5rem;
+  right: -5rem;
+  width: 14rem;
+  height: 14rem;
+  border: 1px solid color-mix(in srgb, var(--dp-gold) 12%, transparent);
+  pointer-events: none;
+  transform: rotate(45deg);
 }
 
-.hc-end__band-lead {
-  margin: var(--space-xs) auto var(--space-md);
-  color: var(--r-ink-2);
-  font: 400 var(--fs-base)/1.55 var(--font-body);
+.hc-end__band::before {
+  content: "";
+  position: absolute;
+  top: -5rem;
+  right: -5rem;
+  width: 14rem;
+  height: 14rem;
+  border: 1px solid color-mix(in srgb, var(--dp-gold) 12%, transparent);
+  pointer-events: none;
+}
+
+.hc-end__band > * {
+  position: relative;
+  z-index: 1;
+}
+
+.hc-end__band .dispatch__title {
+  max-width: 22ch;
 }
 
 .hc-turn {
@@ -999,10 +1045,6 @@ span.hc-fig__ar {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .hc-article .hc-end__band-title {
-    font-size: var(--fs-xl);
-  }
-
   .hc-turn {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1014,13 +1056,6 @@ span.hc-fig__ar {
 }
 
 /* ── Small screens ────────────────────────────────────────────── */
-
-@media (max-width: 640px) {
-  .hc-article-body :is(p, div, blockquote)[dir="rtl"],
-  .hc-article-body :is(p, div):lang(ar) {
-    font-size: 1.2em;
-  }
-}
 
 @media print {
   .hc-contents,

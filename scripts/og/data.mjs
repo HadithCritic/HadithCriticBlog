@@ -59,7 +59,7 @@ function loadArticles() {
 }
 
 /**
- * The /hadith library, counted the way src/lib/hadith-library.ts and
+ * The /projects/hadith library, counted the way src/lib/hadith-library.ts and
  * src/lib/collection-units.ts count it: each collection's chapter index, less
  * "sections" entries, with the same fixed figures for the editions without one.
  */

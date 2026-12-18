@@ -1,11 +1,13 @@
-/* Blog archive: branch filter, full-text search and order.
+/* Blog archive and branch hubs: full-text search and order.
 
-   The archive is complete without this module: every study is listed by
-   year, and each branch control is a real link to that branch's hub. With
-   script, the branch links filter in place, the search field appears and
-   reaches into the full text through /search-index.json, and the state is
-   kept in the URL (?category=, ?q=, ?order=oldest) so a filtered view can be
-   shared and survives a reload. */
+   The archive is complete without this module: every study is listed, and
+   each branch chip is a link to that branch's own page. With script, the
+   search field appears and reaches into the full text through
+   /search-index.json, and the state is kept in the URL (?q=, ?order=oldest)
+   so a searched view can be shared and survives a reload.
+
+   Branches are pages, not filters: /blogs?category=X, an address the
+   archive used to keep, is sent on to X's page with its search and order. */
 
 interface SearchSection {
   heading: string;
@@ -63,13 +65,33 @@ function findMatch(doc: SearchDoc | undefined, term: string): Match | null {
   return null;
 }
 
+/* /blogs?category=Name&q=… goes to that branch's page, keeping q and order.
+   Returns true when the page is being replaced. */
+function redirectLegacyBranch(page: HTMLElement): boolean {
+  const params = new URLSearchParams(location.search);
+  const wanted = params.get('category')?.trim().toLowerCase();
+  if (!wanted || page.dataset.branch) return false;
+  const link = [...page.querySelectorAll<HTMLAnchorElement>('#bi-filters a[data-category]')].find(
+    (item) => (item.dataset.category ?? '').toLowerCase() === wanted
+  );
+  params.delete('category');
+  const rest = params.toString();
+  if (!link) {
+    history.replaceState(null, '', `${location.pathname}${rest ? `?${rest}` : ''}${location.hash}`);
+    return false;
+  }
+  location.replace(`${link.pathname}${rest ? `?${rest}` : ''}`);
+  return true;
+}
+
 function initArchive(): void {
   const page = document.querySelector<HTMLElement>('.bi-page');
   /* DOMContentLoaded and astro:page-load can both fire; bind once. */
   if (!page || page.dataset.hcInit === 'true') return;
   page.dataset.hcInit = 'true';
 
-  const chips = [...page.querySelectorAll<HTMLAnchorElement>('#bi-filters .bi-chip')];
+  if (redirectLegacyBranch(page)) return;
+
   const rows = [...page.querySelectorAll<HTMLLIElement>('.bi-row')];
   const years = [...page.querySelectorAll<HTMLElement>('.bi-year')];
   const ledger = page.querySelector<HTMLElement>('#ledger');
@@ -84,8 +106,17 @@ function initArchive(): void {
 
   page.querySelectorAll<HTMLElement>('[data-js-only]').forEach((element) => (element.hidden = false));
 
-  let category = 'all';
+  /* The branch a hub lists, which its count names; empty on /blogs. */
+  const hub = page.dataset.branch ?? '';
   let query = '';
+
+  /* On a phone the chips scroll sideways; bring the hub's own into view. */
+  const filterNav = page.querySelector<HTMLElement>('.bi-filter-nav');
+  const here = filterNav?.querySelector<HTMLElement>('[aria-current="page"]');
+  if (filterNav && here && filterNav.scrollWidth > filterNav.clientWidth) {
+    const offset = here.getBoundingClientRect().left - filterNav.getBoundingClientRect().left;
+    filterNav.scrollLeft += offset - (filterNav.clientWidth - here.offsetWidth) / 2;
+  }
 
   /* Full-text index, fetched on the first search. */
   const docs = new Map<string, SearchDoc>();
@@ -105,25 +136,11 @@ function initArchive(): void {
 
   const syncUrl = (): void => {
     const url = new URL(location.href);
-    if (category === 'all') url.searchParams.delete('category');
-    else url.searchParams.set('category', category);
     if (query) url.searchParams.set('q', query);
     else url.searchParams.delete('q');
     if (order?.value === 'oldest') url.searchParams.set('order', 'oldest');
     else url.searchParams.delete('order');
     history.replaceState(null, '', url);
-  };
-
-  const setCategory = (requested: string): void => {
-    const wanted = requested.trim().toLowerCase();
-    const chip = chips.find((item) => (item.dataset.filter ?? '').toLowerCase() === wanted) ?? chips[0];
-    category = chip?.dataset.filter ?? 'all';
-    for (const item of chips) {
-      const active = item === chip;
-      item.classList.toggle('is-active', active);
-      if (active) item.setAttribute('aria-current', 'true');
-      else item.removeAttribute('aria-current');
-    }
   };
 
   const renderMatch = (row: HTMLLIElement, match: Match | null): void => {
@@ -150,14 +167,13 @@ function initArchive(): void {
   const apply = (): void => {
     let visible = 0;
     for (const row of rows) {
-      const inBranch = category === 'all' || row.dataset.category === category;
       let match: Match | null = null;
       let matches = !query;
       if (query) {
         match = findMatch(docs.get(row.dataset.id ?? ''), query);
         matches = (row.dataset.search ?? '').includes(query) || match !== null;
       }
-      const show = inBranch && matches;
+      const show = matches;
       row.hidden = !show;
       renderMatch(row, show ? match : null);
       if (show) visible += 1;
@@ -175,22 +191,23 @@ function initArchive(): void {
     }
 
     if (empty) empty.hidden = visible > 0;
-    if (reset) reset.hidden = category === 'all' && !query;
+    if (reset) reset.hidden = !query;
     if (clear) clear.hidden = !query;
 
     if (status) {
       const noun = visible === 1 ? 'study' : 'studies';
-      const branch = category === 'all' ? '' : ` in <strong>${escapeHtml(category)}</strong>`;
+      const branch = hub ? ` in <strong>${escapeHtml(hub)}</strong>` : '';
       status.innerHTML = query
         ? `<strong>${visible}</strong> ${noun} matching “${escapeHtml(query)}”${branch}`
-        : category === 'all'
-          ? `<strong>${visible}</strong> studies in the archive`
-          : `<strong>${visible}</strong> ${noun}${branch}`;
+        : hub
+          ? `<strong>${visible}</strong> ${noun}${branch}`
+          : `<strong>${visible}</strong> studies in the archive`;
     }
   };
 
   /* Newest first is the server order; oldest first reverses it. The blog
-     index is one grid of cards; the branch hubs group rows by year. */
+     index and the branch hubs are each one grid of cards; year groups are
+     still sorted as whole groups where a page has them. */
   const sort = (): void => {
     if (!ledger) return;
     const direction = order?.value === 'oldest' ? 1 : -1;
@@ -218,20 +235,9 @@ function initArchive(): void {
   const resetAll = (): void => {
     query = '';
     if (input) input.value = '';
-    setCategory('all');
     syncUrl();
     apply();
   };
-
-  for (const chip of chips) {
-    chip.addEventListener('click', (event) => {
-      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      event.preventDefault();
-      setCategory(chip.dataset.filter ?? 'all');
-      syncUrl();
-      apply();
-    });
-  }
 
   input?.addEventListener('input', () => {
     query = input.value.trim().toLowerCase();
@@ -273,7 +279,6 @@ function initArchive(): void {
 
   /* Deep links. */
   const params = new URLSearchParams(location.search);
-  setCategory(params.get('category') ?? 'all');
   const requested = params.get('q');
   if (requested && input) {
     input.value = requested;

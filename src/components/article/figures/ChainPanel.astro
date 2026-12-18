@@ -1,0 +1,135 @@
+---
+/**
+ * One isnād drawing on a paper card, for use inside EvidencePlate. The
+ * viewBox is drawn near the width it is shown at (300 units for a card about
+ * 300px wide on a phone), so labels stay at reading size on small screens
+ * instead of shrinking with the drawing. Labels carry a paper-coloured halo,
+ * so a line may pass behind a name without crossing it.
+ *
+ * Lines run from `from` to `to` as vertical curves. A solid line is a
+ * reported route; a dashed one is an attribution the figure does not treat
+ * as demonstrated. Tones: ink (default), gold (the route the figure is
+ * about), red (a misidentification), blue (a second strand), muted.
+ *
+ * Arabic belongs in the default slot as HTML, below the drawing, so it is
+ * shaped and sized by the page rather than inside the SVG.
+ */
+export interface ChainNode {
+  id: string;
+  x: number;
+  y: number;
+  label?: string;
+  /** Smaller lines under the label; separate lines with \n. */
+  sub?: string;
+  at?: 'right' | 'left' | 'above' | 'below';
+  kind?: 'normal' | 'root' | 'cl' | 'accent' | 'error' | 'suspect' | 'muted' | 'pupil' | 'source';
+}
+
+export interface ChainEdge {
+  from: string;
+  to: string;
+  style?: 'solid' | 'dashed';
+  tone?: 'ink' | 'gold' | 'red' | 'blue' | 'muted';
+  /** Horizontal shift in units, to draw two strands side by side. */
+  offset?: number;
+}
+
+export interface ChainNote {
+  x: number;
+  y: number;
+  text: string;
+  anchor?: 'start' | 'middle' | 'end';
+  tone?: 'ink' | 'gold' | 'red' | 'blue' | 'muted';
+}
+
+interface Props {
+  label?: string;
+  ariaLabel: string;
+  nodes: ChainNode[];
+  edges: ChainEdge[];
+  notes?: ChainNote[];
+  width?: number;
+  height: number;
+}
+
+const { label, ariaLabel, nodes, edges, notes = [], width = 300, height } = Astro.props;
+
+const RADIUS: Record<NonNullable<ChainNode['kind']>, number> = {
+  normal: 4.5,
+  root: 6.5,
+  cl: 7.5,
+  accent: 5.5,
+  error: 5.5,
+  suspect: 6,
+  muted: 4,
+  pupil: 3.5,
+  source: 6.5
+};
+const LINE = 15;
+const GAP = 7;
+
+const byId = new Map(nodes.map((n) => [n.id, n]));
+const radius = (n: ChainNode) => RADIUS[n.kind ?? 'normal'];
+
+const paths = edges.flatMap((edge) => {
+  const a = byId.get(edge.from);
+  const b = byId.get(edge.to);
+  if (!a || !b) return [];
+  const dx = edge.offset ?? 0;
+  const [x1, y1, x2, y2] = [a.x + dx, a.y, b.x + dx, b.y];
+  const mid = (y1 + y2) / 2;
+  const d = x1 === x2 ? `M${x1} ${y1}V${y2}` : `M${x1} ${y1}C${x1} ${mid} ${x2} ${mid} ${x2} ${y2}`;
+  return [{ d, style: edge.style ?? 'solid', tone: edge.tone ?? 'ink' }];
+});
+
+const labels = nodes.filter((n) => n.label).map((n) => {
+  /* A common link's ring sits 4.5 units outside its dot. */
+  const r = radius(n) + (n.kind === 'cl' ? 4.5 : 0);
+  const subs = n.sub ? n.sub.split('\n') : [];
+  const at = n.at ?? 'right';
+  let x = n.x;
+  let y = n.y + 5;
+  let anchor: 'start' | 'middle' | 'end' = 'start';
+  if (at === 'right') { x = n.x + r + GAP; anchor = 'start'; }
+  if (at === 'left') { x = n.x - r - GAP; anchor = 'end'; }
+  if (at === 'below') { y = n.y + r + 16; anchor = 'middle'; }
+  if (at === 'above') { y = n.y - r - 9 - subs.length * LINE; anchor = 'middle'; }
+  return { x, y, anchor, label: n.label as string, subs };
+});
+
+const noteLines = notes.map((note) => ({
+  ...note,
+  lines: note.text.split('\n'),
+  anchor: note.anchor ?? 'start',
+  tone: note.tone ?? 'muted'
+}));
+---
+
+<div class="ev-card">
+  {label && <p class="ev-card__label">{label}</p>}
+  <svg class="ev-chain" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={ariaLabel} style={`--ev-w: ${width}`}>
+    <g class="ev-chain__edges">
+      {paths.map((p) => <path d={p.d} class={`ev-edge ev-edge--${p.style} ev-tone--${p.tone}`} />)}
+    </g>
+    <g class="ev-chain__nodes">
+      {nodes.map((n) => n.kind === 'source'
+        ? <rect class="ev-node ev-node--source" x={n.x - 6} y={n.y - 6} width="12" height="12" transform={`rotate(45 ${n.x} ${n.y})`} />
+        : <circle class={`ev-node ev-node--${n.kind ?? 'normal'}`} cx={n.x} cy={n.y} r={radius(n)} />)}
+      {nodes.filter((n) => n.kind === 'cl').map((n) => <circle class="ev-node__ring" cx={n.x} cy={n.y} r={radius(n) + 4.5} />)}
+    </g>
+    <g class="ev-chain__labels">
+      {labels.map((l) => (
+        <text x={l.x} y={l.y} text-anchor={l.anchor}>
+          <tspan class="ev-name">{l.label}</tspan>
+          {l.subs.map((s) => <tspan class="ev-sub" x={l.x} dy={LINE}>{s}</tspan>)}
+        </text>
+      ))}
+      {noteLines.map((note) => (
+        <text x={note.x} y={note.y} text-anchor={note.anchor} class={`ev-note ev-tone--${note.tone}`}>
+          {note.lines.map((line, i) => <tspan x={note.x} dy={i === 0 ? 0 : LINE}>{line}</tspan>)}
+        </text>
+      ))}
+    </g>
+  </svg>
+  <slot />
+</div>

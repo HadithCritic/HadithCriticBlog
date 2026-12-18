@@ -1,7 +1,9 @@
 ---
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import PageHero from '../../../components/PageHero.astro';
-import ArchiveEntry from '../../../components/ArchiveEntry.astro';
+import ArchiveCard from '../../../components/ArchiveCard.astro';
+import ArchiveLead from '../../../components/ArchiveLead.astro';
+import ArchiveTools from '../../../components/ArchiveTools.astro';
 import { getCollection } from 'astro:content';
 import { OG, collectionPage } from '../../../lib/seo';
 import { CATEGORIES } from '../../../lib/categories';
@@ -15,6 +17,9 @@ import '../../../styles/blog-index.css';
  * filters by branch, but a client-side filter is not a crawlable address and
  * cannot accumulate topical authority. Each hub is a stable URL that states
  * what the topic is and lists every study in it.
+ *
+ * A hub is the blog index narrowed to one branch: the same hero, lead card,
+ * toolbar and card grid, then the other branches to move on to.
  */
 
 export async function getStaticPaths() {
@@ -29,11 +34,18 @@ const { category, all, posts } = Astro.props;
 
 /* Folios are numbered across the whole archive, so a study keeps its number here. */
 const entries = toEntries(posts, all);
+const [lead] = entries;
 const years = byYear(entries);
-const others = CATEGORIES.map((other) => ({
-  ...other,
-  count: all.filter((post) => post.data.category === other.name).length
-})).filter((other) => other.slug !== category.slug && other.count > 0);
+const branches = CATEGORIES.map((branch) => ({
+  ...branch,
+  count: all.filter((post) => post.data.category === branch.name).length
+})).filter((branch) => branch.count > 0).sort((a, b) => b.count - a.count);
+const others = branches.filter((branch) => branch.slug !== category.slug);
+
+/* "Transmission &" over an italic "Narrators", as on the social card. */
+const [first, ...rest] = category.name.split(' & ');
+const title = rest.length ? `${first} &` : category.name;
+const accent = rest.length ? rest.join(' & ') : undefined;
 
 const pageUrl = new URL(`/blogs/category/${category.slug}/`, Astro.site).href;
 const schema = [
@@ -61,59 +73,98 @@ const plural = (count: number) => `${count} ${count === 1 ? 'study' : 'studies'}
   schema={schema}
   crumbs={crumbs}
 >
-  <div class="hc-page bi-page bi-hub" data-category={category.name}>
-    <PageHero title={category.name} titleId="hub-title" kicker="Blog" kickerHref="/blogs/" class="bi-hub-hero" measure="16ch">
+  <div class="hc-page bi-page bi-hub" data-category={category.name} data-branch={category.name}>
+    <PageHero
+      class="bi-hero bi-hub-hero"
+      title={title}
+      accent={accent}
+      titleId="hub-title"
+      kicker="Blog"
+      kickerHref="/blogs/"
+      art={category.art}
+      focus={category.focus}
+      measure="16ch"
+    >
       <p class="hc-hero__lede">{category.blurb}</p>
+      <Fragment slot="actions">
+        <a href="#archive" class="hc-btn">Search this branch</a>
+        <a href="/blogs/" class="hc-btn hc-btn--ghost">The whole archive</a>
+      </Fragment>
       <Fragment slot="register">
-        <span><strong>{entries.length}</strong> {entries.length === 1 ? 'study' : 'studies'} in this branch</span>
+        <span><strong>{entries.length}</strong> {entries.length === 1 ? 'study' : 'studies'}</span>
         {years.length > 0 && (
           <span>Published <strong>{years[years.length - 1].year}</strong> to <strong>{years[0].year}</strong></span>
         )}
-        <a href="/blogs/#archive">Search the whole archive</a>
+        {lead && <span>Latest <strong>{lead.dateLabel}</strong></span>}
       </Fragment>
     </PageHero>
 
-    <section class="hc-band hc-band--warm" aria-labelledby="hub-list-title">
-      <div class="hc-container bi-hub__layout">
-        <div>
-          <h2 id="hub-list-title" class="sr-only">Studies in {category.name}</h2>
-          {years.length > 0 ? (
-            <div class="bi-years">
-              {years.map((group, groupIndex) => (
-                <section class="bi-year" aria-labelledby={`hub-year-${group.year}`}>
-                  <header class="bi-year__head">
-                    <h3 id={`hub-year-${group.year}`} class="bi-year__title">{group.year}</h3>
-                    <span class="bi-year__count">{plural(group.entries.length)}</span>
-                  </header>
-                  <ol class="bi-ledger">
-                    {group.entries.map((entry, index) => <ArchiveEntry entry={entry} showCategory={false} showNew={groupIndex === 0 && index === 0} />)}
-                  </ol>
-                </section>
-              ))}
-            </div>
-          ) : (
-            <p class="bi-status">No studies have been published in this branch yet.</p>
-          )}
-        </div>
+    {lead && <ArchiveLead entry={lead} label={`Latest in ${category.name}`} />}
 
-        <aside class="bi-hub__aside" aria-labelledby="hub-others-title">
-          <p class="hc-rubric" id="hub-others-title">Other branches</p>
-          <ul class="hc-filters">
-            {others.map((other) => (
-              <li>
-                <a href={`/blogs/category/${other.slug}/`} class="hc-filter" data-category={other.name}>
-                  <span>{other.name}</span><span class="hc-filter__n">{other.count}</span>
-                </a>
-              </li>
-            ))}
-            <li>
-              <a href="/blogs/" class="hc-filter">
-                <span>The whole archive</span><span class="hc-filter__n">{all.length}</span>
-              </a>
-            </li>
-          </ul>
-        </aside>
+    <section class="hc-band bi-archive" id="archive" aria-labelledby="bi-archive-title">
+      <div class="hc-container">
+        <ArchiveTools
+          title="Every study in"
+          accent="this branch"
+          total={all.length}
+          branches={branches}
+          current={category.name}
+          placeholder="Search this branch"
+        />
+
+        {entries.length > 0 ? (
+          <ol id="ledger" class="bi-grid">
+            {entries.map((entry, index) => <ArchiveCard entry={entry} eager={index < 3} />)}
+          </ol>
+        ) : (
+          <p class="bi-status">No studies have been published in this branch yet.</p>
+        )}
+
+        <div class="bi-empty" id="ledger-empty" hidden>
+          <h3>No studies found</h3>
+          <p>Nothing in {category.name} matches this search.</p>
+          <button type="button" id="ledger-empty-reset" class="hc-btn hc-btn--ghost">Clear the search</button>
+        </div>
       </div>
     </section>
+
+    {others.length > 0 && (
+      <section class="hc-band bi-branches" aria-labelledby="hub-others-title">
+        <div class="hc-container">
+          <header class="bi-branches__head">
+            <h2 id="hub-others-title" class="hc-head__title">Other <span>branches</span></h2>
+            <a href="/blogs/" class="bi-branches__all">All {all.length} studies</a>
+          </header>
+          <ul class="bi-branches__list">
+            {others.map((other) => (
+              <li class="bi-branch" data-category={other.name}>
+                <img
+                  class="bi-branch__image"
+                  src={other.art.replace(/\.webp$/, '-1086.webp')}
+                  width="1086"
+                  height="362"
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                  style={`object-position:${other.focus}`}
+                />
+                <div class="bi-branch__body">
+                  <h3 class="bi-branch__title">
+                    <a href={`/blogs/category/${other.slug}/`} class="bi-branch__link">{other.name}</a>
+                  </h3>
+                  <p class="bi-branch__summary">{other.summary}</p>
+                  <p class="bi-branch__count">
+                    {plural(other.count)}
+                    <span class="bi-branch__arrow" aria-hidden="true"><i></i></span>
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+    )}
   </div>
 </BaseLayout>
+
+<script>import '../../../lib/blog-index';</script>

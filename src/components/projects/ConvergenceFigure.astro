@@ -1,0 +1,62 @@
+---
+/* ICMA Register card: each common link the register names, at the year it
+   died. Before it, the single strand back to the Prophet that the chains
+   claim (dashed, because the method cannot test it); after it, the branches
+   that study traces, drawn schematically. A larger node stands for more
+   studies. */
+import type { ConvergencePlate } from '../../lib/project-plates';
+
+interface Props {
+  plate: ConvergencePlate;
+}
+
+const { plate } = Astro.props;
+const W = 640;
+const START = 0;
+const END = 260;
+const LEFT = 18;
+const RIGHT = W - 12;
+const x = (ah: number) => LEFT + ((ah - START) / (END - START)) * (RIGHT - LEFT);
+const ROW = 19;
+const TOP = 16;
+const AXIS = TOP + (plate.nodes.length - 1) * ROW + 26;
+const H = AXIS + 22;
+const PROPHET = 11;
+const FAN_YEARS = 75;
+const ticks = [0, 50, 100, 150, 200, 250];
+
+const rows = plate.nodes.map((node, i) => {
+  const y = TOP + i * ROW;
+  const branches = 2 + node.studies * 2;
+  const spread = 2 + node.studies * 2.2;
+  const end = x(Math.min(node.died + FAN_YEARS, END));
+  const fan = Array.from({ length: branches }, (_, b) => {
+    const dy = branches === 1 ? 0 : -spread + (b * spread * 2) / (branches - 1);
+    const reach = end - ((b * 7) % 23);
+    return `M${x(node.died)} ${y}C${x(node.died) + 26} ${y} ${reach - 30} ${y + dy} ${reach} ${y + dy}`;
+  });
+  return { ...node, y, fan, r: 2.6 + node.studies * 1.1 };
+});
+const summary = `Common links named in the register, by death year: ${plate.nodes.map((n) => `${n.name}, ${n.died} AH`).join('; ')}.`;
+---
+
+<div class="pj-fig pj-conv">
+  <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={summary}>
+    <line class="pj-conv__prophet" x1={x(PROPHET)} y1={TOP - 10} x2={x(PROPHET)} y2={AXIS} />
+    {rows.map((row) => (
+      <g class="pj-conv__row">
+        <line class="pj-conv__claim" x1={x(PROPHET)} y1={row.y} x2={x(row.died) - row.r} y2={row.y} />
+        {row.fan.map((d) => <path class="pj-conv__branch" d={d} />)}
+        <circle class="pj-conv__node" cx={x(row.died)} cy={row.y} r={row.r} />
+        <text class="pj-conv__name pj-fig__minor" x={x(row.died) - row.r - 6} y={row.y - 4} text-anchor="end">{row.name}</text>
+      </g>
+    ))}
+    <line class="pj-conv__axis" x1={LEFT} y1={AXIS} x2={RIGHT} y2={AXIS} />
+    {ticks.map((ah) => (
+      <g class="pj-conv__tick">
+        <line x1={x(ah)} y1={AXIS} x2={x(ah)} y2={AXIS + 4} />
+        <text x={x(ah)} y={AXIS + 17} text-anchor={ah === 0 ? 'start' : 'middle'}>{ah === 0 ? '0 AH' : ah}</text>
+      </g>
+    ))}
+  </svg>
+</div>

@@ -1,12 +1,20 @@
 ---
-/* The history library: the early Arabic histories open to read in English, in
-   order of their authors' deaths. Each work leads to its own title page
+/* The history library, in the plate language of its card on /projects/:
+   the project's ground with the books on a timeline of their authors' deaths
+   on a paper card, then each history as a paper sheet in that order, then a
+   closing band. Each work leads to its own title page
    (history/[book]/index.astro). */
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import PlateHero from '../../components/projects/PlateHero.astro';
+import RailFigure from '../../components/projects/RailFigure.astro';
+import HomeButton from '../../components/home/HomeButton.astro';
 import HistorySourceCard from '../../components/history/HistorySourceCard.astro';
+import { railPlate } from '../../lib/project-plates';
 import { historySources } from '../../data/history/history';
 import { bookFacts, loadBook, type BookFacts } from '../../lib/history-library';
-import '../../styles/history.css';
+import '../../styles/home.css';
+import '../../styles/plates.css';
+import '../../styles/project-history.css';
 
 const facts = new Map<string, BookFacts>();
 for (const source of historySources) {
@@ -17,103 +25,79 @@ const words = open.reduce((total, item) => total + item.words, 0);
 const pages = open.reduce((total, item) => total + item.pages, 0);
 const earliest = historySources[0].died;
 const latest = historySources[historySources.length - 1].died;
+const rail = railPlate();
+const years = historySources.map((source) => source.died.ah);
+const span = { from: Math.min(...years), to: Math.max(...years), years };
 ---
 
 <BaseLayout
   title="History (Tārīkh) | HadithCritic"
   description="The earliest Arabic histories of Islam in English. Each book is read a page at a time, laid out the way its author arranged it."
   image="/images/history/archive-hero-v2-1600.webp"
-  imageAlt="A painted early Islamic river landscape with a provincial town, cultivated land and small groups of travellers."
+  imageAlt="A painted early Islamic river landscape with a provincial town, cultivated land and small groups of travelers."
   crumbs={[{ name: 'Home', url: '/' }, { name: 'Projects', url: '/projects/' }, { name: 'History', url: '/projects/history/' }]}
 >
-  <div class="hx hx-home history-page" data-hx-home>
-    <header class="history-hero" aria-labelledby="history-title">
-      <div class="hx-wrap history-hero__inner">
-        <div class="history-hero__copy">
-          <p class="hx-label">Early histories in translation</p>
-          <h1 id="history-title">History <span>(Tārīkh)</span></h1>
-          <p class="history-hero__lead">The earliest Arabic histories of Islam, in English. A chronicle is read year by year, a conquest history region by region, a book of lists one list at a time: each work keeps the order its author gave it.</p>
-          <nav class="history-hero__actions" aria-label="History project sections">
-            <a class="hx-btn hx-btn--solid" href="#sources">Browse the books <span aria-hidden="true">↓</span></a>
-          </nav>
-        </div>
-        <dl class="history-hero__facts">
-          <div><dt>Open to read</dt><dd>{open.length} of {historySources.length} works</dd></div>
-          <div><dt>Authors died</dt><dd>{earliest.ah} to {latest.ah} AH</dd></div>
-          <div><dt>In English</dt><dd>{(words / 1e6).toFixed(1)} million words</dd></div>
-          <div><dt>Reading pages</dt><dd>{pages.toLocaleString('en-US')}</dd></div>
-        </dl>
-      </div>
-      <figure class="hx-wrap history-hero__plate">
-        <img src="/images/history/archive-hero-v2-1600.webp" srcset="/images/history/archive-hero-v2-800.webp 800w, /images/history/archive-hero-v2-1600.webp 1600w" sizes="(min-width: 1280px) 1200px, calc(100vw - 2.5rem)" width="1600" height="900" alt="" fetchpriority="high" decoding="async" />
-      </figure>
-    </header>
+  <div class="home pl-page hy-page" data-plate="history" data-hx-home>
+    <PlateHero
+      id="history"
+      arabic="التاريخ"
+      title="The first histories"
+      accent="of Islam, in English."
+      titleId="history-title"
+      label="Each book at its author’s death"
+      source="Bar height: English to read; outline: not open yet"
+    >
+      <p>
+        A chronicle is read year by year, a conquest history region by region, a book of lists one list
+        at a time: each work keeps the order its author gave it.
+      </p>
+      <Fragment slot="actions">
+        <a href="#sources" class="pl-btn">Browse the books</a>
+        <a href="#contribute" class="pl-btn pl-btn--ghost">Contribute</a>
+      </Fragment>
+      <Fragment slot="register">
+        <div><dt>works open to read</dt><dd>{open.length} of {historySources.length}</dd></div>
+        <div><dt>AH, the authors’ deaths</dt><dd>{earliest.ah} to {latest.ah}</dd></div>
+        <div><dt>words in English</dt><dd>{(words / 1e6).toFixed(1)}m</dd></div>
+        <div><dt>reading pages</dt><dd>{pages.toLocaleString('en-US')}</dd></div>
+      </Fragment>
+      <RailFigure slot="figure" rail={rail} />
+    </PlateHero>
 
-    <section id="sources" aria-labelledby="sources-title" class="history-library">
-      <div class="hx-wrap">
-        <header class="history-library__head">
-          <h2 id="sources-title" class="hx-h2">The library</h2>
-          <p>In the order their authors died. The date beside each work is its author’s death date.</p>
+    <section id="sources" class="pl-section" aria-labelledby="sources-title">
+      <div class="pl-wrap">
+        <header class="pl-head pl-head--split reveal">
+          <div class="pl-head">
+            <p class="pl-eyebrow">The library</p>
+            <h2 id="sources-title" class="pl-heading">Every history, in the order it was written.</h2>
+          </div>
+          <p class="pl-lede hy-note">The date beside each work is its author’s death date; the line under it places the work among the others, from {span.from} to {span.to} AH.</p>
         </header>
         <ol class="history-shelf" aria-label="Historical works">
-          {historySources.map((source) => <li><HistorySourceCard source={source} facts={facts.get(source.id) ?? null} /></li>)}
+          {historySources.map((source) => <li class="reveal"><HistorySourceCard source={source} facts={facts.get(source.id) ?? null} span={span} /></li>)}
         </ol>
-        <p class="history-art-note">Interpretive illustrations evoke each work’s subjects and settings; they are not evidence for the historical claims in the texts.</p>
       </div>
     </section>
 
-    <section class="history-contribute" aria-labelledby="history-closing-title">
-      <div class="hx-wrap">
-        <div class="history-closing">
+    <section id="contribute" class="pl-band" aria-labelledby="contribute-title">
+      <div class="pl-wrap">
+        <div class="pl-sheet">
           <div>
-            <h2 id="history-closing-title" class="hx-h2">Contribute to the archive.</h2>
+            <p class="pl-label">Contribute</p>
+            <h2 id="contribute-title">Help build the archive.</h2>
             <p>Editions, translations and corrections for these works are welcome, as are leads on other early histories.</p>
           </div>
-          <a class="hx-btn history-text-link" href="/contact/?topic=History%20project#contact-form">Contribute to the archive <span aria-hidden="true">→</span></a>
+          <div class="pl-band__actions history-closing">
+            <HomeButton href="/contact/?topic=History%20project#contact-form" variant="dark" class="history-text-link">Contribute to the archive</HomeButton>
+          </div>
         </div>
       </div>
     </section>
-
-    <dialog class="history-viewer" data-history-viewer aria-labelledby="history-viewer-caption">
-      <figure>
-        <img alt="" width="1600" height="900" />
-        <figcaption>
-          <span id="history-viewer-caption"></span>
-          <span>Interpretive painting</span>
-        </figcaption>
-      </figure>
-      <form method="dialog">
-        <button class="history-viewer__close" type="submit">Close <span aria-hidden="true">✕</span></button>
-      </form>
-    </dialog>
   </div>
 </BaseLayout>
 
 <script>
   import '../../lib/history-contents.js';
-
-  // Progressive enhancement: without script each painting is a plain link to
-  // the full image. With it, the image opens in a modal dialog on the page.
-  const viewer = document.querySelector<HTMLDialogElement>('[data-history-viewer]');
-  const image = viewer?.querySelector('img');
-  const caption = viewer?.querySelector('#history-viewer-caption');
-  if (viewer && image && caption && typeof viewer.showModal === 'function') {
-    let trigger: HTMLAnchorElement | null = null;
-    document.querySelectorAll<HTMLAnchorElement>('[data-history-zoom]').forEach(link => {
-      link.addEventListener('click', event => {
-        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-        event.preventDefault();
-        trigger = link;
-        image.src = link.href;
-        image.alt = link.querySelector('img')?.alt ?? '';
-        caption.textContent = link.dataset.caption ?? '';
-        viewer.showModal();
-      });
-    });
-    viewer.addEventListener('close', () => trigger?.focus());
-    // A click on the backdrop lands on the dialog itself, not its contents.
-    viewer.addEventListener('click', event => {
-      if (event.target === viewer) viewer.close();
-    });
-  }
+  import { initHomeMotion } from '../../lib/home-motion';
+  initHomeMotion(document);
 </script>

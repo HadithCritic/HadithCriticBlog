@@ -1,0 +1,422 @@
+---
+/**
+ * A numbered figure drawn as SVG and inlined, so its text stays text and any
+ * links in the drawing work. The drawings are hand-editable files in
+ * src/data/blog/figures/<study>/.
+ *
+ * A figure may also have a phone layout, <name>-narrow.svg, which replaces
+ * the wide one when the column is narrower than 720px, so the type is not
+ * scaled down to an unreadable size. A map too wide for any column
+ * (`expand`) is shown whole, fitted to the column with no scrolling, under
+ * a "Click to expand" hint. Clicking it opens a dialog with the drawing at
+ * reading size, where it pans (drag or scroll) and zooms (+, −, Fit); the
+ * X button, Escape, or a click outside closes it. The drawing itself moves
+ * into the dialog and back, so its ids stay unique and its links work.
+ *
+ * The caption is the element's content, so it can carry footnote references:
+ *
+ *   <SvgFigure name="89-common-link/three-histories" number={1}>
+ *   Three hypothetical histories ...[^8]
+ *   </SvgFigure>
+ */
+export interface Props {
+  /** Path under src/data/blog/figures/, without the extension. */
+  name: string;
+  number: number;
+  /** Fallback accessible name; each drawing also carries its own title and description. */
+  title: string;
+  /** Fit the column as a thumbnail that opens at reading size in a dialog. */
+  expand?: boolean;
+}
+
+const drawings = import.meta.glob<string>('../../../data/blog/figures/**/*.svg', { query: '?raw', import: 'default', eager: true });
+const files = import.meta.glob<string>('../../../data/blog/figures/**/*.svg', { query: '?url', import: 'default', eager: true });
+
+const { name, number, title, expand = false } = Astro.props;
+const key = (variant = '') => `../../../data/blog/figures/${name}${variant}.svg`;
+const wide = drawings[key()];
+if (!wide) throw new Error(`SvgFigure: no drawing at src/data/blog/figures/${name}.svg.`);
+const narrow = expand ? undefined : drawings[key('-narrow')];
+/* The thumbnail keeps the drawing's proportions while the drawing is in the dialog. */
+const box = wide.match(/viewBox="[\d.\s-]*?([\d.]+)\s+([\d.]+)"/);
+const ratio = box ? `${box[1]} / ${box[2]}` : undefined;
+const fullSize = files[key()];
+
+/* The caption arrives as one Markdown paragraph; set it inline after the label. */
+const caption = Astro.slots.has('default')
+  ? (await Astro.slots.render('default')).trim().replace(/^<p>([\s\S]*)<\/p>$/, '$1')
+  : '';
+const id = `figure-${number}`;
+---
+
+<figure class:list={['hc-svgfig', { 'hc-svgfig--expand': expand, 'hc-svgfig--has-narrow': Boolean(narrow) }]} id={id} aria-labelledby={`${id}-caption`}>
+  {expand ? (
+    <>
+      <div class="hc-svgfig__thumb">
+        <div class="hc-svgfig__wide" data-svgfig-home style={ratio && `aspect-ratio: ${ratio}`} set:html={wide} />
+        <button type="button" class="hc-svgfig__open" data-svgfig-open aria-haspopup="dialog" aria-label={`Expand Figure ${number}: ${title}`}>
+          <span class="hc-svgfig__hint">
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor" stroke-width="1.6" /></svg>
+            <span class="hc-svgfig__hint-click">Click to expand</span><span class="hc-svgfig__hint-tap">Tap to expand</span>
+          </span>
+        </button>
+      </div>
+      <dialog class="hc-svgfig__dialog" aria-labelledby={`${id}-dialog-title`} data-svgfig-dialog>
+        <div class="hc-svgfig__bar">
+          <p class="hc-svgfig__dtitle" id={`${id}-dialog-title`}>Figure {number}. {title}</p>
+          <div class="hc-svgfig__zoom" role="group" aria-label="Zoom">
+            <button type="button" data-svgfig-zoom="out" aria-label="Zoom out">−</button>
+            <button type="button" data-svgfig-zoom="fit">Fit</button>
+            <button type="button" data-svgfig-zoom="in" aria-label="Zoom in">+</button>
+          </div>
+          <button type="button" class="hc-svgfig__close" data-svgfig-close aria-label="Close">
+            <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+          </button>
+        </div>
+        <div class="hc-svgfig__stage" data-svgfig-stage tabindex="0" role="region" aria-label={`Figure ${number}, at reading size. Drag or scroll to pan.`} />
+      </dialog>
+    </>
+  ) : (
+    <>
+      <div class="hc-svgfig__wide" set:html={wide} />
+      {narrow && <div class="hc-svgfig__narrow" set:html={narrow} />}
+    </>
+  )}
+  <figcaption id={`${id}-caption`} class="hc-svgfig__caption">
+    <span class="hc-svgfig__label">Figure {number}.</span>{' '}<Fragment set:html={caption} />
+    {expand && (
+      <span class="hc-svgfig__tools">
+        Click the map to read it at full size, or{' '}
+        <a href={fullSize} target="_blank" rel="noopener noreferrer">open it in a new tab</a>.
+      </span>
+    )}
+  </figcaption>
+</figure>
+
+<style>
+  .hc-svgfig {
+    margin: clamp(2rem, 1.5rem + 2vw, 3rem) 0;
+    container-type: inline-size;
+  }
+
+  .hc-svgfig :global(svg) {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .hc-svgfig__narrow {
+    display: none;
+  }
+
+  @container (max-width: 719px) {
+    .hc-svgfig--has-narrow .hc-svgfig__wide {
+      display: none;
+    }
+
+    .hc-svgfig--has-narrow .hc-svgfig__narrow {
+      display: block;
+    }
+  }
+
+  /* The whole map, fitted to the column; the button over it opens the dialog. */
+  .hc-svgfig__thumb {
+    position: relative;
+    overflow: hidden;
+    border-radius: 14px;
+  }
+
+  .hc-svgfig__open {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-end;
+    padding: 0.6rem;
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    cursor: zoom-in;
+  }
+
+  .hc-svgfig__open:focus-visible {
+    outline: 2px solid var(--r-accent);
+    outline-offset: 3px;
+  }
+
+  .hc-svgfig__hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.3rem 0.65rem;
+    border: 1px solid rgb(255 255 255 / 0.25);
+    border-radius: 999px;
+    background: rgb(15 15 16 / 0.82);
+    color: #f1ece4;
+    font: 400 var(--fs-xs)/1.2 var(--font-body);
+    letter-spacing: 0.04em;
+  }
+
+  .hc-svgfig__hint svg {
+    width: 14px;
+  }
+
+  .hc-svgfig__hint-tap {
+    display: none;
+  }
+
+  @media (hover: none) {
+    .hc-svgfig__hint-click {
+      display: none;
+    }
+
+    .hc-svgfig__hint-tap {
+      display: inline;
+    }
+  }
+
+  .hc-svgfig__open:hover .hc-svgfig__hint {
+    border-color: var(--r-accent);
+  }
+
+  .hc-svgfig__dialog {
+    width: min(100vw - 1.5rem, 120rem);
+    max-width: none;
+    height: min(100dvh - 1.5rem, 70rem);
+    max-height: none;
+    margin: auto;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--r-rule-strong);
+    border-radius: 12px;
+    background: var(--r-bg, #0f0f10);
+    color: var(--r-ink);
+  }
+
+  .hc-svgfig__dialog[open] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .hc-svgfig__dialog::backdrop {
+    background: rgb(0 0 0 / 0.78);
+  }
+
+  .hc-svgfig__bar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.55rem 0.6rem 0.55rem 1rem;
+    border-bottom: 1px solid var(--r-rule);
+  }
+
+  .hc-svgfig__dtitle {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    font: 400 var(--fs-sm)/1.3 var(--font-body);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hc-svgfig__zoom {
+    display: flex;
+    gap: 0.25rem;
+  }
+
+  .hc-svgfig__zoom button,
+  .hc-svgfig__close {
+    display: inline-grid;
+    place-items: center;
+    min-width: 2.5rem;
+    height: 2.5rem;
+    padding: 0 0.6rem;
+    border: 1px solid var(--r-rule-strong);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--r-ink);
+    font: 400 1.05rem/1 var(--font-body);
+    cursor: pointer;
+  }
+
+  .hc-svgfig__close {
+    border-color: var(--r-ink-3);
+    background: var(--r-ink);
+    color: var(--r-bg, #0f0f10);
+  }
+
+  .hc-svgfig__zoom button:hover,
+  .hc-svgfig__close:hover {
+    border-color: var(--r-accent);
+  }
+
+  /* Pans inside the dialog only. */
+  .hc-svgfig__stage {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    cursor: grab;
+    touch-action: pan-x pan-y;
+    scrollbar-color: var(--r-rule-strong) transparent;
+  }
+
+  .hc-svgfig__stage.is-dragging {
+    cursor: grabbing;
+    user-select: none;
+  }
+
+  .hc-svgfig__stage :global(svg) {
+    max-width: none;
+  }
+
+  .hc-svgfig__stage:focus-visible {
+    outline: 2px solid var(--r-accent);
+    outline-offset: -2px;
+  }
+
+  .hc-svgfig__caption {
+    margin-top: var(--space-sm);
+    color: var(--r-ink-2);
+    font: 400 var(--fs-sm)/1.55 var(--font-body);
+    text-wrap: pretty;
+  }
+
+  .hc-svgfig__label {
+    color: var(--r-ink);
+    font-weight: 600;
+  }
+
+  .hc-svgfig__tools {
+    display: block;
+    margin-top: var(--space-2xs);
+    color: var(--r-ink-3);
+  }
+
+  .hc-svgfig__caption a {
+    color: var(--r-accent);
+  }
+
+  @media (max-width: 519px) {
+    .hc-svgfig__dialog {
+      width: 100vw;
+      height: 100dvh;
+      border: 0;
+      border-radius: 0;
+    }
+
+    .hc-svgfig__dtitle {
+      font-size: var(--fs-xs);
+    }
+
+    .hc-svgfig__zoom button,
+    .hc-svgfig__close {
+      min-width: 2.75rem;
+      height: 2.75rem;
+    }
+  }
+</style>
+
+<script>
+  /* A map opens at reading size (labels near 12px: two thirds of its drawn
+     size), centred on its root; zoom steps by a quarter between fitting the
+     dialog's width and one and a half times the drawn size. */
+  const READING = 2 / 3;
+
+  for (const figure of document.querySelectorAll<HTMLElement>('.hc-svgfig--expand')) {
+    const home = figure.querySelector<HTMLElement>('[data-svgfig-home]');
+    const dialog = figure.querySelector<HTMLDialogElement>('[data-svgfig-dialog]');
+    const stage = figure.querySelector<HTMLElement>('[data-svgfig-stage]');
+    const svg = home?.querySelector<SVGSVGElement>('svg');
+    if (!home || !dialog || !stage || !svg) continue;
+
+    const drawn = svg.viewBox.baseVal.width || svg.getBoundingClientRect().width;
+    let width = drawn * READING;
+
+    const fit = () => stage.clientWidth;
+    const apply = (next: number, anchor?: { x: number; y: number }) => {
+      const min = Math.min(fit(), drawn * READING);
+      const clamped = Math.max(min, Math.min(drawn * 1.5, next));
+      const ax = anchor?.x ?? stage.clientWidth / 2;
+      const ay = anchor?.y ?? stage.clientHeight / 2;
+      const fx = (stage.scrollLeft + ax) / stage.scrollWidth;
+      const fy = (stage.scrollTop + ay) / stage.scrollHeight;
+      width = clamped;
+      svg.style.width = `${width}px`;
+      stage.scrollLeft = fx * stage.scrollWidth - ax;
+      stage.scrollTop = fy * stage.scrollHeight - ay;
+    };
+
+    const open = () => {
+      stage.appendChild(svg);
+      dialog.showModal();
+      document.documentElement.style.overflow = 'hidden';
+      width = Math.max(fit(), drawn * READING);
+      svg.style.width = `${width}px`;
+      stage.scrollLeft = (stage.scrollWidth - stage.clientWidth) / 2;
+      stage.scrollTop = 0;
+      stage.focus({ preventScroll: true });
+    };
+
+    figure.querySelector('[data-svgfig-open]')?.addEventListener('click', open);
+    figure.querySelector('[data-svgfig-close]')?.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('close', () => {
+      svg.style.width = '';
+      home.appendChild(svg);
+      document.documentElement.style.overflow = '';
+    });
+    /* A click on the backdrop lands on the dialog itself, outside its box. */
+    dialog.addEventListener('click', (event) => {
+      if (event.target !== dialog) return;
+      const r = dialog.getBoundingClientRect();
+      const inside = event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom;
+      if (!inside) dialog.close();
+    });
+
+    for (const button of dialog.querySelectorAll<HTMLButtonElement>('[data-svgfig-zoom]')) {
+      button.addEventListener('click', () => {
+        const kind = button.dataset.svgfigZoom;
+        if (kind === 'fit') apply(fit());
+        else apply(width * (kind === 'in' ? 1.25 : 0.8));
+      });
+    }
+    stage.addEventListener('keydown', (event) => {
+      if (event.key === '+' || event.key === '=') apply(width * 1.25);
+      else if (event.key === '-') apply(width * 0.8);
+    });
+    stage.addEventListener('wheel', (event) => {
+      if (!event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
+      const r = stage.getBoundingClientRect();
+      apply(width * (event.deltaY < 0 ? 1.15 : 0.87), { x: event.clientX - r.left, y: event.clientY - r.top });
+    }, { passive: false });
+
+    /* Drag to pan with a mouse; touch scrolls natively. A drag does not
+       follow the link it started on. */
+    let drag: { x: number; y: number; left: number; top: number; moved: boolean } | null = null;
+    stage.addEventListener('pointerdown', (event) => {
+      if (event.pointerType !== 'mouse' || event.button !== 0) return;
+      drag = { x: event.clientX, y: event.clientY, left: stage.scrollLeft, top: stage.scrollTop, moved: false };
+    });
+    window.addEventListener('pointermove', (event) => {
+      if (!drag) return;
+      const dx = event.clientX - drag.x;
+      const dy = event.clientY - drag.y;
+      if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+      drag.moved = true;
+      stage.classList.add('is-dragging');
+      stage.scrollLeft = drag.left - dx;
+      stage.scrollTop = drag.top - dy;
+    });
+    window.addEventListener('pointerup', () => {
+      if (drag?.moved) {
+        const swallow = (event: Event) => event.preventDefault();
+        stage.addEventListener('click', swallow, { capture: true, once: true });
+        setTimeout(() => stage.removeEventListener('click', swallow, { capture: true }), 0);
+      }
+      drag = null;
+      stage.classList.remove('is-dragging');
+    });
+  }
+</script>

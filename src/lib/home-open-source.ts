@@ -113,7 +113,7 @@ function narrationHref(slug: string, id: string): string {
   const dir = root(`src/data/hadith/pages/${slug}/chapters`);
   const chapter = readdirSync(dir).find((file) => readFileSync(join(dir, file), 'utf8').includes(`id="hadith-${id}"`));
   if (!chapter) return fail(`narration ${id} is on no chapter page of ${slug}.`);
-  return `${SITE}/hadith/collection/${slug}/chapter/${chapter.replace(/\.html$/, '')}/#hadith-${id}`;
+  return `${SITE}/projects/hadith/collection/${slug}/chapter/${chapter.replace(/\.html$/, '')}/#hadith-${id}`;
 }
 
 function setupTabs(): SetupTab[] {

@@ -8,6 +8,8 @@
  */
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import ArticleHeader from '../../components/article/shell/ArticleHeader.astro';
+import EditionOpening from '../../components/article/edition/EditionOpening.astro';
+import '../../styles/edition.css';
 import ArticleContents from '../../components/article/shell/ArticleContents.astro';
 import ArticleEnd from '../../components/article/shell/ArticleEnd.astro';
 import FootnoteSheet from '../../components/article/shell/FootnoteSheet.astro';
@@ -75,6 +77,7 @@ const contents = headings
   .filter((h) => (seen.has(h.slug) ? false : (seen.add(h.slug), true)))
   .map((h) => ({ depth: h.depth, text: h.text, slug: h.slug }));
 const showContents = contents.length >= 2;
+const edition = post.data.edition;
 
 const category = categoryByName(post.data.category);
 const categoryHref = category ? `/blogs/category/${category.slug}/` : '/blogs/';
@@ -120,31 +123,55 @@ const crumbs = [
 >
   {/* A div, not a second main: BaseLayout supplies the page's one main
       landmark, and tests/routes.spec.ts asserts there is exactly one. */}
-  <div class="hc-article" data-category={post.data.category}>
+  <div class:list={['hc-article', { 'hc-article--edition': edition }]} data-category={post.data.category}>
     {/* The title page spans the page, above the reading column and its margin. */}
-    <ArticleHeader
-      title={post.data.title}
-      description={post.data.description}
-      category={post.data.category}
-      categoryHref={categoryHref}
-      author={post.data.author}
-      dateISO={post.data.date.toISOString()}
-      dateLabel={longDate(post.data.date)}
-      updatedISO={post.data.updated?.toISOString()}
-      updatedLabel={post.data.updated ? longDate(post.data.updated) : undefined}
-      readingMinutes={readingMinutes}
-      folio={folio}
-      heroImage={articleImage}
-      heroSrcset={artwork?.srcset}
-      heroWidth={artwork?.width}
-      heroHeight={artwork?.height}
-      heroAlt={artwork?.alt ?? post.data.heroAlt}
-      heroEngraving={Boolean(artwork && !artwork.fullFrame)}
-    />
+    {edition ? (
+      <EditionOpening
+        title={post.data.title}
+        description={post.data.description}
+        category={post.data.category}
+        categoryHref={categoryHref}
+        author={post.data.author}
+        dateISO={post.data.date.toISOString()}
+        dateLabel={longDate(post.data.date)}
+        updatedISO={post.data.updated?.toISOString()}
+        updatedLabel={post.data.updated ? longDate(post.data.updated) : undefined}
+        readingMinutes={readingMinutes}
+        folio={folio}
+        heroImage={articleImage}
+        heroSrcset={artwork?.srcset}
+        heroWidth={artwork?.width}
+        heroHeight={artwork?.height}
+        heroAlt={artwork?.alt ?? post.data.heroAlt}
+        heroCaption={post.data.heroCaption}
+      >
+        {showContents && <ArticleContents headings={contents} placement="inline" />}
+      </EditionOpening>
+    ) : (
+      <ArticleHeader
+        title={post.data.title}
+        description={post.data.description}
+        category={post.data.category}
+        categoryHref={categoryHref}
+        author={post.data.author}
+        dateISO={post.data.date.toISOString()}
+        dateLabel={longDate(post.data.date)}
+        updatedISO={post.data.updated?.toISOString()}
+        updatedLabel={post.data.updated ? longDate(post.data.updated) : undefined}
+        readingMinutes={readingMinutes}
+        folio={folio}
+        heroImage={articleImage}
+        heroSrcset={artwork?.srcset}
+        heroWidth={artwork?.width}
+        heroHeight={artwork?.height}
+        heroAlt={artwork?.alt ?? post.data.heroAlt}
+        heroEngraving={Boolean(artwork && !artwork.fullFrame)}
+      />
+    )}
 
     <div class="hc-article__grid">
       <article id="main-article" class="hc-article__main" aria-labelledby="article-title">
-        {showContents && <ArticleContents headings={contents} placement="inline" />}
+        {showContents && !edition && <ArticleContents headings={contents} placement="inline" />}
 
         <div class="hc-article-body">
           <Content />

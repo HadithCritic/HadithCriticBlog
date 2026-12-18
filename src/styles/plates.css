@@ -1,0 +1,862 @@
+/* The plate kit: the visual language every research project shares, taken
+   from the Rewarding Error visual brief and adapted to the site's dark
+   ground. Used by /projects/ (the project cards) and by each project's own
+   page (hadith, tafsir, history, ICMA).
+
+   The pieces:
+   - a ground: an ordered-dither gradient in the project's palette
+     (scripts/site/build-project-grounds.mjs), drawn 5 CSS pixels a cell;
+   - paper evidence cards in one ink, carrying a figure drawn from the
+     project's own data (components/projects/), with a small uppercase label
+     and an italic source line;
+   - exhibits: a pastel panel in the project's tint with a serif headline,
+     holding the evidence beside or below it;
+   - the project's Arabic name, set large on the dark end of its ground.
+
+   A page opts in with .pl-page (or .pj-page) and names its project with
+   data-plate on any element: hadith, tafsir, history or icma. */
+
+/* ── Tokens ─────────────────────────────────────────────────── */
+
+.pj-page,
+.pl-page {
+  --pj-paper: #f4eee3;
+  --pj-ink: #1c1b19;
+  --pj-ink-soft: rgba(28, 27, 25, 0.7);
+  --pj-ink-faint: rgba(28, 27, 25, 0.5);
+  --pj-rule: rgba(28, 27, 25, 0.16);
+  --pl-cream: #f4eee3;
+  --pl-label: 600 var(--fs-xs) / 1.3 var(--font-ui);
+}
+
+/* Each project: --pj-accent marks its paper, --pj-mark highlights a quotation,
+   --pl-light is its color on the dark ground, --pl-tint its exhibit panels and
+   --pl-end the light end of its ground, which shows past the image's edge. */
+[data-plate="hadith"] { --pj-accent: #8d5f1b; --pj-mark: rgba(201, 150, 74, 0.34); --pl-light: #e8c07e; --pl-tint: #ead8b8; --pl-end: #edcb8e; }
+[data-plate="tafsir"] { --pj-accent: #2f5e46; --pj-mark: rgba(94, 145, 112, 0.3); --pl-light: #b2d0ad; --pl-tint: #cfdcca; --pl-end: #dce6cf; }
+[data-plate="history"] { --pj-accent: #3f5d7e; --pj-mark: rgba(93, 120, 148, 0.3); --pl-light: #b5c8e0; --pl-tint: #ccd6e2; --pl-end: #eed7c2; }
+[data-plate="icma"] { --pj-accent: #b23f1b; --pj-mark: rgba(212, 85, 48, 0.28); --pl-light: #f0a684; --pl-tint: #eecdbd; --pl-end: #e8b9a0; }
+
+/* The page grounds (the card grounds are set on each card). */
+[data-plate="hadith"] { --pl-ground: url(/images/projects/ground-hadith-hero.png); --pl-ground-tall: url(/images/projects/ground-hadith-hero-tall.png); }
+[data-plate="tafsir"] { --pl-ground: url(/images/projects/ground-tafsir-hero.png); --pl-ground-tall: url(/images/projects/ground-tafsir-hero-tall.png); }
+[data-plate="history"] { --pl-ground: url(/images/projects/ground-history-hero.png); --pl-ground-tall: url(/images/projects/ground-history-hero-tall.png); }
+[data-plate="icma"] { --pl-ground: url(/images/projects/ground-icma-hero.png); --pl-ground-tall: url(/images/projects/ground-icma-hero-tall.png); }
+
+/* ── Evidence card caption ──────────────────────────────────── */
+
+.pj-plate__cap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  order: -1;
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid var(--pj-rule);
+}
+
+.pj-plate__label {
+  color: var(--pj-accent);
+  font: 600 var(--fs-xs)/1.3 var(--font-ui);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.pj-plate__source {
+  color: var(--pj-ink-soft);
+  font: italic 400 var(--fs-xs)/1.4 var(--font-display);
+}
+
+a.pj-plate__source {
+  text-decoration: underline;
+  text-decoration-color: var(--pj-rule);
+  text-underline-offset: 3px;
+}
+
+a.pj-plate__source:hover {
+  color: var(--pj-ink);
+  text-decoration-color: currentColor;
+}
+
+a.pj-plate__source:focus-visible {
+  outline: 2px solid var(--pj-accent);
+  outline-offset: 2px;
+}
+
+/* ── Figures: shared ─────────────────────────────────────────── */
+
+.pj-fig {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 0;
+  padding-top: 0.6rem;
+}
+
+.pj-fig svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+/* ── Hadith: the chain ───────────────────────────────────────── */
+
+.pj-chain__line {
+  stroke: var(--pj-ink);
+  stroke-width: 1.25;
+}
+
+.pj-chain__dir {
+  fill: none;
+  stroke: var(--pj-ink);
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pj-chain__node circle,
+.pj-chain__node rect {
+  fill: var(--pj-paper);
+  stroke: var(--pj-ink);
+  stroke-width: 1.5;
+}
+
+.pj-chain__node.is-source circle {
+  fill: var(--pj-accent);
+  stroke: var(--pj-accent);
+}
+
+.pj-chain__node.is-compiler rect {
+  fill: var(--pj-ink);
+}
+
+.pj-chain__ar {
+  fill: var(--pj-ink);
+  font: 400 17px var(--font-arabic);
+}
+
+.pj-chain__en {
+  fill: var(--pj-ink-soft);
+  font: 500 12.5px var(--font-ui);
+}
+
+.pj-chain__words {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1.25rem;
+  margin: 0.5rem 0 0;
+  padding-top: 0.6rem;
+  border-top: 1px dashed var(--pj-rule);
+}
+
+.pj-chain__words p {
+  margin: 0;
+}
+
+.pj-chain__words-en {
+  color: var(--pj-ink);
+  font: italic 400 var(--fs-base)/1.35 var(--font-display);
+}
+
+.pj-chain__words-ar {
+  order: 1;
+  font: 400 1.35rem/1.6 var(--font-arabic);
+}
+
+.pj-chain__words-ar mark {
+  padding: 0 0.3em;
+  border-radius: 3px;
+  background: var(--pj-mark);
+  color: var(--pj-ink);
+  box-decoration-break: clone;
+}
+
+/* ── Tafsir: the weave ───────────────────────────────────────── */
+
+.pj-weave__axis,
+.pj-weave__row {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr) 2.25rem;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.pj-weave__axis {
+  margin: 0 0 0.35rem;
+  color: var(--pj-ink-faint);
+  font: 500 var(--fs-xs)/1 var(--font-ui);
+}
+
+.pj-weave__axis span {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+.pj-weave__axis span:last-child {
+  justify-self: end;
+}
+
+.pj-weave__rows {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pj-weave__name {
+  overflow: hidden;
+  color: var(--pj-ink);
+  font: 600 var(--fs-sm)/1.2 var(--font-ui);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pj-weave__name small {
+  color: var(--pj-ink-faint);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+
+.pj-weave .pj-weave__strip {
+  height: 2rem;
+  border-block: 1px solid var(--pj-rule);
+}
+
+.pj-weave__strip .is-read {
+  fill: var(--pj-accent);
+}
+
+.pj-weave__strip .is-pending {
+  fill: var(--pj-ink);
+  fill-opacity: 0.1;
+}
+
+.pj-weave__count {
+  color: var(--pj-accent);
+  font: 500 var(--fs-lg)/1 var(--font-display);
+  font-variant-numeric: lining-nums tabular-nums;
+  text-align: right;
+}
+
+/* ── History: the rail ───────────────────────────────────────── */
+
+.pj-rail {
+  justify-content: flex-end;
+  padding-inline: 0.5rem;
+}
+
+.pj-rail__books {
+  position: relative;
+  height: 11rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pj-rail__book {
+  position: absolute;
+  bottom: 0;
+  left: var(--x);
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  height: 100%;
+  transform: translateX(-50%);
+}
+
+.pj-rail__bar {
+  width: 11px;
+  height: calc(var(--h) * 78%);
+  border-radius: 2px 2px 0 0;
+  background: var(--pj-accent);
+}
+
+.pj-rail__book.is-closed .pj-rail__bar {
+  border: 1.5px solid var(--pj-accent);
+  background: transparent;
+}
+
+.pj-rail__name {
+  margin-bottom: 0.4rem;
+  color: var(--pj-ink);
+  font: 500 var(--fs-xs)/1 var(--font-ui);
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+
+.pj-rail__axis {
+  position: relative;
+  height: 1.6rem;
+  border-top: 1.25px solid var(--pj-ink);
+}
+
+.pj-rail__axis span {
+  position: absolute;
+  top: 0.45rem;
+  left: var(--x);
+  color: var(--pj-ink-faint);
+  font: 500 var(--fs-xs)/1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  transform: translateX(-50%);
+}
+
+.pj-rail__axis span::before {
+  content: "";
+  position: absolute;
+  top: -0.45rem;
+  left: 50%;
+  width: 1px;
+  height: 0.3rem;
+  background: var(--pj-ink);
+}
+
+/* ── ICMA: the convergence ───────────────────────────────────── */
+
+.pj-conv__prophet {
+  stroke: var(--pj-ink-faint);
+  stroke-width: 1;
+}
+
+.pj-conv__claim {
+  stroke: var(--pj-ink-faint);
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+}
+
+.pj-conv__branch {
+  fill: none;
+  stroke: var(--pj-accent);
+  stroke-width: 0.8;
+  stroke-opacity: 0.42;
+}
+
+.pj-conv__node {
+  fill: var(--pj-accent);
+  stroke: var(--pj-paper);
+  stroke-width: 1.5;
+}
+
+.pj-conv__name {
+  fill: var(--pj-ink);
+  font: 500 12px var(--font-ui);
+  paint-order: stroke;
+  stroke: var(--pj-paper);
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+
+.pj-conv__axis,
+.pj-conv__tick line {
+  stroke: var(--pj-ink);
+  stroke-width: 1.25;
+}
+
+.pj-conv__tick text {
+  fill: var(--pj-ink-faint);
+  font: 500 12px var(--font-ui);
+}
+
+/* ── Figures on phones ──────────────────────────────────────── */
+
+@media (max-width: 720px) {
+  .pj-fig__minor {
+    display: none;
+  }
+
+  /* The chain keeps its Arabic names, set larger and alternately above and below the line. */
+  .pj-chain svg {
+    margin-block: 1.5rem 2.75rem;
+  }
+
+  .pj-chain__ar {
+    font-size: 30px;
+  }
+
+  .pj-chain__node.is-odd .pj-chain__ar {
+    transform: translateY(96px);
+  }
+
+  .pj-weave__axis,
+  .pj-weave__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.3rem 0.75rem;
+  }
+
+  .pj-weave__axis span {
+    grid-column: 1 / -1;
+  }
+
+  .pj-weave .pj-weave__strip {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .pj-rail__books {
+    height: 7.5rem;
+  }
+
+  .pj-rail__name {
+    display: none;
+  }
+
+  .pj-rail__bar {
+    width: 6px;
+  }
+
+  .pj-conv__tick text {
+    font-size: 22px;
+  }
+}
+
+/* ── Page hero ──────────────────────────────────────────────── */
+
+/* The hero runs under the clear header. Its ground is 300 x 200 cells drawn
+   5px square; past its right edge the ground's lightest color carries on.
+   The copy sits on the dark end, the Arabic name and the evidence card on
+   the light end. */
+.pl-hero {
+  position: relative;
+  overflow: hidden;
+  margin-top: calc(-1 * var(--hc-header-h));
+  padding-top: var(--hc-header-h);
+  background: var(--pl-end) var(--pl-ground) 0 0 / 1500px 1000px no-repeat;
+  color: var(--pl-cream);
+  image-rendering: pixelated;
+}
+
+/* A shade under the clear header, so its links read on the light end. */
+.pl-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(var(--hc-header-h) + 3rem);
+  background: linear-gradient(to bottom, rgba(14, 13, 12, 0.82), rgba(14, 13, 12, 0.45) 60%, transparent);
+  pointer-events: none;
+}
+
+.pl-hero__inner {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas: "copy ar" "copy card";
+  column-gap: clamp(2rem, 4.5vw, 4.5rem);
+  width: min(100% - (var(--pad) * 2), var(--wrap));
+  min-height: clamp(34rem, 44vw, 42rem);
+  margin-inline: auto;
+  padding-top: clamp(1.5rem, 3.5vw, 3rem);
+}
+
+.pl-hero__copy {
+  grid-area: copy;
+  align-self: center;
+  padding-bottom: clamp(3rem, 5vw, 4.5rem);
+  image-rendering: auto;
+}
+
+.pl-hero__kicker {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0 0 1rem;
+  color: var(--pl-light);
+  font: var(--pl-label);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.pl-hero__kicker::before {
+  content: "";
+  width: 1.75rem;
+  height: 1px;
+  background: currentColor;
+}
+
+.pl-hero__kicker a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.pl-hero__kicker a:hover {
+  color: var(--pl-cream);
+}
+
+/* The Arabic name, in ink on the light end. */
+.pl-hero .pl-hero__ar {
+  grid-area: ar;
+  align-self: center;
+  justify-self: end;
+  margin: 0;
+  padding: 1rem 0.25rem 1.5rem;
+  color: rgba(28, 27, 25, 0.86);
+  font: 500 clamp(4.5rem, 9.5vw, 9rem) / 1.1 var(--font-arabic);
+  text-align: right;
+  image-rendering: auto;
+}
+
+.pl-hero__title {
+  max-width: 14ch;
+  margin: 0;
+  color: var(--pl-cream);
+  font: 600 clamp(2.4rem, 4.4vw, 4rem) / 1.02 var(--font-editorial);
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.pl-hero__title span {
+  color: var(--pl-light);
+  font-style: italic;
+  font-weight: 500;
+}
+
+.pl-hero__lede {
+  max-width: 34rem;
+  margin-top: 1.25rem;
+  color: rgba(244, 238, 227, 0.84);
+  font: 400 var(--fs-md) / 1.6 var(--font-body);
+}
+
+.pl-hero__lede p {
+  margin: 0;
+}
+
+.pl-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+}
+
+.pl-hero__register {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2.25rem;
+  margin: 2.25rem 0 0;
+  padding-top: 1.1rem;
+  border-top: 1px solid rgba(244, 238, 227, 0.2);
+}
+
+.pl-hero__register div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.pl-hero__register dd {
+  margin: 0;
+  color: var(--pl-cream);
+  font: 500 var(--fs-xl) / 1.1 var(--font-display);
+}
+
+.pl-hero__register dt {
+  margin-top: 0.2rem;
+  color: rgba(244, 238, 227, 0.72);
+  font: 500 var(--fs-xs) / 1.3 var(--font-ui);
+}
+
+/* The evidence card, square at the foot where it leaves the hero. */
+.pl-hero__card {
+  grid-area: card;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  min-width: 0;
+  margin: 0;
+  padding: 1.2rem 1.5rem 1.35rem;
+  border-radius: 14px 14px 0 0;
+  background: var(--pj-paper);
+  color: var(--pj-ink);
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.22);
+  image-rendering: auto;
+  animation: pl-rise 900ms var(--home-ease) both;
+}
+
+@keyframes pl-rise {
+  from {
+    opacity: 0;
+    translate: 0 2.5rem;
+  }
+}
+
+/* ── Buttons ────────────────────────────────────────────────── */
+
+.pl-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.9rem;
+  padding: 0.7rem 1.3rem;
+  border: 1px solid var(--pl-cream);
+  border-radius: 999px;
+  background: var(--pl-cream);
+  color: var(--pj-ink);
+  font: 600 var(--fs-sm) / 1.2 var(--font-ui);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease;
+}
+
+.pl-btn[hidden] {
+  display: none;
+}
+
+.pl-btn:hover {
+  background: transparent;
+  color: var(--pl-cream);
+}
+
+.pl-btn--ghost {
+  border-color: rgba(244, 238, 227, 0.45);
+  background: transparent;
+  color: var(--pl-cream);
+}
+
+.pl-btn--ghost:hover {
+  border-color: var(--pl-cream);
+  background: rgba(244, 238, 227, 0.08);
+}
+
+/* On paper the button is ink. */
+.pl-sheet .pl-btn,
+.pl-exhibit .pl-btn {
+  border-color: var(--pj-ink);
+  background: var(--pj-ink);
+  color: var(--pj-paper);
+}
+
+.pl-sheet .pl-btn:hover,
+.pl-exhibit .pl-btn:hover {
+  background: transparent;
+  color: var(--pj-ink);
+}
+
+.pl-sheet .pl-btn--ghost,
+.pl-exhibit .pl-btn--ghost {
+  border-color: var(--pj-rule);
+  background: transparent;
+  color: var(--pj-ink);
+}
+
+.pl-sheet .pl-btn--ghost:hover,
+.pl-exhibit .pl-btn--ghost:hover {
+  border-color: var(--pj-ink);
+}
+
+.pl-btn:focus-visible {
+  outline: 2px solid var(--pl-light);
+  outline-offset: 3px;
+}
+
+.pl-sheet .pl-btn:focus-visible,
+.pl-exhibit .pl-btn:focus-visible {
+  outline-color: var(--pj-accent);
+}
+
+/* ── Sections ───────────────────────────────────────────────── */
+
+.pl-section {
+  padding-block: clamp(4rem, 8vw, 7rem);
+}
+
+.pl-section + .pl-section {
+  padding-top: 0;
+}
+
+.pl-wrap {
+  width: min(100% - (var(--pad) * 2), var(--wrap));
+  margin-inline: auto;
+}
+
+.pl-head {
+  display: grid;
+  gap: 0.85rem;
+  max-width: 46rem;
+  margin-bottom: clamp(2rem, 4vw, 3rem);
+}
+
+.pl-head--split {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 1rem 3rem;
+  max-width: none;
+}
+
+.pl-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+  color: var(--pl-light);
+  font: var(--pl-label);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.pl-eyebrow::before {
+  content: "";
+  width: 1.5rem;
+  height: 1px;
+  background: currentColor;
+}
+
+.pl-heading {
+  max-width: 22ch;
+  margin: 0;
+  color: var(--hc-text-primary);
+  font: 600 clamp(2rem, 3.6vw, 3rem) / 1.06 var(--font-editorial);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.pl-lede {
+  max-width: 40rem;
+  margin: 0;
+  color: var(--hc-text-secondary);
+  font: 400 var(--fs-md) / 1.6 var(--font-body);
+}
+
+/* ── Exhibit: a pastel panel in the project's tint ──────────── */
+
+.pl-exhibit {
+  padding: clamp(1.5rem, 4.5vw, 3.75rem);
+  border-radius: 20px;
+  background: var(--pl-tint);
+  color: var(--pj-ink);
+}
+
+.pl-exhibit .pl-eyebrow {
+  color: var(--pj-accent);
+}
+
+.pl-exhibit .pl-heading {
+  color: var(--pj-ink);
+}
+
+.pl-exhibit .pl-lede {
+  color: var(--pj-ink-soft);
+}
+
+/* ── Sheet: a paper evidence card ───────────────────────────── */
+
+.pl-sheet {
+  border-radius: 14px;
+  background: var(--pj-paper);
+  color: var(--pj-ink);
+}
+
+.pl-label {
+  margin: 0;
+  color: var(--pj-accent);
+  font: var(--pl-label);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* ── Band: the ground again, closing a page ─────────────────── */
+
+.pl-band {
+  padding-block: clamp(3rem, 7vw, 5.5rem);
+  background: var(--pl-end) var(--pl-ground) 0 35% / 1500px 1000px no-repeat;
+  image-rendering: pixelated;
+}
+
+.pl-band .pl-sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1.5rem 3rem;
+  max-width: 62rem;
+  margin-left: auto;
+  padding: clamp(1.5rem, 3.5vw, 2.75rem);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+  image-rendering: auto;
+}
+
+.pl-band h2 {
+  margin: 0.5rem 0 0;
+  font: 600 clamp(1.6rem, 2.8vw, 2.3rem) / 1.1 var(--font-editorial);
+  text-wrap: balance;
+}
+
+.pl-band p {
+  margin: 0.6rem 0 0;
+  color: var(--pj-ink-soft);
+  font: 400 var(--fs-base) / 1.6 var(--font-body);
+}
+
+.pl-band__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+/* ── Narrower screens ───────────────────────────────────────── */
+
+@media (max-width: 1000px) {
+  .pl-hero__inner {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    grid-template-areas: "ar" "copy" "card";
+    min-height: 0;
+  }
+
+  .pl-hero .pl-hero__ar {
+    justify-self: start;
+    padding: 0 0 0.25rem;
+    color: var(--pl-cream);
+    font-size: clamp(3.4rem, 10vw, 5.5rem);
+  }
+
+  .pl-hero__copy {
+    padding-bottom: 2.5rem;
+  }
+
+  .pl-hero__card {
+    max-width: 46rem;
+  }
+}
+
+@media (max-width: 720px) {
+  .pl-hero {
+    background: var(--pl-end) var(--pl-ground-tall) 0 0 / 600px 1400px no-repeat;
+  }
+
+  .pl-hero__register {
+    gap: 0.75rem 1.75rem;
+  }
+
+  .pl-hero__card {
+    margin-inline: calc(var(--pad) * -0.5);
+    padding: 1rem 1.1rem 1.15rem;
+  }
+
+  .pl-head--split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pl-band {
+    background-image: var(--pl-ground-tall);
+    background-size: 600px 1400px;
+    background-position: 0 30%;
+  }
+
+  .pl-band .pl-sheet {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pl-hero__card {
+    animation: none;
+  }
+
+  .pl-btn {
+    transition: none;
+  }
+}

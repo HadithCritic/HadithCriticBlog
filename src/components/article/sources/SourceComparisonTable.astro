@@ -1,25 +1,52 @@
 ---
 /**
  * A comparison of sources, variants or witnesses. The `header` slot takes the
- * <th> cells and the default slot the <tr> rows. Styled exactly like a
- * Markdown table (src/styles/article.css, "Tables"), so the publication has
- * one table. The scroll wrapper is a focusable region on narrow screens.
+ * <th> cells and the default slot the <tr> rows. Every table on a blog page,
+ * Markdown or component, is set the same way (src/styles/article-plates.css,
+ * "Tables"): a numbered caption when one is given, a heavy rule above and
+ * below, hairlines between rows, the first column as the row's name.
+ *
+ * The column names are copied onto the cells as data-label, so on a phone a
+ * table of three or more columns becomes a list of entries, each cell under
+ * its column's name; two columns still fit as a table. `diff` greys rows
+ * whose cells all read the same, so a comparison shows where its witnesses
+ * part.
  */
 export interface Props {
-  /** Keep the first column visible while the rest scrolls. */
-  stickyFirstCol?: boolean;
   caption?: string;
+  diff?: boolean;
+  /** Accepted from older posts; a narrow table stacks instead of scrolling. */
+  stickyFirstCol?: boolean;
 }
 
-const { stickyFirstCol = false, caption } = Astro.props;
+const { caption, diff = false } = Astro.props;
+
+const plain = (html: string) => html.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+const attr = (text: string) => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
+const header = Astro.slots.has('header') ? await Astro.slots.render('header') : '';
+const labels = [...header.matchAll(/<th\b[^>]*>([\s\S]*?)<\/th>/g)].map((m) => plain(m[1]));
+const columns = labels.length;
+
+const rows = (Astro.slots.has('default') ? await Astro.slots.render('default') : '')
+  .replace(/<tr\b([^>]*)>([\s\S]*?)<\/tr>/g, (_row, attrs: string, cells: string) => {
+    let n = 0;
+    const labelled = cells.replace(/<td\b/g, () => {
+      const label = labels[n++] ?? '';
+      return label ? `<td data-label="${attr(label)}"` : '<td';
+    });
+    const texts = [...cells.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/g)].map((m) => plain(m[1]));
+    const same = diff && texts.length > 1 && texts.every((t) => t === texts[0]);
+    return `<tr${attrs}${same ? ' class="is-same"' : ''}>${labelled}</tr>`;
+  });
 ---
 
-<figure class:list={['hc-table', { 'hc-table--sticky': stickyFirstCol }]}>
-  {caption && <figcaption class="hc-table__caption">{caption}</figcaption>}
+<figure class:list={['hc-table', { 'hc-table--stack': columns >= 3, 'hc-table--diff': diff }]}>
+  {caption && <figcaption class="hc-table__caption"><span class="hc-table__number">Table</span> {caption}</figcaption>}
   <div class="hc-table__scroll" tabindex="0" role="region" aria-label={caption ?? 'Source comparison table'}>
     <table>
-      <thead><tr><slot name="header" /></tr></thead>
-      <tbody><slot /></tbody>
+      <thead><tr set:html={header} /></thead>
+      <tbody set:html={rows} />
     </table>
   </div>
 </figure>

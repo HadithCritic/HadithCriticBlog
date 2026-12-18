@@ -1,10 +1,20 @@
 import { visit, SKIP } from 'unist-util-visit';
 
+/** The text of a hast node, whitespace collapsed. */
+function textOf(node) {
+  if (node.type === 'text') return node.value;
+  return (node.children ?? []).map(textOf).join('');
+}
+
+const clean = (text) => text.replace(/\s+/g, ' ').trim();
+
 /**
- * Rehype plugin to wrap Markdown tables in a responsive, accessible container.
- *
- * Prevents tables from overflowing narrow viewports (e.g. mobile phones)
- * while providing standard keyboard navigation (`tabindex="0"`, `role="region"`).
+ * Rehype plugin that sets a Markdown table the way SourceComparisonTable sets
+ * a component table, so every table on a blog page has one form: a
+ * `.hc-table` wrapper with a focusable scroll region, and the column names
+ * copied onto the body cells as `data-label`. A table of three or more
+ * columns is marked `.hc-table--stack`, which becomes a list of entries on a
+ * phone (src/styles/article-plates.css, "Tables").
  */
 export function rehypeTableWrap() {
   return (tree) => {
@@ -12,30 +22,35 @@ export function rehypeTableWrap() {
       if (node.tagName !== 'table') return;
       if (!parent || typeof index !== 'number') return;
 
-      // Skip if table is already wrapped in a known table container
-      const parentClasses = Array.isArray(parent.properties?.className)
-        ? parent.properties.className
-        : (parent.properties?.className ? [parent.properties.className] : []);
+      const labels = [];
+      visit(node, 'element', (cell) => {
+        if (cell.tagName === 'th') labels.push(clean(textOf(cell)));
+      });
 
-      const isAlreadyWrapped = parentClasses.some((c) =>
-        ['hc-table-wrap', 'variant-table-wrap', 'b46-table-container', 'hc-source-table-wrapper'].includes(String(c))
-      );
+      visit(node, 'element', (section) => {
+        if (section.tagName !== 'tbody') return;
+        for (const row of section.children.filter((child) => child.tagName === 'tr')) {
+          let n = 0;
+          for (const cell of row.children.filter((child) => child.tagName === 'td')) {
+            const label = labels[n++];
+            if (label) cell.properties = { ...cell.properties, dataLabel: label };
+          }
+        }
+        return SKIP;
+      });
 
-      if (isAlreadyWrapped) return;
-
-      const wrapper = {
+      const scroll = {
         type: 'element',
         tagName: 'div',
-        properties: {
-          className: ['hc-table-wrap'],
-          tabIndex: 0,
-          role: 'region',
-          ariaLabel: 'Table'
-        },
-        children: [node]
+        properties: { className: ['hc-table__scroll'], tabIndex: 0, role: 'region', ariaLabel: 'Table' },
+        children: [node],
       };
-
-      parent.children[index] = wrapper;
+      parent.children[index] = {
+        type: 'element',
+        tagName: 'div',
+        properties: { className: ['hc-table', ...(labels.length >= 3 ? ['hc-table--stack'] : [])] },
+        children: [scroll],
+      };
       return [SKIP, index + 1];
     });
   };

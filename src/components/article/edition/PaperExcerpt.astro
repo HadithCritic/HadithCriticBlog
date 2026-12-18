@@ -1,0 +1,133 @@
+---
+/**
+ * A passage from a modern study, typeset as a page of the printed article:
+ * the paper, its running head and folio, the quoted sentences in ink, the
+ * sentences around them lighter, and the phrase the argument turns on
+ * washed in gold with a stroke in the margin.
+ *
+ * The layout comes from scripts/blog/build-paper-excerpts.mjs, which sets the
+ * text in Chromium with the page's own faces and records where every word
+ * falls, at a column measure and a phone measure. The sheet is drawn here as
+ * SVG; a container query shows the one that fits, so the type stays at
+ * reading size on a phone. The drawing is hidden from assistive technology
+ * and the quoted text is given to it as an ordinary blockquote.
+ */
+interface Word { k: 'ctx' | 'q' | 'hl'; t: string; x: number; w: number; i?: number }
+interface Layout { width: number; margin: number; size: number; leading: number; top: number; bottom: number; lines: Word[][] }
+interface Excerpt {
+  work: string;
+  href?: string;
+  page: string;
+  head: { left: string; leftShort?: string; right: string; rightShort?: string };
+  quote: string;
+  context: boolean;
+  highlight?: boolean;
+  notesOmitted?: boolean;
+  layouts: { wide: Layout; narrow: Layout };
+}
+
+export interface Props {
+  /** The key in a file under src/data/blog/excerpts/. */
+  id: string;
+}
+/* A footnote call for the passage goes in the `note` slot and is set after
+   the citation:  <PaperExcerpt id="…"><Fragment slot="note">[^3]</Fragment></PaperExcerpt> */
+
+const sets = import.meta.glob<Record<string, Excerpt>>('../../../data/blog/excerpts/*.json', { eager: true, import: 'default' });
+const { id } = Astro.props;
+const excerpt = Object.values(sets).map((set) => set[id]).find(Boolean);
+if (!excerpt) throw new Error(`PaperExcerpt: no excerpt "${id}". Run node scripts/blog/build-paper-excerpts.mjs.`);
+
+/* The citation, with *asterisks* marking titles set in italic. */
+const workParts = excerpt.work.split('*').map((text, n) => ({ text, italic: n % 2 === 1 }));
+/* Only what is true of this passage: grey context, a highlight, omitted note calls. */
+const remark = [
+  excerpt.context && 'surrounding sentences in grey',
+  excerpt.highlight && 'highlight added',
+  excerpt.notesOmitted && 'notes omitted',
+].filter(Boolean).join(', ');
+
+const INK = { ctx: '#857a6b', q: '#211d19', hl: '#211d19' } as const;
+
+/** Spans of highlighted words, one per line, as [line, x0, x1]. */
+function washes(lines: Word[][]): [number, number, number][] {
+  const out: [number, number, number][] = [];
+  lines.forEach((line, n) => {
+    const hl = line.filter((w) => w.k === 'hl');
+    if (hl.length) out.push([n, hl[0].x - 3, hl[hl.length - 1].x + hl[hl.length - 1].w + 3]);
+  });
+  return out;
+}
+
+const sheets = (['wide', 'narrow'] as const).map((name) => {
+  const m = excerpt.layouts[name];
+  const height = Math.round(m.top + (m.lines.length - 1) * m.leading + m.bottom);
+  const headY = name === 'wide' ? 40 : 34;
+  const marks = washes(m.lines);
+  const first = marks[0]?.[0];
+  const last = marks[marks.length - 1]?.[0];
+  return {
+    name,
+    m,
+    height,
+    headY,
+    marks,
+    stroke: first === undefined || last === undefined ? undefined : {
+      x: m.margin - (name === 'wide' ? 26 : 13),
+      y1: m.top + first * m.leading - m.size * 0.85,
+      y2: m.top + last * m.leading + m.size * 0.25,
+    },
+    left: name === 'narrow' ? (excerpt.head.leftShort ?? excerpt.head.left) : excerpt.head.left,
+    right: name === 'narrow' ? (excerpt.head.rightShort ?? excerpt.head.right) : excerpt.head.right,
+    grain: `grain-${id}-${name}`,
+  };
+});
+---
+
+<figure class="ed-paper">
+  {sheets.map((s) => (
+    <svg
+      class={`ed-paper__sheet ed-paper__sheet--${s.name}`}
+      viewBox={`0 0 ${s.m.width} ${s.height}`}
+      width={s.m.width}
+      height={s.height}
+      aria-hidden="true"
+      focusable="false"
+    >
+      <defs>
+        <filter id={s.grain} x="0" y="0" width="100%" height="100%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="7" />
+          <feColorMatrix values="0 0 0 0 0.35  0 0 0 0 0.27  0 0 0 0 0.16  0 0 0 0.55 0" />
+        </filter>
+      </defs>
+      <rect class="ed-paper__ground" x="0.5" y="0.5" width={s.m.width - 1} height={s.height - 1} rx="3" />
+      <rect x="0.5" y="0.5" width={s.m.width - 1} height={s.height - 1} rx="3" filter={`url(#${s.grain})`} opacity="0.16" />
+
+      <g class="ed-paper__head">
+        <text x={s.m.margin} y={s.headY}>{s.left}</text>
+        <text x={s.m.width - s.m.margin} y={s.headY} text-anchor="end">{s.right}</text>
+        <line x1={s.m.margin} x2={s.m.width - s.m.margin} y1={s.headY + 12} y2={s.headY + 12} />
+      </g>
+
+      {s.marks.map(([n, x0, x1]) => (
+        <rect class="ed-paper__wash" x={x0} y={s.m.top + n * s.m.leading - s.m.size * 0.8} width={x1 - x0} height={s.m.size * 1.06} rx="2" />
+      ))}
+      {s.stroke && <line class="ed-paper__stroke" x1={s.stroke.x} x2={s.stroke.x} y1={s.stroke.y1} y2={s.stroke.y2} />}
+
+      <g class="ed-paper__text" font-size={s.m.size}>
+        {s.m.lines.map((line, n) => (
+          <text y={s.m.top + n * s.m.leading}>
+            {line.map((w) => <tspan x={w.x} fill={INK[w.k]} font-style={w.i ? 'italic' : undefined}>{w.t}</tspan>)}
+          </text>
+        ))}
+      </g>
+    </svg>
+  ))}
+  <blockquote class="ed-paper__quote" cite={excerpt.href}><p>{excerpt.quote}</p></blockquote>
+  <figcaption class="ed-paper__cite">
+    {excerpt.href
+      ? <a href={excerpt.href} target="_blank" rel="noopener noreferrer">{workParts.map((p) => (p.italic ? <cite>{p.text}</cite> : p.text))}</a>
+      : workParts.map((p) => (p.italic ? <cite>{p.text}</cite> : p.text))}, {excerpt.page}.<slot name="note" />
+    {remark && <span class="ed-paper__note">{remark[0].toUpperCase() + remark.slice(1)}.</span>}
+  </figcaption>
+</figure>

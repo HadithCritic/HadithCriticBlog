@@ -1,0 +1,330 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import PlateHero from "../../components/projects/PlateHero.astro";
+import ConvergenceFigure from "../../components/projects/ConvergenceFigure.astro";
+import { convergencePlate } from "../../lib/project-plates";
+import { OG } from "../../lib/seo";
+import { getCollection } from "astro:content";
+import { studyCard } from "../../lib/home-studies";
+import { academicStudies } from "../../data/research/academic-studies";
+import { FAMILIES, familyPaperInk, studyFamily, type IcmaFamily } from "../../data/research/icma-families";
+import { relatedMethods } from "../../data/research/related-methods";
+import "../../styles/home.css";
+import "../../styles/plates.css";
+import "../../styles/project-icma.css";
+
+/* The ICMA Register, in the plate language of its card on /projects/: the
+   project's ground with the register's common links on a paper card, the
+   three findings each entry records as paper sheets on the project's tint,
+   the featured study as a sheet of its own, every study as a row of one
+   paper register that can be searched, narrowed to a research family and
+   reordered (src/lib/icma-register.ts), and the method's literature in the
+   order it appeared. */
+
+/* The study set out above the register. The build fails if it goes missing. */
+const FEATURED_SLUG = "78-the-scroll-and-the-sword-the-polemical-use-of-alis-authority";
+
+const articles = await getCollection("articles");
+const articleBySlug = new Map(articles.map((entry) => [entry.id.split("/").pop()!.replace(/\.mdx?$/, ""), entry]));
+
+const studies = academicStudies
+  .filter((study) => study.category === "icma")
+  .map((study, index) => {
+    const entry = articleBySlug.get(study.slug);
+    if (!entry) throw new Error(`ICMA Register: no article for "${study.slug}"`);
+    const card = studyCard(entry);
+    const family: IcmaFamily = studyFamily[study.slug] ?? "network";
+    const familyLabel = FAMILIES[family].label;
+    return {
+      ...study,
+      card,
+      index: index + 1,
+      family,
+      familyLabel,
+      style: `--fam: ${familyPaperInk(family)}`,
+      search: [study.title, study.subtitle, study.tradition, study.commonLink, study.dating, study.abstract, study.citeKey, familyLabel]
+        .filter(Boolean)
+        .join(" "),
+    };
+  });
+
+const featured = studies.find((study) => study.slug === FEATURED_SLUG);
+if (!featured) throw new Error(`ICMA Register: featured study "${FEATURED_SLUG}" is missing`);
+
+/* Newest first, as the register opens. */
+const register = [...studies].reverse();
+
+/* Families largest first, so the filters lead with the bigger groups. */
+const families = (Object.keys(FAMILIES) as IcmaFamily[])
+  .map((id) => ({
+    id,
+    label: FAMILIES[id].label,
+    count: studies.filter((study) => study.family === id).length,
+    style: `--fam: ${familyPaperInk(id)}`,
+  }))
+  .filter((family) => family.count > 0)
+  .sort((a, b) => b.count - a.count);
+
+/* What every entry records, each drawn as a small schematic. */
+const method = [
+  {
+    scene: "collect",
+    title: "The tradition studied",
+    text: "Every version of one report, gathered from the compilations with the chain each was transmitted through.",
+    href: "/projects/hadith/",
+    link: "Hadith corpus",
+  },
+  {
+    scene: "map",
+    title: "Its common link",
+    text: "The transmitter in whom the chains of those versions meet, and below whom they divide.",
+  },
+  {
+    scene: "date",
+    title: "When it was dated",
+    text: "When and where the wording took shape, read from the common link and the variants after it.",
+  },
+] as const;
+
+const convergence = convergencePlate();
+const placed = convergence.total - convergence.unplaced;
+
+/* The method's literature, oldest first. */
+const reading = relatedMethods
+  .map((item) => ({ ...item, title: item.title.split(" - ").slice(1).join(" - ") || item.title }))
+  .sort((a, b) => Number(a.year) - Number(b.year));
+---
+
+<BaseLayout
+  image={OG.icma}
+  title="The ICMA Register | HadithCritic Projects"
+  description="A register of isnād-cum-matn studies, each traced to its common link and dated."
+>
+  <div class="home pl-page ic-page" data-plate="icma">
+    <PlateHero
+      id="icma"
+      arabic="الإسناد والمتن"
+      title="The ICMA"
+      accent="Register."
+      titleId="ic-title"
+      label="Where the register’s chains converge"
+      source={`${placed} of ${convergence.total} studies name a dated common link; before it the claimed strand, after it the branches (schematic)`}
+    >
+      <p>
+        Isnād-cum-matn studies that gather every version of a tradition, find the transmitter where
+        its chains meet, and date the wording from there.
+      </p>
+      <Fragment slot="actions">
+        <a class="pl-btn" href="#register">Browse the register</a>
+        <a class="pl-btn pl-btn--ghost" href="#method">What an entry records</a>
+      </Fragment>
+      <Fragment slot="register">
+        <div><dt>studies</dt><dd>{studies.length}</dd></div>
+        <div><dt>research families</dt><dd>{families.length}</dd></div>
+        <div><dt>dated common links</dt><dd>{placed}</dd></div>
+      </Fragment>
+      <ConvergenceFigure slot="figure" plate={convergence} />
+    </PlateHero>
+
+    <section id="method" class="pl-section" aria-labelledby="method-title">
+      <div class="pl-wrap">
+        <div class="pl-exhibit">
+          <header class="pl-head reveal">
+            <p class="pl-eyebrow">What an entry records</p>
+            <h2 id="method-title" class="pl-heading">Three findings for every tradition.</h2>
+            <p class="pl-lede">Each study gathers the versions of one report, finds where their chains meet and dates the wording from there. The register gives all three for every study.</p>
+          </header>
+          <ol class="ic-steps">
+            {method.map((step, index) => (
+              <li class:list={['pl-sheet', 'ic-step', 'reveal', index > 0 && `reveal--d${index}`]}>
+                <svg class="ic-step__fig" viewBox="0 0 240 96" aria-hidden="true" focusable="false">
+                  {step.scene === 'collect' && (
+                    <g>
+                      {[0, 1, 2, 3, 4].map((k) => <g><rect class="ic-step__doc" x={16 + k * 44} y={18 + (k % 2) * 8} width="34" height="46" rx="2" /><line class="ic-step__ink" x1={22 + k * 44} x2={44 + k * 44} y1={30 + (k % 2) * 8} y2={30 + (k % 2) * 8} /><line class="ic-step__ink" x1={22 + k * 44} x2={40 + k * 44} y1={38 + (k % 2) * 8} y2={38 + (k % 2) * 8} /><line class="ic-step__ink" x1={22 + k * 44} x2={43 + k * 44} y1={46 + (k % 2) * 8} y2={46 + (k % 2) * 8} /></g>)}
+                      <line class="ic-step__base" x1="12" x2="228" y1="84" y2="84" />
+                    </g>
+                  )}
+                  {step.scene === 'map' && (
+                    <g>
+                      {[14, 34, 54, 74].map((y) => <path class="ic-step__strand" d={`M 12 ${y} C 70 ${y}, 90 48, 120 48`} />)}
+                      {[18, 36, 60, 78].map((y) => <path class="ic-step__branch" d={`M 120 48 C 150 48, 170 ${y}, 228 ${y}`} />)}
+                      <circle class="ic-step__node" cx="120" cy="48" r="7" />
+                    </g>
+                  )}
+                  {step.scene === 'date' && (
+                    <g>
+                      <line class="ic-step__base" x1="12" x2="228" y1="64" y2="64" />
+                      {[0, 50, 100, 150, 200].map((year) => <g><line class="ic-step__tick" x1={20 + year} x2={20 + year} y1="60" y2="68" /><text class="ic-step__label" x={20 + year} y="86">{year}</text></g>)}
+                      <rect class="ic-step__span" x="112" y="38" width="38" height="16" rx="2" />
+                      <line class="ic-step__strand" x1="131" x2="131" y1="54" y2="64" />
+                    </g>
+                  )}
+                </svg>
+                <h3>{step.title}</h3>
+                <p>{step.text}</p>
+                {'href' in step && <a class="ic-step__link" href={step.href}>{step.link}</a>}
+              </li>
+            ))}
+          </ol>
+          <p class="ic-steps__note">The drawings are schematic: the register gives each study's own tradition, common link and date.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="register" class="pl-section" aria-labelledby="register-title">
+      <div class="pl-wrap">
+        <header class="pl-head pl-head--split reveal">
+          <div class="pl-head">
+            <p class="pl-eyebrow">The register</p>
+            <h2 id="register-title" class="pl-heading">Every study, traced and dated.</h2>
+          </div>
+          <p class="ic-tally">
+            <span><b>{studies.length}</b> studies</span>
+            <span><b>{families.length}</b> research families</span>
+          </p>
+        </header>
+
+        <article class="pl-sheet ic-lead reveal" style={featured.style}>
+          <div class="ic-lead__copy">
+            <p class="pl-label">Featured study</p>
+            <p class="ic-meta">
+              <span class="ic-fam-label">{featured.familyLabel}</span>
+              <time datetime={featured.card.iso}>{featured.card.date}</time>
+              <span>{featured.card.minutes} min read</span>
+            </p>
+            <h3 class="ic-lead__title"><a href={featured.card.href}>{featured.title}</a></h3>
+            {featured.subtitle && <p class="ic-lead__sub">{featured.subtitle}</p>}
+            {featured.arabicTitle && <p class="ic-lead__ar" lang="ar" dir="rtl">{featured.arabicTitle}</p>}
+          </div>
+          <dl class="ic-ledger">
+            <div><dt>Tradition studied</dt><dd>{featured.tradition}</dd></div>
+            <div><dt>Common link</dt><dd>{featured.commonLink}</dd></div>
+            <div><dt>Dated</dt><dd>{featured.dating}</dd></div>
+          </dl>
+        </article>
+
+        <div class="ic-tools reveal" data-js-only hidden>
+          <fieldset class="ic-pills">
+            <legend class="sr-only">Research family</legend>
+            <button type="button" class="ic-pill" data-icma-family="all" data-label="all families" aria-pressed="true">
+              All <b>{studies.length}</b>
+            </button>
+            {families.map((family) => (
+              <button
+                type="button"
+                class="ic-pill"
+                style={family.style}
+                data-icma-family={family.id}
+                data-label={family.label}
+                aria-pressed="false"
+              >
+                {family.label} <b>{family.count}</b>
+              </button>
+            ))}
+          </fieldset>
+
+          <div class="ic-tools__row">
+            <div class="ic-search" role="search">
+              <label class="sr-only" for="ic-query">Search titles, traditions and common links</label>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+              <input id="ic-query" type="search" placeholder="Search the register" autocomplete="off" spellcheck="false" data-icma-query />
+              <kbd aria-hidden="true">/</kbd>
+            </div>
+            <div class="ic-order" role="group" aria-label="Order">
+              <button type="button" data-icma-order="newest" aria-pressed="true">Newest</button>
+              <button type="button" data-icma-order="oldest" aria-pressed="false">Oldest</button>
+              <button type="button" data-icma-order="title" aria-pressed="false">A to Z</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="pl-sheet ic-book">
+          <div class="ic-status-row">
+            <p class="ic-status" role="status" aria-live="polite" data-icma-status>{studies.length} studies</p>
+            <button type="button" class="ic-reset" data-icma-reset hidden>Clear search and filter</button>
+          </div>
+
+          <ol class="ic-rows" data-icma-grid>
+            {register.map((study) => (
+              <li
+                class="ic-row"
+                style={study.style}
+                data-study
+                data-family={study.family}
+                data-no={study.index}
+                data-title={study.title}
+                data-search={study.search}
+              >
+                <p class="ic-row__no"><span>No.</span> {study.index}</p>
+                <div class="ic-row__main">
+                  <p class="ic-meta">
+                    <span class="ic-fam-label">{study.familyLabel}</span>
+                    <time datetime={study.card.iso}>{study.card.date}</time>
+                    <span>{study.card.minutes} min read</span>
+                  </p>
+                  <h3 class="ic-row__title"><a href={study.card.href}>{study.title}</a></h3>
+                  {study.subtitle && <p class="ic-row__sub">{study.subtitle}</p>}
+                </div>
+                <dl class="ic-row__facts">
+                  <div><dt>Common link</dt><dd>{study.commonLink}</dd></div>
+                  <div><dt>Dated</dt><dd>{study.dating}</dd></div>
+                </dl>
+              </li>
+            ))}
+          </ol>
+
+          <div class="ic-empty" data-icma-empty hidden>
+            <p class="ic-empty__title">No study matches this search.</p>
+            <p class="ic-empty__text">Try a narrator's name, a place or a century, or search every family.</p>
+            <button type="button" class="ic-reset ic-reset--strong">Clear search and filter</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="reading" class="pl-section" aria-labelledby="reading-title">
+      <div class="pl-wrap">
+        <div class="pl-exhibit">
+          <header class="pl-head reveal">
+            <p class="pl-eyebrow">Further reading</p>
+            <h2 id="reading-title" class="pl-heading">The method's own literature.</h2>
+            <p class="pl-lede">The works behind isnād-cum-matn analysis and the debates around it, in the order they appeared.</p>
+          </header>
+          <ol class="ic-reading">
+            {reading.map((item) => (
+              <li class="ic-reading__item reveal">
+                <p class="ic-reading__year">{item.year}</p>
+                <div>
+                  <p class="pl-label">{item.label}</p>
+                  <h3>{item.title}</h3>
+                  <p class="ic-reading__by">{item.author}</p>
+                  <p class="ic-reading__text">{item.text}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </div>
+    </section>
+  </div>
+</BaseLayout>
+
+<script>
+  import { initHomeMotion } from "../../lib/home-motion";
+  import { initIcmaRegister } from "../../lib/icma-register";
+
+  function init(): void {
+    const page = document.querySelector<HTMLElement>(".ic-page");
+    if (!page || page.dataset.ready === "1") return;
+    page.dataset.ready = "1";
+    initHomeMotion(document);
+    initIcmaRegister(document);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init, { once: true });
+  } else {
+    init();
+  }
+  document.addEventListener("astro:page-load", init);
+</script>

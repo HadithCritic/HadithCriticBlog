@@ -1,19 +1,26 @@
 ---
 /**
- * A report, set as a parchment leaf (src/styles/article-plates.css, "Reports"):
+ * A report, set as a card (src/styles/article-plates.css, "Sources: reports"):
  *
- *   <HadithBlock label="…" source="…" arabic={`…`} translation={`…`} />
+ *   <HadithBlock label="…" source="…" isnad="A > B > C" arabic={`…`} translation={`…`} />
  *
- * The label above, the Arabic, the lozenge rule, the English (with the chain
- * in italic when `isnad` is given), the citation below. The English is first
- * in the DOM and the Arabic leads by grid placement only. Arabic and
- * translation may instead be written inside the tag as
- * `<div class="hadith-block__arabic">` / `<div class="hadith-block__translation">`;
- * those keep the order the author wrote.
+ * Top to bottom: the source label (the collection or work and its number,
+ * read from `source`), the card's title (`label`), the isnād as a line of
+ * linked narrators, the Arabic matn, a divider, the English, and the full
+ * citation with its link as the footer. Arabic and translation may instead
+ * be written inside the tag as `<div class="hadith-block__arabic">` /
+ * `<div class="hadith-block__translation">`; those keep the order written.
+ * `compare` adds a parallel location to the footer. `citation` replaces
+ * `source` in the footer with a full reference (author, work, edition,
+ * volume:page) while `source` still names the card; a footnote call for
+ * the report goes in the `note` slot, after the citation:
+ *
+ *   <HadithBlock … citation="…"><Fragment slot="note">[^11]</Fragment></HadithBlock>
  */
-import { renderArabic } from '../../../lib/format-text';
+import { renderArabic, renderRich } from '../../../lib/format-text';
 import { isArabicOnly } from '../../../lib/article-text';
 import { highlightSource as marked } from '../../../lib/source-highlight';
+import { isnadLinks, sourceLabel } from '../../../lib/hadith-citation';
 
 export interface Props {
   label?: string;
@@ -25,10 +32,14 @@ export interface Props {
   source?: string;
   /** Older name for `source`. */
   reference?: string;
-  /** The chain in English, set in italic above the matn. */
+  /** The full reference for the footer; `source` still labels the card. */
+  citation?: string;
+  /** The chain in English; narrators separated by ">", "→" or "←" are drawn as links. */
   isnad?: string;
   /** A link to the source the report is quoted from. */
   url?: string;
+  /** A parallel location, shown in the footer as "Compare …". */
+  compare?: { label: string; href?: string };
   /** Exact phrases to emphasize in the English translation. */
   highlightEnglish?: string[];
   /** Exact phrases to emphasize in the Arabic source text. */
@@ -39,41 +50,74 @@ export interface Props {
 }
 
 const {
-  label, title, arabic, translation, english, source, reference, isnad, url,
+  label, title, arabic, translation, english, source, reference, citation: fullCitation, isnad, url, compare,
   highlightEnglish = [], highlightArabic = [], highlightEnglishAlt = [], highlightArabicAlt = [],
 } = Astro.props;
 
 const heading = title ?? label;
 const english_ = translation ?? english;
 const citation = source ?? reference;
+const head = sourceLabel(citation);
+const footCitation = fullCitation ?? citation;
+const note = Astro.slots.has('note');
+const chain = isnadLinks(isnad);
+const host = url ? new URL(url).hostname.replace(/^www\./, '') : '';
 
 const body = Astro.slots.has('default') ? (await Astro.slots.render('default')).trim() : '';
 /* A slot holding bare Arabic (no wrapper) is set as Arabic, not as Latin prose. */
 const bareArabic = body && !/class=/.test(body) && isArabicOnly(body.replace(/<[^>]*>/g, ''));
-
+const hasArabic = Boolean(arabic) || bareArabic;
 ---
 
-<figure class="hc-report hc-report--leaf" data-source>
-  {heading && <p class="hc-report__label">{heading}</p>}
+<figure class:list={['hc-report', { 'hc-report--bilingual': hasArabic && (english_ || (body && !bareArabic)) }]} data-source>
+  {(head.work || heading) && (
+    <header class="hc-report__head">
+      {head.work && (
+        <p class="hc-report__source">
+          <span class="hc-report__work">{head.work}</span>
+          {head.number && (
+            <span class="hc-report__no">
+              {/^\d+$/.test(head.number) && <span class="hc-report__no-label">No.</span>} {head.number}
+            </span>
+          )}
+        </p>
+      )}
+      {heading && <p class="hc-report__label">{heading}</p>}
+    </header>
+  )}
+  {chain.length > 0 && (
+    <div class="hc-report__isnad">
+      <span class="hc-report__isnad-label">Isnād</span>
+      {chain.length > 1
+        ? <ol class="hc-report__chain">{chain.map((link) => <li>{link}</li>)}</ol>
+        : <p class="hc-report__chain hc-report__chain--prose">{chain[0]}</p>}
+    </div>
+  )}
   <div class="hc-report__text">
-    {(isnad || english_) && (
-      <div class="hc-report__en">
-        {isnad && <p class="hc-report__chain">{isnad}</p>}
-        {english_ && <p class="hc-report__matn" data-source-quoted set:html={marked(english_, highlightEnglish, (value) => value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!)), highlightEnglishAlt)} />}
-      </div>
-    )}
     {arabic && <p class="hc-report__ar" lang="ar" dir="rtl" data-source-primary set:html={marked(arabic, highlightArabic, renderArabic, highlightArabicAlt)} />}
-    {body && (bareArabic
-      ? <div class="hc-report__ar" lang="ar" dir="rtl" data-source-primary set:html={body} />
-      : <div class="hc-report__slot" set:html={body} />)}
+    {body && bareArabic && <div class="hc-report__ar" lang="ar" dir="rtl" data-source-primary set:html={body} />}
+    {english_ && <p class="hc-report__matn" data-source-quoted set:html={marked(english_, highlightEnglish, renderRich, highlightEnglishAlt)} />}
+    {body && !bareArabic && <div class="hc-report__slot" set:html={body} />}
   </div>
-  {(citation || url) && (
+  {(footCitation || url || compare) && (
     <figcaption class="hc-report__foot">
-      <cite data-source-ref>
-        {url
-          ? <a class="hc-report__link" href={url} target="_blank" rel="noopener noreferrer">{citation ?? url}</a>
-          : citation}
-      </cite>
+      {footCitation && (
+        <cite class="hc-report__cite" data-source-ref>
+          <Fragment set:html={renderRich(footCitation)} />{note && <slot name="note" />}
+        </cite>
+      )}
+      {url && (
+        <a class="hc-report__link" href={url} target="_blank" rel="noopener noreferrer">
+          {host}<span aria-hidden="true"> ↗</span>
+        </a>
+      )}
+      {compare && (
+        <p class="hc-report__compare">
+          Compare {compare.href
+            ? <a href={compare.href} target="_blank" rel="noopener noreferrer" set:html={compare.label} />
+            : <span set:html={compare.label} />}.
+        </p>
+      )}
     </figcaption>
   )}
 </figure>

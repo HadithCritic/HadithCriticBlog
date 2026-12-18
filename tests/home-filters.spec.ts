@@ -6,7 +6,7 @@ test.describe('Homepage mobile layout', () => {
 test('research platform links stay usable without horizontal page overflow', async ({ page }) => {
     await page.goto('/');
     const links = [
-      page.locator('#corpus a[href="/hadith/"]').first(),
+      page.locator('#corpus a[href="/projects/hadith/"]').first(),
       page.locator('#tafsir a[href="/projects/tafsir/"]').first(),
       page.locator('#tarikh a[href="/projects/history/"]').first(),
     ];

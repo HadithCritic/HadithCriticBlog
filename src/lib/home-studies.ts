@@ -45,7 +45,8 @@ function readingMinutes(study: Study): number {
   return Math.max(1, Math.round(words / WORDS_PER_MINUTE));
 }
 
-function card(study: Study): StudyCard {
+/** A study as the front page draws it: link, category tone, date, reading time and art. */
+export function studyCard(study: Study): StudyCard {
   const art = blogArtwork[study.id];
   const tone = toneOf.get(study.data.category);
   if (!tone) throw new Error(`Front page: study "${study.id}" has no known category.`);
@@ -79,12 +80,12 @@ export function studyTabs(all: readonly Study[]): StudyTab[] {
           count: group.total,
           href: `/blogs/category/${category.slug}/`,
           tone: category.tone,
-          studies: group.items.map(card),
+          studies: group.items.map(studyCard),
         }]
       : [];
   });
   return [
-    { id: 'all', label: 'All', count: all.length, href: '/blogs/', tone: null, studies: all.slice(0, PER_TAB).map(card) },
+    { id: 'all', label: 'All', count: all.length, href: '/blogs/', tone: null, studies: all.slice(0, PER_TAB).map(studyCard) },
     ...categoryTabs,
   ];
 }

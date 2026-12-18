@@ -2,6 +2,8 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import PageHero from '../../components/PageHero.astro';
 import ArchiveCard from '../../components/ArchiveCard.astro';
+import ArchiveLead from '../../components/ArchiveLead.astro';
+import ArchiveTools from '../../components/ArchiveTools.astro';
 import { getCollection } from 'astro:content';
 import { OG } from '../../lib/seo';
 import { CATEGORIES } from '../../lib/categories';
@@ -47,92 +49,12 @@ const branches = CATEGORIES.map((category) => ({
       </Fragment>
     </PageHero>
 
-    <!-- The latest study as one wide card. -->
-    <section class="bi-lead-band" aria-labelledby="bi-lead-title">
-      <div class="hc-container">
-        <h2 id="bi-lead-title" class="sr-only">Latest study</h2>
-        <article class="bi-lead hc-parchment" data-category={lead.post.data.category} data-timestamp={lead.post.data.date.valueOf()}>
-          <div class="bi-lead__copy">
-            <p class="bi-lead__meta">
-              <span>{lead.post.data.category}</span>
-              <time datetime={lead.dateISO}>{lead.dateLabel}</time>
-              <span>{lead.minutes} min read</span>
-            </p>
-            <h3 class="bi-lead__title">
-              <a href={`/blogs/${lead.post.id}/`} class="bi-lead__link">{lead.post.data.title}</a>
-            </h3>
-            {lead.post.data.description && <p class="bi-lead__desc">{lead.post.data.description}</p>}
-            <span class="bi-lead__cta" aria-hidden="true">Read the study <span>→</span></span>
-          </div>
-          <img
-            class="bi-lead__image"
-            src={lead.artwork?.src ?? lead.post.data.thumbnail ?? "/images/blog/thumbnails/tn.generic.webp"}
-            srcset={lead.artwork?.srcset}
-            sizes="(max-width: 860px) 100vw, 560px"
-            width={lead.artwork?.width ?? 1672}
-            height={lead.artwork?.height ?? 941}
-            alt=""
-            loading="eager"
-            decoding="async"
-          />
-        </article>
-      </div>
-    </section>
+    <ArchiveLead entry={lead} label="Latest study" />
 
     <!-- The whole archive as a grid of cards, with branch filters and search. -->
     <section class="hc-band bi-archive" id="archive" aria-labelledby="bi-archive-title">
       <div class="hc-container">
-        <div class="bi-tools">
-          <div class="bi-archive__head">
-            <h2 id="bi-archive-title" class="hc-head__title">The complete <span>archive</span></h2>
-            <div class="bi-toolbar__tools" data-js-only hidden>
-              <form id="archive-search-form" class="bi-search" action="/blogs/" method="get" role="search">
-                <label class="sr-only" for="archive-search-input">Search titles, topics and the full text of every study</label>
-                <div class="hc-field">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-                  <input type="search" id="archive-search-input" name="q" placeholder="Search the archive" autocomplete="off" spellcheck="false" />
-                  <button id="archive-search-clear" type="button" hidden>Clear</button>
-                </div>
-              </form>
-              <label class="bi-order">
-                <span class="sr-only">Order</span>
-                <select id="archive-order" class="hc-select">
-                  <option value="latest">Newest first</option>
-                  <option value="oldest">Oldest first</option>
-                </select>
-              </label>
-            </div>
-          </div>
-
-          <div class="bi-toolbar">
-            <nav class="bi-filter-nav" aria-label="Filter by branch">
-              <ul class="hc-filters" id="bi-filters">
-                <li>
-                  <a href="/blogs/" class="hc-filter bi-chip is-active" data-filter="all" aria-current="true">
-                    <span>All branches</span><span class="hc-filter__n">{entries.length}</span>
-                  </a>
-                </li>
-                {branches.map((branch) => (
-                  <li>
-                    <a href={`/blogs/category/${branch.slug}/`} class="hc-filter bi-chip" data-filter={branch.name} data-category={branch.name}>
-                      <span>{branch.name}</span><span class="hc-filter__n">{branch.count}</span>
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </nav>
-          </div>
-
-          <div class="bi-status-row">
-            <p id="archive-result-count" class="bi-status" role="status" aria-live="polite">
-              <span class="bi-status-text">{entries.length} studies in the archive</span>
-            </p>
-            <button type="button" id="archive-reset-btn" class="bi-reset" hidden>Reset</button>
-          </div>
-          <noscript>
-            <p class="bi-status">Each branch above opens its own index. Your browser's Find command searches this page.</p>
-          </noscript>
-        </div>
+        <ArchiveTools title="The complete" accent="archive" total={entries.length} branches={branches} />
 
         <ol id="ledger" class="bi-grid">
           {entries.map((entry, index) => <ArchiveCard entry={entry} eager={index < 3} />)}
@@ -140,8 +62,8 @@ const branches = CATEGORIES.map((category) => ({
 
         <div class="bi-empty" id="ledger-empty" hidden>
           <h3>No studies found</h3>
-          <p>Nothing in the archive matches this search and branch.</p>
-          <button type="button" id="ledger-empty-reset" class="hc-btn hc-btn--ghost">Clear search and filters</button>
+          <p>Nothing in the archive matches this search.</p>
+          <button type="button" id="ledger-empty-reset" class="hc-btn hc-btn--ghost">Clear the search</button>
         </div>
       </div>
     </section>

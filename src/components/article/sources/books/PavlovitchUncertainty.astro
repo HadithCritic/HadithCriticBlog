@@ -1,0 +1,250 @@
+---
+/**
+ * A passage from Pavel Pavlovitch, "Can We Reconcile Isnād, Matn, and Early
+ * Chronology? Isnād-cum-Matn Analysis and the Principle of Uncertainty,"
+ * Jerusalem Studies in Arabic and Islam 56 (2025): 271–326, set as the
+ * article's offprint. No cover was supplied, so the design comes from the
+ * offprint's own title page: a slate wrapper column with its centred lines
+ * (the Institute, "Offprint from", the journal and volume, the author, the
+ * University), beside a white page with the journal's running head (even
+ * pages "272 Pavel Pavlovitch", odd pages the short title and folio).
+ *
+ *   <PavlovitchUncertainty page={272}>
+ *
+ *   The quoted paragraph.
+ *
+ *   <Fragment slot="note">[^10]</Fragment>
+ *   <Fragment slot="editorial">An editor's remark, set outside the page.</Fragment>
+ *   </PavlovitchUncertainty>
+ *
+ * Written for this article only; another source gets its own card.
+ */
+export interface Props {
+  /** The printed page, within pp. 271–326. */
+  page: number;
+}
+
+const { page } = Astro.props;
+if (page < 271 || page > 326) {
+  throw new Error(`PavlovitchUncertainty: p. ${page} is outside the article (pp. 271–326).`);
+}
+const verso = page % 2 === 0;
+const HREF = 'https://dialnet.unirioja.es/servlet/articulo?codigo=10970194';
+const editorial = Astro.slots.has('editorial');
+---
+
+<figure class="pv">
+  <div class="pv__offprint">
+    <div class="pv__wrapper" aria-hidden="true">
+      <p class="pv__institute">The Institute of Asian and African Studies</p>
+      <p class="pv__from">Offprint from</p>
+      <p class="pv__journal">Jerusalem Studies in Arabic and Islam</p>
+      <p class="pv__volume">56 (2025)</p>
+      <p class="pv__author">Pavel Pavlovitch</p>
+      <p class="pv__university">The Hebrew University of Jerusalem</p>
+    </div>
+
+    <div class="pv__page">
+      <p class="pv__head" aria-hidden="true">
+        {verso
+          ? <><span class="pv__folio">{page}</span><span class="pv__running">Pavel Pavlovitch</span><span class="pv__folio pv__folio--blank" /></>
+          : <><span class="pv__folio pv__folio--blank" /><span class="pv__running"><span class="pv__it">Isnād-cum-matn</span> analysis and the principle of uncertainty</span><span class="pv__folio">{page}</span></>}
+      </p>
+      <blockquote class="pv__quote" cite={HREF}>
+        <slot />
+      </blockquote>
+    </div>
+  </div>
+
+  <figcaption class="pv__cite">
+    Pavel Pavlovitch,{' '}
+    “<a href={HREF} target="_blank" rel="noopener noreferrer">Can We Reconcile Isnād, Matn, and Early Chronology? Isnād-cum-Matn Analysis and the Principle of Uncertainty</a>,”{' '}
+    <cite>Jerusalem Studies in Arabic and Islam</cite> 56 (2025), p.&nbsp;{page}.<slot name="note" />
+  </figcaption>
+
+  {editorial && (
+    <aside class="pv__editorial" aria-label="Editorial note">
+      <slot name="editorial" />
+    </aside>
+  )}
+</figure>
+
+<style>
+  .pv {
+    --pv-slate: #dde3e8;
+    --pv-slate-edge: #c3ccd3;
+    --pv-paper: #fcfcfb;
+    --pv-ink: #1b2127;
+    --pv-ink-soft: #55616b;
+
+    margin: var(--space-block, 2.5rem) 0;
+    container-type: inline-size;
+  }
+
+  .pv__offprint {
+    display: grid;
+    grid-template-columns: minmax(9.5rem, 12.5rem) 1fr;
+    overflow: hidden;
+    border: 1px solid var(--pv-slate-edge);
+    border-radius: 2px;
+    background: var(--pv-paper);
+    color: var(--pv-ink);
+  }
+
+  /* The offprint's title page, as a wrapper column. */
+  .pv__wrapper {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.55rem;
+    padding: 1.4rem 1rem;
+    border-right: 1px solid var(--pv-slate-edge);
+    background: var(--pv-slate);
+    text-align: center;
+  }
+
+  .pv__wrapper p {
+    margin: 0;
+  }
+
+  .pv__institute,
+  .pv__from {
+    color: var(--pv-ink-soft);
+    font-size: 0.75rem;
+    font-style: italic;
+    line-height: 1.35;
+  }
+
+  .pv__journal {
+    font-size: 0.84rem;
+    letter-spacing: 0.08em;
+    line-height: 1.35;
+    text-transform: uppercase;
+  }
+
+  .pv__volume {
+    font-size: 0.84rem;
+    font-variant-numeric: lining-nums;
+  }
+
+  .pv__author {
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--pv-slate-edge);
+    font-size: 0.98rem;
+    font-weight: 700;
+  }
+
+  .pv__university {
+    color: var(--pv-ink-soft);
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    line-height: 1.4;
+    text-transform: uppercase;
+  }
+
+  .pv__page {
+    padding: 1.1rem clamp(1rem, 3.5vw, 1.9rem) 1.4rem;
+  }
+
+  .pv__head {
+    display: grid;
+    grid-template-columns: 2.5rem 1fr 2.5rem;
+    align-items: baseline;
+    margin: 0 0 1rem;
+    color: var(--pv-ink-soft);
+    font-size: 0.85rem;
+  }
+
+  .pv__running {
+    font-style: italic;
+    text-align: center;
+  }
+
+  .pv__it {
+    font-style: normal;
+  }
+
+  .pv__folio:last-child {
+    text-align: right;
+  }
+
+  .pv__quote {
+    margin: 0;
+    text-align: left;
+    text-wrap: pretty;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--pv-ink);
+    font-size: 1em;
+    line-height: 1.6;
+  }
+
+  .pv__quote :global(p) {
+    margin: 0;
+    color: inherit;
+  }
+
+
+  .pv__cite {
+    margin-top: 0.7rem;
+    color: var(--r-ink-2, #c5c0b8);
+    font-size: 0.95rem;
+    line-height: 1.5;
+  }
+
+  .pv__cite a {
+    color: inherit;
+  }
+
+  /* The editor's remark stands apart from the quotation: below the
+     citation, off the paper, on the page's own ground behind a rule. */
+  .pv__editorial {
+    margin-top: 0.9rem;
+    padding: 0.6rem 0 0 0.9rem;
+    border-left: 2px solid var(--r-rule-strong, #5a554d);
+    color: var(--r-ink-2, #c5c0b8);
+    font-size: 0.95rem;
+    line-height: 1.5;
+  }
+
+  .pv__editorial :global(p) {
+    margin: 0;
+  }
+
+  /* Below 52rem the wrapper column would starve the page, so it becomes a
+     band across the top. */
+  @container (max-width: 52rem) {
+    .pv__offprint {
+      grid-template-columns: 1fr;
+    }
+
+    .pv__wrapper {
+      flex-flow: row wrap;
+      justify-content: center;
+      gap: 0.2rem 0.6rem;
+      padding: 0.8rem 1rem;
+      border-right: 0;
+      border-bottom: 1px solid var(--pv-slate-edge);
+    }
+
+    .pv__institute,
+    .pv__university {
+      display: none;
+    }
+
+    .pv__from {
+      flex-basis: 100%;
+    }
+
+    .pv__author {
+      flex-basis: 100%;
+      padding-top: 0.3rem;
+    }
+
+    .pv__head {
+      grid-template-columns: 2rem 1fr 2rem;
+      font-size: 0.8rem;
+    }
+  }
+</style>

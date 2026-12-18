@@ -1,0 +1,98 @@
+---
+/**
+ * The archive toolbar shared by /blogs and the branch hubs: the section
+ * title, search and order, one chip per branch, and the live count.
+ *
+ * Every chip is a link to a page: All branches to /blogs, each branch to its
+ * hub. The chip for the page in view is marked current, so the same row
+ * reads the same way wherever it appears.
+ */
+interface Branch {
+  name: string;
+  slug: string;
+  count: number;
+}
+
+interface Props {
+  title: string;
+  accent: string;
+  /** Every published study, for the All branches chip. */
+  total: number;
+  /** Branches with at least one study, in the order the chips run. */
+  branches: Branch[];
+  /** The hub's branch name; omitted on /blogs, where All branches is current. */
+  current?: string;
+  placeholder?: string;
+}
+
+const { title, accent, total, branches, current, placeholder = 'Search the archive' } = Astro.props;
+const here = current ? branches.find((branch) => branch.name === current) : undefined;
+const noun = (n: number) => (n === 1 ? 'study' : 'studies');
+---
+
+<div class="bi-tools">
+  <div class="bi-archive__head">
+    <h2 id="bi-archive-title" class="hc-head__title">{title} <span>{accent}</span></h2>
+    <div class="bi-toolbar__tools" data-js-only hidden>
+      <form id="archive-search-form" class="bi-search" action="/blogs/" method="get" role="search">
+        <label class="sr-only" for="archive-search-input">Search titles, topics and the full text of every study</label>
+        <div class="hc-field">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+          <input type="search" id="archive-search-input" name="q" placeholder={placeholder} autocomplete="off" spellcheck="false" />
+          <button id="archive-search-clear" type="button" hidden>Clear</button>
+        </div>
+      </form>
+      <label class="bi-order">
+        <span class="sr-only">Order</span>
+        <select id="archive-order" class="hc-select">
+          <option value="latest">Newest first</option>
+          <option value="oldest">Oldest first</option>
+        </select>
+      </label>
+    </div>
+  </div>
+
+  <div class="bi-toolbar">
+    <nav class="bi-filter-nav" aria-label="Branches">
+      <ul class="hc-filters" id="bi-filters">
+        <li>
+          <a
+            href="/blogs/"
+            class:list={['hc-filter', !current && 'is-active']}
+            aria-current={current ? undefined : 'page'}
+          >
+            <span>All branches</span><span class="hc-filter__n">{total}</span>
+          </a>
+        </li>
+        {branches.map((branch) => (
+          <li>
+            <a
+              href={`/blogs/category/${branch.slug}/`}
+              class:list={['hc-filter', branch.name === current && 'is-active']}
+              data-category={branch.name}
+              aria-current={branch.name === current ? 'page' : undefined}
+            >
+              <span>{branch.name}</span><span class="hc-filter__n">{branch.count}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  </div>
+
+  <div class="bi-status-row">
+    <p id="archive-result-count" class="bi-status" role="status" aria-live="polite">
+      <span class="bi-status-text">
+        {here ? (
+          <Fragment><strong>{here.count}</strong> {noun(here.count)} in <strong>{here.name}</strong></Fragment>
+        ) : (
+          <Fragment><strong>{total}</strong> studies in the archive</Fragment>
+        )}
+      </span>
+    </p>
+    <button type="button" id="archive-reset-btn" class="bi-reset" hidden>Reset</button>
+  </div>
+  <noscript>
+    <p class="bi-status">Each branch above opens its own page. Your browser's Find command searches this one.</p>
+  </noscript>
+</div>

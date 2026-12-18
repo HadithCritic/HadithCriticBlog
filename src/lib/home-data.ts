@@ -76,7 +76,7 @@ function medallionBand(): MedallionFigure[] {
     const compiler = compilerFor(book.slug);
     const src = medallionThumbFor(compiler);
     if (!src || !compiler) return [];
-    return [{ src, compiler: compiler.name, title: book.title_en, href: `/hadith/collection/${book.slug}/` }];
+    return [{ src, compiler: compiler.name, title: book.title_en, href: `/projects/hadith/collection/${book.slug}/` }];
   });
   const band = firstByKey(firstByKey(figures, (figure) => figure.compiler), (figure) => figure.src);
   if (band.length < 2) throw new Error('Front page: fewer than two compiler medallions to show.');

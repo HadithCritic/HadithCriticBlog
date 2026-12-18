@@ -30,18 +30,20 @@ test('the complete archive is listed by year, newest first', async ({ page }) =>
   expect(dates).toEqual([...dates].sort((a, b) => b - a));
 });
 
-test('branch filters stay synchronized with the URL and reset', async ({ page }) => {
+test('branch chips open the branch pages, and old category links follow them', async ({ page }) => {
   await page.goto('/blogs/');
-  const category = 'Transmission & Narrators';
-  const expected = await page.locator('.bi-row').evaluateAll((rows, field) => rows.filter(row => (row as HTMLElement).dataset.category === field).length, category);
-  await page.locator('#bi-filters .bi-chip').filter({ hasText: category }).click();
-  await expect(page.locator('.bi-row:not([hidden])')).toHaveCount(expected);
-  await expect(page.locator('.bi-chip[aria-current="true"]').filter({ hasText: category })).toHaveCount(1);
-  expect(new URL(page.url()).searchParams.get('category')).toBe(category);
-  await page.reload();
-  await expect(page.locator('.bi-row:not([hidden])')).toHaveCount(expected);
-  await page.locator('#archive-reset-btn').click();
-  await expect(page.locator('.bi-row:not([hidden])')).toHaveCount(await page.locator('.bi-row').count());
+  await expect(page.locator('#bi-filters [aria-current="page"]')).toHaveAttribute('href', '/blogs/');
+  await page.locator('#bi-filters a').filter({ hasText: 'Transmission & Narrators' }).click();
+  await expect(page).toHaveURL(/\/blogs\/category\/transmission-narrators\/$/);
+  await expect(page.locator('#bi-filters [aria-current="page"]')).toHaveAttribute('href', '/blogs/category/transmission-narrators/');
+
+  await page.goto('/blogs/?category=Transmission+%26+Narrators&order=oldest');
+  await expect(page).toHaveURL(/\/blogs\/category\/transmission-narrators\/\?order=oldest$/);
+  await expect(page.locator('#archive-order')).toHaveValue('oldest');
+
+  await page.goto('/blogs/?category=Nothing+Here');
+  await expect(page).toHaveURL(/\/blogs\/$/);
+  await expect(page.locator('#ledger .bi-row:not([hidden])')).toHaveCount(await page.locator('#ledger .bi-row').count());
 });
 
 test('full text search retains section links into an older article', async ({ page }) => {
@@ -81,4 +83,53 @@ test('without JavaScript the archive and real category links remain usable', asy
   await category.click();
   expect(new URL(page.url()).pathname).toBe(href);
   await context.close();
+});
+
+const HUBS = [
+  ['origins-early-history', 'Origins & Early History'],
+  ['transmission-narrators', 'Transmission & Narrators'],
+  ['theology-epistemology', 'Theology & Epistemology'],
+  ['prophecies-eschatology', 'Prophecies & Eschatology']
+] as const;
+
+for (const [slug, name] of HUBS) {
+  test(`the ${name} hub has its hero plate, branch links and other branches`, async ({ page }) => {
+    await page.goto(`/blogs/category/${slug}/`);
+    const plate = page.locator('.hc-hero__plate');
+    await expect(plate).toHaveAttribute('src', `/images/editorial/category-${slug}.webp`);
+    expect(await plate.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+
+    const rows = page.locator('#ledger .bi-row');
+    const total = await rows.count();
+    expect(total).toBeGreaterThan(0);
+    expect(await rows.evaluateAll((list, branch) => list.every(row => (row as HTMLElement).dataset.category === branch), name)).toBe(true);
+    await expect(page.locator('.bi-lead')).toHaveAttribute('data-category', name);
+
+    await expect(page.locator('#bi-filters [aria-current="page"]')).toHaveAttribute('href', `/blogs/category/${slug}/`);
+    await expect(page.locator('#bi-filters .bi-chip')).toHaveCount(0);
+    await expect(page.locator('.bi-status-text')).toContainText(name);
+
+    const others = page.locator('.bi-branch');
+    await expect(others).toHaveCount(HUBS.length - 1);
+    await expect(others.filter({ hasText: name })).toHaveCount(0);
+  });
+}
+
+test('a hub searches and orders its own studies and resets', async ({ page }) => {
+  await page.goto('/blogs/category/transmission-narrators/');
+  const rows = page.locator('#ledger .bi-row');
+  const total = await rows.count();
+  await page.locator('#archive-search-input').fill('zzzqqq');
+  await expect(page.locator('#ledger-empty')).toBeVisible();
+  await page.locator('#ledger-empty-reset').click();
+  await expect(page.locator('#ledger .bi-row:not([hidden])')).toHaveCount(total);
+  expect(new URL(page.url()).search).toBe('');
+
+  await page.locator('#archive-order').selectOption('oldest');
+  const dates = await rows.evaluateAll(list => list.map(row => Number((row as HTMLElement).dataset.timestamp)));
+  expect(dates).toEqual([...dates].sort((a, b) => a - b));
+  expect(new URL(page.url()).searchParams.get('order')).toBe('oldest');
+
+  await page.locator('.bi-branch__link').first().click();
+  await expect(page).toHaveURL(/\/blogs\/category\/[a-z-]+\/$/);
 });
