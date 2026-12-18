@@ -78,19 +78,6 @@ export function initReader() {
   });
   reader.querySelector('[data-print]')?.addEventListener('click', () => window.print());
 
-  /* ── Menus ── */
-  all<HTMLElement>('[data-tafsir-tools] select').forEach((node) => {
-    // Typed loosely: the Worker types in this project shadow HTMLSelectElement.
-    const select = node as HTMLElement & { value: string };
-    // Options hold site paths; anything that resolves off this origin is ignored.
-    select.addEventListener('change', () => {
-      if (!select.value) return;
-      const target = new URL(select.value, window.location.href);
-      if (target.origin !== window.location.origin || target.pathname === window.location.pathname) return;
-      window.location.assign(target.pathname + target.search + target.hash);
-    });
-  });
-
   /* ── Sharing: the system share sheet where there is one, else the clipboard ── */
   const share = async (data: { title: string; text?: string; url?: string }, fallback: string, done: string) => {
     if (navigator.share && matchMedia('(pointer: coarse)').matches) {

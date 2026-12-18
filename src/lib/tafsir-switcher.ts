@@ -14,12 +14,23 @@ type VerseIndex = Record<string, { r: VerseRanges; g?: boolean }>;
 const ALL = '';
 const PROMPT = 'choose';
 
-const base = (work: string): string => `/projects/tafsir/${work}/`;
+/* The commentaries with reader pages, one per folder in src/data/tafsir/pages
+   (tafsir-switcher.test.mjs keeps the two in step). A URL is built only from
+   these names, whole numbers and the fixed "general" segment, never from
+   text read off the page. */
+export const TAFSIR_WORKS = ['mujahid', 'tabari', 'thawri', 'zamakhshari'] as const;
+type Work = (typeof TAFSIR_WORKS)[number];
+/* GENERAL in tafsir-edition-html.ts, which reads files and so cannot load here. */
+const GENERAL = 'general';
 
-/* The work comes from a data attribute and the surah and verse from menu
-   values; only slugs and whole numbers may become part of a URL. */
-const SLUG = /^[a-z0-9-]+$/;
-const NUMBER = /^\d+$/;
+const base = (work: Work): string => `/projects/tafsir/${work}/`;
+
+/** A menu value as a positive whole number, or null. */
+function wholeNumber(value: string): number | null {
+  if (!/^\d+$/.test(value)) return null;
+  const number = Number.parseInt(value, 10);
+  return number > 0 ? number : null;
+}
 
 function isVerseIndex(value: unknown): value is VerseIndex {
   return typeof value === 'object' && value !== null && Object.values(value).every((entry) => Array.isArray((entry as { r?: unknown }).r));
@@ -39,11 +50,11 @@ function chooseOption(): HTMLOptionElement {
 }
 
 function initSwitcher(form: HTMLFormElement): void {
-  const work = form.dataset.work;
-  const general = form.dataset.general ?? 'general';
+  const work = TAFSIR_WORKS.find((name) => name === form.dataset.work);
+  const general = form.dataset.general ?? GENERAL;
   const surahMenu = form.querySelector<Menu>('[data-switch-surah]');
   const verseMenu = form.querySelector<Menu>('[data-switch-verse]');
-  if (!work || !SLUG.test(work) || !surahMenu || !verseMenu) return;
+  if (!work || !surahMenu || !verseMenu) return;
   const startSurah = surahMenu.value;
   const startVerse = verseMenu.value;
   let index: Promise<VerseIndex> | null = null;
@@ -59,8 +70,19 @@ function initSwitcher(form: HTMLFormElement): void {
   };
 
   const goTo = (surah: string, verse: string): void => {
-    if (!NUMBER.test(surah) || (verse && !SLUG.test(verse))) return;
-    location.assign(verse ? `${base(work)}${surah}/${verse}/` : `${base(work)}${surah}/`);
+    const surahNumber = wholeNumber(surah);
+    if (surahNumber === null) return;
+    const page = `${base(work)}${surahNumber}/`;
+    if (!verse) {
+      location.assign(page);
+      return;
+    }
+    if (verse === general) {
+      location.assign(`${page}${GENERAL}/`);
+      return;
+    }
+    const verseNumber = wholeNumber(verse);
+    if (verseNumber !== null) location.assign(`${page}${verseNumber}/`);
   };
 
   surahMenu.addEventListener('change', async () => {
