@@ -1,172 +1,165 @@
 <p align="center">
-  <img src="docs/hadithcritic-blog-banner-ink.svg" alt="HadithCritic Blog Repository" width="100%" />
+  <a href="https://hadithcriticblog.com"><img src="public/og/projects.jpg" alt="HadithCritic: tools for reading transmission" width="100%" /></a>
 </p>
 
 # HadithCritic Blog
 
-The **[HadithCritic platform](https://hadithcriticblog.com)** is a specialized blog dedicated to source-critical hadith studies. This repository serves as the core engine for the platform, housing all published articles, custom interactive UI components, media assets, and a bespoke authoring environment.
-
-Designed for high performance, readability, and rich interactivity, the blog blends scholarship with modern web technologies to present complex transmissions, isnad diagrams, and textual analysis in an accessible format.
+The source of **[hadithcriticblog.com](https://hadithcriticblog.com)**, an independent site for source-critical study of hadith and early Islamic texts. It holds the published studies, five research projects, their data and images, and the scripts that build them.
 
 ---
 
-## Features
+## What is on the site
 
-- **Hadith collections**: early compilations in facing Arabic and English, each built from editable HTML in `src/data/hadith/pages/`, with no authenticity gradings stored or shown. Under `/hadith`.
-- **Articles**: statically generated MDX with custom components like `IsnadDiagram`, `IsnadDilemmaVisual` and `HifzGame` embedded directly into the prose.
-- **Search**: a client-side search over the articles, read from `/search-index.json`, which the build generates from the article collection.
-- **No client hydration**: not one `client:*` directive. Every page is HTML with hand-written vanilla `<script>` where needed.
+### Studies
+
+The articles under `/blogs/` are written in MDX, with isnad diagrams and other figures set directly in the prose. They are grouped in four categories: Origins & Early History, Transmission & Narrators, Theology & Epistemology, and Prophecies & Eschatology.
+
+### Projects
+
+| Project | Address | What it holds |
+| :-- | :-- | :-- |
+| **Hadith Corpus** | `/projects/hadith/` | 46 early collections in facing Arabic and English, with chains and source references. No authenticity grades are stored or shown. |
+| **Tafsīr** | `/projects/tafsir/` | Four commentaries: Mujāhid, Sufyān al-Thawrī, al-Ṭabarī and al-Zamakhsharī. Al-Thawrī is read as a book, a surah to a page in the order of the manuscript; the others are read verse by verse. |
+| **Qira'at Atlas** | `/projects/qiraat/` | The ten canonical readings compared word by word, colored by regional school, with filters for surah, school, tier, reader and transmitter. |
+| **History (Tārīkh)** | `/projects/history/` | Early Arabic histories in English, each with its own book page and reader. Eight of nine are open. |
+| **ICMA Register** | `/projects/icma/` | The isnād-cum-matn studies on the site: the tradition each one traces, its common link and its date. |
+
+### Other pages
+
+- `/projects/islamic-studies-atlas/`: a map of the modern scholarship and how the works cite each other.
+- `/resources/`: a searchable shelf of books, videos, channels, blogs and tools.
+- `/youtube/`: every video on the channel, with a chart, filters and a player.
+- `/contact/`, `/legal/`, `/rss.xml` and `/llms.txt`.
 
 ---
 
-## Tech Stack & Architecture
+## How it is built
 
-- **Framework**: [Astro 7](https://astro.build). Every page is prerendered; only `/api/subscribe` runs on demand.
-- **Content Formatting**: MDX (`@astrojs/mdx`)
-- **Search**: `/search-index.json`, built from the article collection (`src/pages/search-index.json.ts`)
-- **Deployment**: **Cloudflare Workers** via the `@astrojs/cloudflare` adapter and `wrangler.jsonc`.
-
-### Where the docs are
-
-| File                                                              | What it answers                                                                                                            |
-| :---------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------- |
-| **[scripts/site/design-audit.mjs](scripts/site/design-audit.mjs)**, **[check-contrast.mjs](scripts/site/check-contrast.mjs)** | The visual conventions, enforced at build time by `npm run test:design`.                                   |
-| **[CLAUDE.md](CLAUDE.md)**, **[AGENTS.md](AGENTS.md)**  | Working notes and the traps that have cost real time.                                                                      |
-| **[src/components/article/](src/components/article/)**       | The MDX components available inside an article.                                                                            |
+- **[Astro 7](https://astro.build)** with MDX. Every page is prerendered; only `/api/subscribe` runs on demand.
+- **No client framework.** There are no `client:*` directives. Pages are HTML with small vanilla scripts, and reading works without JavaScript.
+- **Search** runs in the browser over `/search-index.json`, which the build writes from the articles.
+- **No database.** Every page is built from files in this repository.
+- **Outside services**: [Resend](https://resend.com) for email signup, Web3Forms for the contact form, and YouTube's privacy-enhanced player, which loads only when a video is chosen.
+- **Hosting**: Cloudflare Workers, through `@astrojs/cloudflare` and `wrangler.jsonc`.
 
 ---
 
-## Repository Structure
+## Repository structure
 
 ```text
 /
-├── docs/                  # Project notes, taxonomy, and source material
-├── public/                # Static assets (favicons, fonts, raw files)
-│   └── images/            # Optimized blog images and media assets
-├── scripts/               # Data pipelines, database tooling, and audits
-│   └── lib/               # Shared helpers for the page builders
+├── public/
+│   ├── fonts/             # Self-hosted fonts
+│   ├── images/            # Article, collection, cover and project images
+│   ├── og/                # Social cards, written by npm run build:og
+│   └── _redirects         # Old addresses and where they went
+├── scripts/               # Data builders, image builders and audits, by area
+│   ├── blog/  hadith/  history/  quran/  tafsir/
+│   ├── og/                # Social card builder
+│   └── site/              # Build, preview, design audit, project backgrounds
 ├── src/
-│   ├── components/        # Custom interactive UI components
-│   │   ├── IsnadDiagram.astro
-│   │   ├── HifzGame.astro
-│   │   ├── ReportCard.astro
-│   │   └── ...
-│   ├── content/articles/  # The core blog posts authored in MDX format
-│   ├── data/              # Generated JSON data used across the site
-│   ├── layouts/           # Site-wide structural layouts
-│   ├── lib/               # Shared utilities
-│   ├── pages/             # Astro application routes
-│   │   ├── hadith/        # The hadith library and its collection pages
-│   │   └── api/           # Subscription endpoint only
-│   └── styles/            # Global visual system and article-specific styles
-└── tests/                 # Playwright suites
+│   ├── components/        # By area: article, hadith, history, home, projects,
+│   │                      # resources, tafsir, youtube
+│   ├── content/articles/  # The studies, in MDX, by category
+│   ├── data/              # Everything the projects are built from
+│   ├── layouts/
+│   ├── lib/               # Shared code, with unit tests in lib/tests/
+│   ├── pages/             # Routes; the projects are under pages/projects/
+│   └── styles/
+├── tests/                 # Playwright suites
+└── vendor/                # A pinned dependency
 ```
+
+### Where the data lives
+
+| Data | Location | Written by |
+| :-- | :-- | :-- |
+| Hadith collections | `src/data/hadith/pages/`; `src/data/hadith/json/` is an export for reuse, one file per collection | `scripts/hadith/` |
+| Tafsīr, verse by verse | `src/data/tafsir/pages/`, `src/data/tafsir/tabari/` | `scripts/tafsir/` |
+| Tafsīr al-Thawrī | `src/data/tafsir/commentaries/thawri.json` | `scripts/tafsir/build-tafsir-thawri.mjs` |
+| Qira'at | `src/data/quran/qiraat/`, one file for each surah with a difference | `npm run build:qiraat` |
+| Histories | `src/data/history/readers/` | `scripts/history/` |
+| ICMA studies and the scholarship atlas | `src/data/research/` | edited by hand |
+| Resources, project links, policy text | `src/data/site/` | edited by hand |
+| YouTube figures | `src/data/site/youtube-meta.json` | `npm run sync:youtube` |
+
+The builders read source files that are not in this repository. Their output is committed, so the site builds without them.
 
 ---
 
-## Getting Started
+## Getting started
 
-### Prerequisites
-
-- **Node.js**: version `>=24.0.0`, as `package.json` declares.
-- **npm**: package manager
-
-### Installation
-
-Use **npm** for this repository. `package-lock.json` is the lockfile used by local setup, GitHub Actions, and Cloudflare builds. Do not switch package managers or generate a second lockfile; the deployment uses `npm ci` and expects the npm lockfile to stay in sync with `package.json`.
-
-Clone the repository, then move into the repository folder (the folder that contains `package.json`) before running npm commands:
+You need **Node.js 24 or later** and npm.
 
 ```bash
-git clone https://github.com/HadithCritic/hadithcriticblog.git
-cd hadithcriticblog
+git clone https://github.com/HadithCritic/HadithCriticBlog.git
+cd HadithCriticBlog
 npm ci
-```
-
-If you already have a checkout, open a terminal in `HadithCriticBlog` itself. Do not run these commands from its parent folder, such as `C:\Users\Jonathan\Desktop\blogs`; `npm` must be able to find this repository's `package.json` and `package-lock.json` in the current folder.
-
-### Environment and secrets
-
-Nothing is required to run the site locally. `.dev.vars` and `.env.local` are both gitignored; the subscription endpoint reads `RESEND_API_KEY` and `RESEND_SEGMENT_ID` from them.
-
-### Local Development
-
-#### Start the site on Windows
-
-Open PowerShell in the repository folder, `HadithCriticBlog` (the folder containing `package.json`). If starting from the parent folder shown in some IDEs, run:
-
-```powershell
-Set-Location .\HadithCriticBlog
-```
-
-Then start the site:
-
-```powershell
 npm run dev
 ```
 
-Keep that terminal open. On a first run, Astro may take a minute or more to optimize dependencies; wait for the `Local` address and the `ready` message before opening the site. Visit **http://localhost:4321/**. The npm `dev` script already binds to `127.0.0.1`, so there is no need to add another host option.
+Then open **http://127.0.0.1:4321/**. The first start can take a minute or more, and the first visit to a page is slower while Astro compiles it. Press **Ctrl+C** to stop.
 
-To stop the server, focus its terminal and press **Ctrl+C**. Run only one dev server at a time; if port 4321 is already occupied by another copy, stop that copy first. After stopping, start it again from the repository folder with `npm run dev`.
+Use npm only. The deployment runs `npm ci`, so `package-lock.json` has to stay in step with `package.json`.
 
-#### Common startup problems
+### Environment
 
-- **`ENOENT` or “package.json not found”**: the terminal is in the wrong folder. Change into `HadithCriticBlog` and try again.
-- **`npm` is not recognized**: install Node.js `>=24.0.0` (which includes npm), then close and reopen the terminal.
-- **Missing modules or a broken install**: from the repository folder, run `npm ci`, wait for it to finish, then run `npm run dev` again. `npm ci` restores the exact dependencies recorded in `package-lock.json`.
-- **Port 4321 is already in use**: stop the other Astro server with Ctrl+C in its terminal, then retry. Do not start a second copy in a different terminal.
-- **The browser says it cannot connect**: check that the terminal is still running and has printed the `Local` address; open `http://localhost:4321/` after the ready message.
+The site runs locally with no secrets. These are read when present. Both files are ignored by git:
 
-Do not run `npm install --legacy-peer-deps` as a routine fix. If npm reports a dependency or lockfile error, first run `npm ci` from this repository and keep `package.json` and `package-lock.json` together.
+| Variable | File | Used for |
+| :-- | :-- | :-- |
+| `RESEND_API_KEY`, `RESEND_SEGMENT_ID` | `.dev.vars` | Email signup |
+| `YOUTUBE_API_KEY` | `.env` | `npm run sync:youtube` |
 
-The first visit to a route can take longer while Astro compiles it. Give the terminal time to finish before treating a slow first page load as a site error.
+### Common problems
 
-#### Available Development Commands
-
-| Command                                                     | Action                                                                                                   |
-| :---------------------------------------------------------- | :------------------------------------------------------------------------------------------------------- |
-| `npm run dev`                                             | Start the Astro development server at`http://127.0.0.1:4321`                                           |
-| `npm run build`                                           | Build the site to `./dist/`                                                                              |
-| `npm run preview`                                         | Preview the production build locally at`http://127.0.0.1:4321` (required to test search functionality) |
-| `npm run check`                                           | Astro and TypeScript type check                                                                          |
-| `npm run validate`                                        | Full suite: footnote lint, unit tests, tafsir tests, type check, design audit, build                     |
-| `npm run lint:footnotes`                                  | Footnote structure lint across the articles                                                              |
-| `npm run test:design`                                     | Enforce the visual conventions in `design-audit.mjs` and the contrast check                              |
-| `npm run test:lib`                                        | Every unit test in `src/lib/tests` (subscribe, normalization, research graph, home, collections)          |
-| `npm run test:normalize`                                  | Arabic normalization and formatting only (a subset of `test:lib`)                                        |
-| `npm run test:e2e`                                        | The full Playwright suite                                                                                |
-| `npm run build:e2e`                                       | Build with draft articles included, which the end-to-end run needs                                       |
-| `npm run build:og`                                        | Regenerate the Open Graph card images                                                                    |
+- **`package.json` not found**: the terminal is in the wrong folder. Move into `HadithCriticBlog`.
+- **Missing modules**: run `npm ci` again. Avoid `npm install --legacy-peer-deps`.
+- **Port 4321 is in use**: another copy is running. Stop it before starting a new one.
 
 ---
 
-## Data
+## Commands
 
-The site has no database. Every page is built from files in this repository: the articles in `src/content/articles/`, the hadith collections in `src/data/hadith/pages/`, and the other research data under `src/data/`. Public subscription signup adds contacts to Resend.
+| Command | What it does |
+| :-- | :-- |
+| `npm run dev` | Development server at `http://127.0.0.1:4321` |
+| `npm run build` | Build the site to `dist/` |
+| `npm run preview` | Serve the built site |
+| `npm run validate` | Footnote lint, unit tests, tafsir tests, type check, design audit and build |
+| `npm run check` | Astro and TypeScript type check |
+| `npm run test:lib` | Unit tests in `src/lib/tests/` |
+| `npm run test:tafsir` | Tafsīr parser tests |
+| `npm run test:design` | Design audit of the source files |
+| `npm run lint:footnotes` | Footnote structure across the articles |
+| `npm run build:e2e` | Build with draft articles included, for the browser tests |
+| `npm run test:e2e` | Playwright suite, against a built site |
+| `npm run build:og` | Redraw the social cards |
+| `npm run build:qiraat -- <catalog folder> <al-Nashr JSON>` | Rebuild the Qira'at Atlas data |
+| `npm run build:tafsir -- <source.json>` | Rebuild the al-Ṭabarī data |
+| `npm run sync:youtube` | Refresh video titles, lengths and view counts |
+
+To run the browser tests, stop the development server first, then:
+
+```bash
+npm run build:e2e
+npm run test:e2e
+```
+
+With the development server running, `node scripts/site/check-contrast.mjs` measures text contrast on the rendered pages. It is not part of `npm run validate`.
 
 ---
 
-## Scripts & Utilities
+## Contributing
 
-The `scripts/` directory holds the data pipelines and audits.
+Corrections, editions and translations are welcome. Open an issue or write through the [contact page](https://hadithcriticblog.com/contact/).
 
-| Script                                                                                                                                                         | Purpose                                                                                                                                                                       |
-| :------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `build-for-e2e.mjs`                                                                                                                                          | Builds the site with draft articles included, for the end-to-end run.                                                                                                         |
-| `build-og-images.mjs`                                                                                                                                        | Generates the Open Graph card images with Satori.                                                                                                                             |
-| `build-quran-data.cjs`                                                                                                                                       | Generates Quranic verse JSON data for quick citations within blog articles.                                                                                                   |
-| `optimize-images.cjs`                                                                                                                                        | Converts heavy PNG/JPG files in`public/` to optimized WebP.                                                                                                                 |
-| `design-audit.mjs`, `check-contrast.mjs`                                                                                                                   | Enforce the visual conventions and WCAG AA at build time.                                                                                                                     |
-| `lint-footnotes.mjs`                                                                                                                                         | Footnote structure lint across the articles.                                                                                                                                  |
+Work happens on `drafts` and is merged to `main`. Pushes and pull requests to either branch run the full set of checks in [ci.yml](.github/workflows/ci.yml). Commit messages follow [Conventional Commits](https://www.conventionalcommits.org).
 
 ---
 
 ## Deployment
 
-The site deploys to the Cloudflare Worker named **`hcb`**.
+The site deploys to the Cloudflare Worker **`hcb`**. A push to `main` starts one Workers Build, which runs `npm run build` and then `npx wrangler deploy`.
 
-1. Push changes to the main branch.
-2. The single production Workers Build for `main` runs `npm run build`, then `npx wrangler deploy`. It uses the Astro Cloudflare adapter and `wrangler.jsonc`.
-3. Prerendered pages are served as static assets.
-
-Runtime secrets `RESEND_API_KEY` and `RESEND_SEGMENT_ID` are used only for subscription signup; the signup endpoint is rate limited by the Worker binding in `wrangler.jsonc`.
+Set `RESEND_API_KEY` and `RESEND_SEGMENT_ID` as Worker secrets. Signup is rate limited by the `SUBSCRIBE_LIMITER` binding in `wrangler.jsonc`.
