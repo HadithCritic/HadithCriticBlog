@@ -51,6 +51,7 @@ function loadArticles() {
         id,
         title: field(head, 'title'),
         category: field(head, 'category'),
+        thumbnail: field(head, 'thumbnail'),
         date: new Date(field(head, 'date')),
         draft: field(head, 'draft') === 'true',
         preview: field(head, 'preview') === 'true'
@@ -63,17 +64,22 @@ function loadArticles() {
 /**
  * The /projects/hadith library, counted the way src/lib/hadith-library.ts and
  * src/lib/collection-units.ts count it: each collection's chapter index, less
- * "sections" entries, with the same fixed figures for the editions without one.
+ * "sections" entries, or the count its single-page reader records, with the same
+ * fixed figures for the editions that have neither.
  */
-function loadLibrary() {
+export function loadLibrary() {
   const NARRATION_COUNTS = { 'birr-al-walidayn': 78 };
   const FIXED_COUNTS = { 'sahifat-hammam-ibn-munabbih': 138, 'fada-il-makka': 7 };
   const shamail = { slug: 'al-shama-il-al-muhammadiyah', title_en: "Al-Shama'il al-Muhammadiyah", title_ar: 'الشمائل المحمدية' };
   const count = (slug) => {
     if (NARRATION_COUNTS[slug]) return NARRATION_COUNTS[slug];
-    const index = path.join('src/data/hadith/pages', slug, 'chapter-index.json');
-    if (!fs.existsSync(index)) return FIXED_COUNTS[slug];
-    return readJson(index).filter((entry) => entry.unit !== 'sections').reduce((sum, entry) => sum + entry.count, 0);
+    const pages = path.join('src/data/hadith/pages', slug);
+    const index = path.join(pages, 'chapter-index.json');
+    if (fs.existsSync(index)) return readJson(index).filter((entry) => entry.unit !== 'sections').reduce((sum, entry) => sum + entry.count, 0);
+    const reader = path.join(pages, 'reader-meta.json');
+    const total = fs.existsSync(reader) ? readJson(reader).count : FIXED_COUNTS[slug];
+    if (!Number.isInteger(total)) throw new Error(`No narration count for ${slug}.`);
+    return total;
   };
   const collections = [shamail, ...readJson('src/data/hadith/reader-editions.json')]
     .map((edition) => ({ ...edition, hadith_count: count(edition.slug) }));

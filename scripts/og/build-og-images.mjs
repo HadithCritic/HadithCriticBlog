@@ -226,13 +226,13 @@ async function main() {
     factsList: [`${articles.length} studies`, `${n(library.narrations)} narrations`]
   }), 'default.jpg');
 
+  // Each study names its own art; the thumbnail's full-size file has no width in its name.
   const latestArt = articles.slice(0, 3).map((a) => {
-    const stem = a.id.split('/').pop().match(/^(\d+)-/)?.[1];
-    const file = stem && fs.readdirSync('public/images/blog/editorial').find((f) => f.startsWith(`${stem}-`) && f.endsWith('-720.webp'));
-    return file ? `public/images/blog/editorial/${file}` : null;
-  }).filter(Boolean);
+    if (!a.thumbnail) throw new Error(`No thumbnail for ${a.id}.`);
+    return `public${a.thumbnail.replace(/-\d+\.webp$/, '.webp')}`;
+  });
   await emit(async () => card({
-    art: await editorial('academia', 700), logo,
+    art: await editorial('blog', 700), logo,
     kicker: 'From the archive', title: 'Research, analysis, and', accent: 'critical inquiry.', size: 74, titleWidth: 600,
     factsList: [`${articles.length} studies`, '4 research branches'],
     signature: proofFan(await Promise.all(latestArt.map((f) => raster(f, 600, 400, { position: 'right', zoom: 1.35 })))), sigPos: { bottom: '30px' }
@@ -268,7 +268,7 @@ async function main() {
     await emit(async () => card({
       art: await art('home', 760), logo,
       kicker: 'Research branch', title: `${first} &`, accent: rest.join(' & '), size: 76, titleWidth: 560,
-      factsList: [`${inBranch.length} studies`, `Latest ${inBranch[0].date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`],
+      factsList: [`${inBranch.length} studies`, `Latest ${inBranch[0].date.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })}`],
       signature: branchList(C.category[name], inBranch.slice(0, 3).map((a) => ({ folio: folio(a), title: a.title }))),
       sigPos: { bottom: '30px' }
     }), `category/${categorySlug(name)}.jpg`);
@@ -277,10 +277,10 @@ async function main() {
   // ---- research projects ------------------------------------------------
   await emit(async () => card({
     art: await art('corpus'), logo,
-    kicker: 'Early hadith collections', title: 'The Hadith', accent: 'Library', arabicTitle: 'الحديث', size: 78, titleWidth: 560,
+    kicker: 'Early hadith collections', title: 'The Hadith', accent: 'Corpus', arabicTitle: 'الحديث', size: 78, titleWidth: 560,
     factsList: ['Facing Arabic and English', 'No authenticity grading'],
     signature: catalogueCard({
-      head: 'Catalogue card', headRight: 'Local editions', lead: 'Narrations', figure: n(library.narrations),
+      head: 'Catalog card', headRight: 'Local editions', lead: 'Narrations', figure: n(library.narrations),
       rows: [['Collections', library.collections.length]]
     })
   }), 'hadith.jpg');
