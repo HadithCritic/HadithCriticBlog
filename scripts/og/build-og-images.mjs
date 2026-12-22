@@ -99,7 +99,7 @@ function familyMix(icma) {
     div({ gap: '3px', height: '14px', marginBottom: '14px' }, icma.families.map((f) => div({ width: `${(f.count / total) * 100}%`, height: '14px', background: f.bg }))),
     div({ flexWrap: 'wrap', columnGap: '20px' }, icma.families.map((f) =>
       div({ alignItems: 'center', gap: '9px', width: '186px', padding: '6px 0', borderBottom: `1px solid ${C.ruleSoft}` }, [
-        div({ width: '13px', height: '13px', background: f.bg, border: '1px solid rgba(242,235,220,0.35)' }),
+        div({ width: '13px', height: '13px', flexShrink: 0, background: f.bg, border: '1px solid rgba(242,235,220,0.35)' }),
         text({ fontFamily: 'Serif', fontWeight: 600, fontSize: 17, color: C.parchment, flexGrow: 1 }, f.label),
         text({ fontFamily: 'Plex', fontWeight: 500, fontSize: 14, color: C.ash }, f.count)
       ])

@@ -78,9 +78,12 @@ export async function loadFonts() {
 
 // ---------------------------------------------------------------- elements
 
-export const div = (style, children = []) => ({ type: 'div', props: { style: { display: 'flex', ...style }, children } });
-export const text = (style, value) => ({ type: 'div', props: { style: { display: 'flex', ...style }, children: String(value) } });
-export const img = (src, style) => ({ type: 'img', props: { src, width: style.width, height: style.height, style } });
+/* A width here includes the padding and border. satori 0.65 follows the browser
+   default, where it does not. */
+const BOX = { boxSizing: 'border-box' };
+export const div = (style, children = []) => ({ type: 'div', props: { style: { ...BOX, display: 'flex', ...style }, children } });
+export const text = (style, value) => ({ type: 'div', props: { style: { ...BOX, display: 'flex', ...style }, children: String(value) } });
+export const img = (src, style) => ({ type: 'img', props: { src, width: style.width, height: style.height, style: { ...BOX, ...style } } });
 
 /** A raster as a data URI, cropped to the box it will fill. */
 export async function raster(file, width, height, { position = 'right', quality = 84, modulate, zoom = 1 } = {}) {
