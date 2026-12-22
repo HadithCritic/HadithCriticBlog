@@ -1,10 +1,12 @@
-/* Behavior for a history reading page (styles in history-reader.css): text
-   size, the contents drawer and its filter, the heading being read, reading
+/* Behavior for a reading page of a history or of a commentary read as a book
+   (styles in history-reader.css and tafsir-book.css): text
+   size, the paper or dark setting of the leaf, the contents drawer and its filter, the heading being read, reading
    progress, note popovers, the translation notes panel, and remembering the
    page so the title page can offer to continue. */
 import { wireFilter, writeLast } from './history-contents.js';
 
 const SIZE_KEY = 'hc-history-reader-fs';
+const TONE_KEY = 'hc-history-tone';
 const SIZE_MIN = 16;
 const SIZE_MAX = 27;
 
@@ -48,6 +50,16 @@ function init(root) {
     });
   }
 
+  // ---------- paper or dark ----------
+  const toneButton = $('[data-hx-tone]');
+  const showTone = () => toneButton.setAttribute('aria-pressed', root.dataset.tone === 'dark' ? 'true' : 'false');
+  toneButton.addEventListener('click', () => {
+    root.dataset.tone = root.dataset.tone === 'dark' ? 'paper' : 'dark';
+    store(TONE_KEY, root.dataset.tone);
+    showTone();
+  });
+  showTone();
+
   // ---------- contents drawer ----------
   const rail = $('[data-hx-rail]');
   const navButton = $('[data-hx-nav]');
@@ -64,15 +76,26 @@ function init(root) {
   const current = $('[aria-current="page"]', rail);
   if (current) {
     const scroller = $('.hx-rail__scroll', rail);
-    scroller.scrollTop = current.offsetTop - scroller.clientHeight / 3;
+    // The chapter's own name stays in view above its pages while there is room for both.
+    const top = current.offsetTop - scroller.clientHeight / 3;
+    const chapterTop = (current.closest('[data-hx-row]')?.offsetTop ?? top) - 8;
+    scroller.scrollTop = current.offsetTop - chapterTop < scroller.clientHeight * 0.7 ? chapterTop : top;
   }
 
   // ---------- note popovers ----------
+  /* A note marker, or a verse number beside a report, opens the entry it links to in place. */
   const pop = $('#pop');
+  let opener = null;
+  const closePop = () => {
+    if (pop.hidden) return;
+    const held = pop.contains(document.activeElement);
+    pop.hidden = true;
+    if (held) opener?.focus({ preventScroll: true });
+  };
   root.addEventListener('click', (event) => {
-    const link = event.target.closest('.note-ref a');
+    const link = event.target.closest('.note-ref a, a[data-hx-pop]');
     if (!link) {
-      if (!event.target.closest('#pop')) pop.hidden = true;
+      if (!event.target.closest('#pop') || event.target.closest('#pop a')) pop.hidden = true;
       return;
     }
     const note = document.getElementById(link.hash.slice(1));
@@ -82,19 +105,23 @@ function init(root) {
     const copy = source.cloneNode(true);
     copy.querySelectorAll('.note-back').forEach((back) => back.remove());
     const label = document.createElement('strong');
-    label.textContent = `Note ${link.textContent}`;
+    label.textContent = link.dataset.hxPop ?? `Note ${link.textContent}`;
     const noteBody = document.createElement('div');
     noteBody.append(...copy.childNodes);
     const go = document.createElement('a');
     go.href = link.hash;
-    go.textContent = 'Go to the note';
-    go.addEventListener('click', () => { pop.hidden = true; });
+    go.textContent = root.dataset.popGo ?? 'Go to the note';
     pop.replaceChildren(label, noteBody, go);
     pop.hidden = false;
+    opener = link;
     const box = link.getBoundingClientRect();
     const frame = root.getBoundingClientRect();
-    pop.style.top = `${box.bottom - frame.top + 10}px`;
+    // Under the link, or over it when the entry would run off the foot of the window.
+    const under = box.bottom + 10 + pop.offsetHeight <= innerHeight;
+    const over = box.top - 10 - pop.offsetHeight >= bar.getBoundingClientRect().bottom;
+    pop.style.top = `${(under || !over ? box.bottom + 10 : box.top - 10 - pop.offsetHeight) - frame.top}px`;
     pop.style.left = `${Math.max(8, Math.min(box.left - frame.left - 40, frame.width - pop.offsetWidth - 8))}px`;
+    if (pop.hasAttribute('tabindex')) pop.focus({ preventScroll: true });
   });
 
   // ---------- translation notes panel ----------
@@ -133,7 +160,7 @@ function init(root) {
 
   addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
-    pop.hidden = true;
+    closePop();
     setNav(false);
     closeNotes();
   });
@@ -146,7 +173,7 @@ function init(root) {
   const progress = $('[data-hx-progress]');
   const outline = $('[data-hx-outline]');
   const links = new Map($$('a', outline ?? document.createElement('div')).map((link) => [link.hash.slice(1), link]));
-  const marks = $$('h3[id], h4[id], p.label[id], p.subhead[id], section.gathered[id]', content);
+  const marks = $$('h3[id], h4[id], p.label[id], p.subhead[id], section.gathered[id], [data-hx-mark]', content);
   const chapterTitle = here.textContent;
   const firstYear = marks.find((item) => item.matches('h3.year')) ?? null;
   const undated = panel ? $$('.tn', panel).some((note) => !note.dataset.year) : false;
@@ -188,6 +215,10 @@ function init(root) {
     let label = chapterTitle;
     for (let i = index; i >= 0; i -= 1) {
       const candidate = marks[i];
+      if (candidate.dataset.hxMark) {
+        label = `${chapterTitle}, ${candidate.dataset.hxMark.toLowerCase()}`;
+        break;
+      }
       if (candidate.matches('h3, section.gathered')) {
         label = (candidate.matches('section') ? candidate.querySelector('.ch-title') : candidate.querySelector('.year-n') ?? candidate)?.textContent ?? label;
         break;

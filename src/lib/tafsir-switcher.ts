@@ -14,11 +14,11 @@ type VerseIndex = Record<string, { r: VerseRanges; g?: boolean }>;
 const ALL = '';
 const PROMPT = 'choose';
 
-/* The commentaries with reader pages, one per folder in src/data/tafsir/pages
-   (tafsir-switcher.test.mjs keeps the two in step). A URL is built only from
+/* The commentaries read verse by verse, one per folder in
+   src/data/tafsir/pages (tafsir-switcher.test.mjs keeps the two in step). A URL is built only from
    these names, whole numbers and the fixed "general" segment, never from
    text read off the page. */
-export const TAFSIR_WORKS = ['mujahid', 'tabari', 'thawri', 'zamakhshari'] as const;
+export const TAFSIR_WORKS = ['mujahid', 'tabari', 'zamakhshari'] as const;
 type Work = (typeof TAFSIR_WORKS)[number];
 /* GENERAL in tafsir-edition-html.ts, which reads files and so cannot load here. */
 const GENERAL = 'general';

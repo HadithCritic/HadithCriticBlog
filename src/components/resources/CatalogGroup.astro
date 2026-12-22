@@ -1,0 +1,50 @@
+---
+/* One kind of entry in the catalog. Books stand as their printed covers,
+   GitBooks and documentaries as rows whose bars compare their lengths,
+   channels and blogs in pairs, and the tools in their own colors. */
+import type { ShelfEntry, ShelfGroup } from '../../lib/resource-shelf';
+import { formatCount } from '../../lib/home-data-core';
+
+interface Props {
+  group: ShelfGroup;
+}
+
+const { group } = Astro.props;
+const LAYOUT: Record<ShelfGroup['kind'], 'covers' | 'bars' | 'pairs' | 'tiles'> = {
+  PDF: 'covers', GitBook: 'bars', Video: 'bars', Channel: 'pairs', Blog: 'pairs', Tool: 'tiles',
+};
+const layout = LAYOUT[group.kind];
+const linkProps = (entry: ShelfEntry) => (entry.own ? {} : { target: '_blank', rel: 'noopener noreferrer' });
+/* A host with no natural break (submissiontogod.wordpress.com) may wrap after a dot, not mid-word. */
+const breakable = (text: string): string => text.replace(/\.(?=\w)/g, '.\u200b');
+const tileStyle = ({ brand }: ShelfEntry) => (brand ? `--t-bg: ${brand.bg}; --t-ink: ${brand.ink}; --t-accent: ${brand.accent}` : undefined);
+---
+
+<section id={group.id} class={`rs-group rs-group--${layout}`} style={`--kind: ${group.ink}`} aria-labelledby={`heading-${group.id}`}>
+  <header class="rs-group__head">
+    <h3 id={`heading-${group.id}`}>{group.title}</h3>
+    <p>{group.note}</p>
+  </header>
+  <ul class={`rs-${layout}`}>
+    {group.entries.map((entry) => (
+      <li id={entry.id} class="rs-entry" style={layout === 'tiles' ? tileStyle(entry) : undefined} data-resource data-format={entry.tag} data-search={entry.search}>
+        {layout === 'covers' && <img class="rs-entry__cover" src={entry.cover} alt="" width="240" height="360" loading="lazy" decoding="async" />}
+        {layout !== 'covers' && layout !== 'tiles' && (
+          <p class="rs-entry__length">
+            {entry.length === undefined
+              ? <span class="rs-entry__unit rs-entry__unit--only">{entry.tag}</span>
+              : <Fragment><b>{formatCount(entry.length)}</b>{' '}<span class="rs-entry__unit">{entry.unit}</span></Fragment>}
+          </p>
+        )}
+        <div class="rs-entry__main">
+          <h4><a href={entry.href} {...linkProps(entry)}>{entry.title}{!entry.own && <span class="sr-only"> (opens in a new tab)</span>}</a></h4>
+          <p class="rs-entry__text">{entry.description}</p>
+          {layout === 'covers' && <p class="rs-entry__place">{entry.measure}, PDF</p>}
+          {layout === 'pairs' && <p class="rs-entry__place">{breakable(entry.place)}</p>}
+          {layout === 'tiles' && <p class="rs-entry__place">{entry.place}</p>}
+        </div>
+        {layout === 'bars' && <span class="rs-entry__bar" style={`--share: ${entry.share.toFixed(4)}`} aria-hidden="true"></span>}
+      </li>
+    ))}
+  </ul>
+</section>

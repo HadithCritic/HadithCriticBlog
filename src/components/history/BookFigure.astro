@@ -1,0 +1,68 @@
+---
+/* A history drawn to scale (src/lib/history-figure.ts): a chronicle by how
+   much it says under each year, any other book by the length of its chapters
+   or parts, each line divided at its pages or chapters. Styles are in
+   history-book.css. */
+import type { HistoryBook } from '../../lib/history-book';
+import type { BookLine, YearChart } from '../../lib/history-figure';
+import { bookChart } from '../../lib/history-figure';
+import { chapterHref, count } from '../../lib/history-library';
+import { duration } from '../../lib/history-text';
+
+interface Props { book: HistoryBook; }
+const { book } = Astro.props;
+const chart = bookChart(book);
+
+const SHORT: Record<HistoryBook['layout'], [string, string]> = {
+  annals: ['shorter entry', 'shorter entries'],
+  reports: ['shorter chapter', 'shorter chapters'],
+  roster: ['shorter list', 'shorter lists'],
+  entries: ['shorter entry', 'shorter entries'],
+  narrative: ['shorter chapter', 'shorter chapters'],
+};
+
+const lineTitle = (line: BookLine): string => line.title || count(line.chapters.length, ...SHORT[book.layout]);
+const lineSize = (line: BookLine): string | null => {
+  if (line.unit === 'page') return count(line.segments.length, 'page');
+  return book.parts.length > 1 ? count(line.chapters.length, 'chapter') : null;
+};
+const lineTime = (line: BookLine): string => duration(Math.max(1, Math.round((line.words / book.words) * book.minutes)));
+
+/* The year chart: one unit a year, the bars drawn upward from the axis. */
+const TICK = 20;
+const at = (years: YearChart, year: number): number => ((year - years.from + 0.5) / (years.to - years.from + 1)) * 100;
+const ticks = (years: YearChart): number[] => {
+  const inner = Array.from({ length: Math.floor(years.to / TICK) }, (_, index) => (index + 1) * TICK).filter((year) => year > years.from + 8 && year < years.to - 8);
+  return [years.from, ...inner, years.to];
+};
+const peaks = chart.kind === 'years' ? chart.bars.filter((bar) => bar.peak) : [];
+---
+
+{chart.kind === 'years' ? (
+  <div class="hb-years" role="img" aria-label={`How much the chronicle says under each year, ${chart.from} to ${chart.to} AH. It says most under the years ${peaks.map((bar) => bar.year).join(', ')}.`}>
+    <div class="hb-years__plot">
+      {peaks.map((bar) => <span class="hb-years__peak" style={`--x:${at(chart, bar.year).toFixed(2)}%;--h:${bar.share.toFixed(3)}`}>{bar.year}</span>)}
+      <svg viewBox={`0 0 ${chart.to - chart.from + 1} 100`} preserveAspectRatio="none" focusable="false">
+        {chart.bars.map((bar) => <rect class:list={[bar.peak && 'is-peak']} x={bar.year - chart.from + 0.12} y={(100 - Math.max(1, bar.share * 100)).toFixed(1)} width="0.76" height={Math.max(1, bar.share * 100).toFixed(1)} />)}
+      </svg>
+    </div>
+    <div class="hb-years__reigns">
+      {chart.reigns.map((reign) => (
+        <span title={`${reign.title}, ${reign.from === reign.to ? reign.from : `${reign.from} to ${reign.to}`} AH`} style={`--x:${(((reign.from - chart.from) / (chart.to - chart.from + 1)) * 100).toFixed(2)}%;--w:${(((reign.to - reign.from + 1) / (chart.to - chart.from + 1)) * 100).toFixed(2)}%`}></span>
+      ))}
+    </div>
+    <p class="hb-years__axis">{ticks(chart).map((year) => <span style={`--x:${at(chart, year).toFixed(2)}%`}>{year}</span>)}</p>
+  </div>
+) : (
+  <ol class="hb-lines">
+    {chart.lines.map((line) => (
+      <li>
+        <a class:list={['hb-line', !line.title && 'is-short']} href={chapterHref(book, book.chapters[line.chapters[0]])}>
+          <span class="hb-line__title"><bdi>{lineTitle(line)}</bdi>{lineSize(line) && <small>{lineSize(line)}</small>}</span>
+          <span class="hb-line__strip" aria-hidden="true">{line.segments.map((share) => <i class:list={[share < 0.006 && 'is-thin']} style={`--w:${(share * 100).toFixed(2)}%`}></i>)}</span>
+          <span class="hb-line__time">{lineTime(line)}</span>
+        </a>
+      </li>
+    ))}
+  </ol>
+)}

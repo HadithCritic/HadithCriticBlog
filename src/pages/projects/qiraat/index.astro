@@ -1,0 +1,231 @@
+---
+/* The Qira'at Atlas's front page, in the plate language of its card on
+   /projects/: one word in both its forms on the paper card, the five centers
+   with their readers as the color key, the search over the whole Qur'an, every
+   surah shaded by how many of its words differ, then how the Atlas is read and
+   what it leaves out. */
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import PlateHero from '../../../components/projects/PlateHero.astro';
+import CollationFigure from '../../../components/projects/CollationFigure.astro';
+import AtlasFilter from '../../../components/projects/qiraat/AtlasFilter.astro';
+import CollationKey from '../../../components/projects/qiraat/CollationKey.astro';
+import { READERS } from '../../../data/quran/qiraat-readers';
+import { atlasCenters, atlasSurahs, atlasTiers, atlasTotals, surahHref } from '../../../lib/qiraat-data';
+import { collationPlate } from '../../../lib/project-plates';
+import { plural } from '../../../lib/qiraat';
+import { OG } from '../../../lib/seo';
+import '../../../styles/home.css';
+import '../../../styles/plates.css';
+import '../../../styles/qiraat-collation.css';
+import '../../../styles/project-qiraat.css';
+
+const plate = collationPlate();
+const n = (value: number) => value.toLocaleString('en-US');
+const most = Math.max(...atlasCenters.flatMap((center) => center.readers.map((reader) => reader.departures)));
+const without = atlasSurahs.filter((surah) => !surah.words).length;
+const LEVELS = [1, 2, 3, 4];
+---
+
+<BaseLayout
+  image={OG.qiraat}
+  title="Qira’at Atlas | HadithCritic Projects"
+  description={`The ten canonical readings of the Qur’an compared verse by verse: ${n(atlasTotals.words)} words that differ, with the reader, transmitter and regional center of every form.`}
+>
+  <div class="home pl-page qa-page" data-plate="qiraat">
+    <PlateHero
+      id="qiraat"
+      arabic="القراءات"
+      title="Qira’at"
+      accent="Atlas"
+      titleId="qa-title"
+      label="One word, two readings"
+      source={plate.source}
+      sourceHref={plate.href}
+    >
+      <p>
+        Where the ten canonical readings of the Qur’an differ, word by word: each form, the readers and
+        transmitters who hold it, the city they taught in, and the passage of al-Nashr that records it.
+      </p>
+      <Fragment slot="actions">
+        <a class="pl-btn" href="#inspect">Compare the readings</a>
+        <a class="pl-btn pl-btn--ghost" href="#surahs">Open a surah</a>
+      </Fragment>
+      <Fragment slot="register">
+        <div><dt>readers</dt><dd>{READERS.length}</dd></div>
+        <div><dt>transmitters</dt><dd>{atlasTotals.transmitters}</dd></div>
+        <div><dt>words that differ</dt><dd>{n(atlasTotals.words)}</dd></div>
+        <div><dt>verses</dt><dd>{n(atlasTotals.verses)}</dd></div>
+      </Fragment>
+      <CollationFigure slot="figure" plate={plate} />
+    </PlateHero>
+
+    <section id="centers" class="pl-section" aria-labelledby="centers-title">
+      <div class="pl-wrap">
+        <div class="pl-exhibit">
+          <header class="pl-head reveal">
+            <p class="pl-eyebrow">The five centers</p>
+            <h2 id="centers-title" class="pl-heading">Five cities, ten readers.</h2>
+            <p class="pl-lede">Ten readers in five cities, each known through two transmitters. The bars count the words a reader has differently from the printed text, which follows Ḥafṣ from ʿĀṣim.</p>
+          </header>
+          <div class="pl-sheet qa-centers">
+            {atlasCenters.map((center) => (
+              <section class="qa-center" data-center={center.id} aria-labelledby={`center-${center.id}`}>
+                <h3 id={`center-${center.id}`}><span lang="ar" dir="rtl">{center.ar}</span>{center.name}</h3>
+                <ul>
+                  {center.readers.map((reader) => (
+                    <li>
+                      <p class="qa-center__name">
+                        <a href={`/projects/qiraat/?reader=${reader.id}#inspect`} data-qa-pick={reader.id}>{reader.name}</a>
+                        <span lang="ar" dir="rtl">{reader.ar}</span>
+                        <small>d. {reader.died} AH{reader.tier === 'ten' && ', one of the Three'}</small>
+                      </p>
+                      <p class="qa-center__from">{reader.transmitters.map((transmitter, i) => <Fragment>{i > 0 && ', '}<span>{transmitter.name} <small>d. {transmitter.died}</small></span></Fragment>)}</p>
+                      <p class="qa-center__bar">
+                        <i aria-hidden="true"><b style={`width:${((reader.departures / most) * 100).toFixed(1)}%`}></b></i>
+                        <span>{n(reader.departures)}<span class="sr-only"> words differ from the printed text</span></span>
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+            <p class="qa-centers__note">A word counts once for a reader if either transmitter differs. ʿĀṣim’s are all Shuʿba’s, since his other transmitter is Ḥafṣ.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="inspect" class="pl-section" aria-labelledby="inspect-title" data-qa-inspect data-src="/projects/qiraat/data/readings.json">
+      <div class="pl-wrap">
+        <header class="pl-head reveal">
+          <p class="pl-eyebrow">Compare</p>
+          <h2 id="inspect-title" class="pl-heading">Who reads what, and where.</h2>
+          <p class="pl-lede">Choose a center, a reader or one transmitter to see every word where they differ from the printed text, or from any other transmitter.</p>
+        </header>
+        <noscript><p class="qa-plain">This comparison needs JavaScript. Every surah below lists all of its readings without it.</p></noscript>
+        <AtlasFilter>
+          <label>
+            <span>Surah or verse</span>
+            <input type="text" placeholder="All, or 2:125, al-Kahf" autocomplete="off" spellcheck="false" list="qa-surah-names" data-qa-place />
+          </label>
+        </AtlasFilter>
+        <datalist id="qa-surah-names">{atlasSurahs.filter((surah) => surah.words).map((surah) => <option value={surah.latin}></option>)}</datalist>
+
+        <div class="pl-sheet qa-sheet" data-js-only hidden>
+          <div class="qa-sheet__top">
+            <p class="qa-status" role="status" data-qa-status>Loading the readings.</p>
+            <button type="button" class="qa-reset" data-qa-reset hidden>Clear the filter</button>
+          </div>
+          <div class="qa-spread" data-qa-spread hidden>
+            <div class="qa-spread__bars" aria-hidden="true">
+              {atlasSurahs.map((surah) => <i data-qa-bar={surah.n} data-name={surah.latin}></i>)}
+            </div>
+            <p><span>Surah 1</span><span data-qa-peak></span><span>114</span></p>
+          </div>
+          <CollationKey />
+          <ol class="qa-results" data-qa-results></ol>
+          <div class="qa-empty" data-qa-empty hidden><p><b>No word matches.</b> Try another transmitter to compare with, or widen the tier.</p></div>
+          <button type="button" class="pl-btn pl-btn--ghost qa-more" data-qa-more hidden>Show more</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="surahs" class="pl-section" aria-labelledby="surahs-title">
+      <div class="pl-wrap">
+        <div class="pl-exhibit">
+          <header class="pl-head reveal">
+            <p class="pl-eyebrow">Contents</p>
+            <h2 id="surahs-title" class="pl-heading">Read by surah.</h2>
+            <p class="pl-lede">Each surah opens on the verses in which the readings differ. {plural(without, 'surah')} have no recorded difference and are not linked.</p>
+          </header>
+          <div class="pl-sheet qa-index">
+            <p class="qa-index__legend"><span>Fewer words differ</span>{LEVELS.map((level) => <i data-level={level}></i>)}<span>More</span></p>
+            <ol>
+              {atlasSurahs.map((surah) => (
+                <li>
+                  {surah.words ? (
+                    <a href={surahHref(surah.n)} data-level={surah.level}>
+                      <span class="qa-index__n">{surah.n}</span>
+                      <span class="qa-index__name">{surah.latin}<small>{plural(surah.words, 'word')}</small></span>
+                      <span class="qa-index__ar" lang="ar" dir="rtl">{surah.ar}</span>
+                    </a>
+                  ) : (
+                    <div>
+                      <span class="qa-index__n">{surah.n}</span>
+                      <span class="qa-index__name">{surah.latin}<small>No difference</small></span>
+                      <span class="qa-index__ar" lang="ar" dir="rtl">{surah.ar}</span>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="method" class="pl-section" aria-labelledby="method-title">
+      <div class="pl-wrap">
+        <header class="pl-head reveal">
+          <p class="pl-eyebrow">Method</p>
+          <h2 id="method-title" class="pl-heading">What a line records.</h2>
+        </header>
+        <dl class="pl-sheet qa-method">
+          <div>
+            <dt>The strip</dt>
+            <dd>
+              <p>Every form has a strip of twenty cells, one for each transmitter, always in the same order. Reading two strips together shows where the ten divide.</p>
+              <CollationKey />
+            </dd>
+          </div>
+          <div>
+            <dt>The tiers</dt>
+            <dd>
+              <ul class="qa-method__tiers">
+                {atlasTiers.map((tier) => <li><b>{tier.name}</b> {tier.text} <span>{plural(tier.readings, 'form')}</span></li>)}
+              </ul>
+            </dd>
+          </div>
+          <div>
+            <dt>What is included</dt>
+            <dd><p>Differences in the wording of particular verses, which the tradition calls <i>farsh al-ḥurūf</i>, with the yāʾs of the first person and the dropped yāʾs that al-Nashr lists at the end of each surah. General rules of recitation, such as how a reader lengthens vowels, softens the hamza or inclines an alif, apply throughout the Qur’an and are not listed word by word.</p></dd>
+          </div>
+          <div>
+            <dt>The source</dt>
+            <dd>
+              <p>Ibn al-Jazarī (d. 833 AH), <cite>al-Nashr fī al-qirāʾāt al-ʿashr</cite>. Every word cites two editions: al-Jakanī (King Fahd Qurʾān Printing Complex, 2014) and al-Ḍabbāʿ, with a link to the passage at Shamela. The Arabic of al-Nashr is quoted only where it matches the electronic text word for word.</p>
+              <p>The transliterations and glosses are editorial. The verse text is the <a href="https://tanzil.net" target="_blank" rel="noopener noreferrer">Tanzil Project’s</a>, under CC BY 3.0.</p>
+            </dd>
+          </div>
+          <div>
+            <dt>Beyond the ten</dt>
+            <dd><p>Readings outside the ten (<i lang="ar-Latn">shādhdh</i>) and readings known from early works and manuscripts will have tiers of their own. None are listed yet. The isolated reports here are only those al-Nashr mentions in passing.</p></dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="pl-band" aria-labelledby="qa-closing-title">
+      <div class="pl-wrap">
+        <div class="pl-sheet">
+          <div>
+            <p class="pl-label">Where to begin</p>
+            <h2 id="qa-closing-title">Begin with the opening surah.</h2>
+            <p>Al-Fātiḥa has {plural(atlasSurahs[0].words, 'word')} that differ, the first of them in the fourth verse.</p>
+          </div>
+          <div class="pl-band__actions">
+            <a class="pl-btn" href={surahHref(1)}>Open al-Fātiḥa</a>
+            <a class="pl-btn pl-btn--ghost" href="#surahs">Choose a surah</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</BaseLayout>
+
+<script>
+  import { initHomeMotion } from '../../../lib/home-motion';
+  import { initInspect } from '../../../lib/qiraat-inspect';
+  initHomeMotion(document);
+  initInspect(document);
+</script>

@@ -10,8 +10,9 @@
      tafsir library (default: ~/Desktop/Tafsir/Tafsir al-Tabari). It counts the
      Arabic edition's commentary passages and editor's notes and how many of
      each have English.
-   - Mujāhid, al-Thawrī: the reports in the page bodies under
-     src/data/tafsir/pages/<id>/, each of which holds its Arabic and its English.
+   - Mujāhid: the reports in the page bodies under src/data/tafsir/pages/mujahid/,
+     each of which holds its Arabic and its English.
+   - al-Thawrī: the reports in src/data/tafsir/commentaries/thawri.json.
    - al-Zamakhsharī: src/data/tafsir/pages/zamakhshari/index.json, where
      scripts/tafsir/build-tafsir-zamakhshari.mjs records the printed pages of the
      Arabic export and of the translation. */
@@ -48,6 +49,11 @@ function reportsOf(id) {
   return { unit: 'report', arabic, english };
 }
 
+function reportsOfBook(id) {
+  const reports = json(resolve('src/data/tafsir/commentaries', `${id}.json`)).surahs.flatMap((surah) => surah.reports);
+  return { unit: 'report', arabic: reports.filter((report) => report.ar).length, english: reports.filter((report) => report.en).length };
+}
+
 const audit = json(join(tabariDir, 'translation_progress_audit.json')).summary;
 const tabariIndex = json(resolve('src/data/tafsir/tabari/index.json'));
 const kashshaf = json(join(pagesRoot, 'zamakhshari', 'index.json'));
@@ -61,7 +67,7 @@ const coverage = {
     notes: { arabic: audit.surah_source_footnotes_total, english: audit.editor_footnotes_translated },
   },
   mujahid: reportsOf('mujahid'),
-  thawri: reportsOf('thawri'),
+  thawri: reportsOfBook('thawri'),
   zamakhshari: {
     unit: 'printed page',
     arabic: kashshaf.sourceTotals.pages,

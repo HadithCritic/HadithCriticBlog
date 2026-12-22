@@ -13,8 +13,12 @@ const ROUTES: Array<[string, string]> = [
   ['/projects/hadith/collection/al-shama-il-al-muhammadiyah/', '/og/collection/al-shama-il-al-muhammadiyah.jpg'],
   ['/projects/islamic-studies-atlas/', '/og/atlas.jpg'],
   ['/projects/icma/', '/og/icma.jpg'],
+  ['/projects/qiraat/', '/og/qiraat.jpg'],
   ['/projects/', '/og/projects.jpg'],
-  ['/contact/', '/og/contact.jpg']
+  ['/resources/', '/og/resources.jpg'],
+  ['/youtube/', '/og/youtube.jpg'],
+  ['/contact/', '/og/contact.jpg'],
+  ['/legal/', '/og/legal.jpg']
 ];
 
 for (const [route, card] of ROUTES) {

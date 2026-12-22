@@ -1,0 +1,49 @@
+---
+/* The commentary's surahs beside a reading page, with how many reports each
+   has. On a narrow screen it is a drawer. */
+import type { BookText } from '../../../data/tafsir/tafsir-books';
+import suraNames from '../../../data/quran/quran-sura-names.json';
+import { foldText } from '../../../lib/history-text';
+import { bookHref, surahHref, type TafsirBook } from '../../../lib/tafsir-book';
+
+interface Props { book: TafsirBook; text: BookText; surah: number; }
+const { book, text, surah } = Astro.props;
+const names = new Map(suraNames.map((name) => [name.n, name]));
+---
+
+<aside class="hx-rail" id="hx-rail" aria-label="Contents" data-hx-rail>
+  <div class="hx-rail__head">
+    <a class="hx-rail__book" href={bookHref(book.id)}>
+      <span lang="ar" dir="rtl">{text.arabic}</span>
+      <strong>{text.title}</strong>
+    </a>
+    <button class="hx-rail__close" type="button" aria-label="Close the contents" data-hx-nav-close></button>
+  </div>
+  <label class="hx-rail__find">
+    <span class="hx-sr">Find a surah by name or number</span>
+    <input type="search" placeholder="Find a surah" autocomplete="off" spellcheck="false" data-hx-filter />
+  </label>
+  <nav class="hx-rail__scroll" aria-label="Surahs" data-hx-contents>
+    <div data-hx-group>
+      <ol class="has-lead tb-rail">
+        {book.surahs.map((item) => {
+          const name = names.get(item.n);
+          return (
+            <li data-hx-row data-search={`${item.n} ${foldText(name?.latin ?? '')}`}>
+              <a href={surahHref(book.id, item.n)} aria-current={item.n === surah ? 'page' : undefined}>
+                <span class="hx-rail__n">{item.n}</span>
+                <span>{name?.latin}</span>
+                <span class="hx-rail__n"><span class="hx-sr">Reports: </span>{item.reports.length}</span>
+              </a>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+    <p class="hx-rail__empty" data-hx-empty hidden>No surah here has that name or number.</p>
+  </nav>
+  <div class="hx-rail__foot">
+    <a href="/projects/tafsir/">All commentaries</a>
+    <span>{book.surahs.length} surahs</span>
+  </div>
+</aside>

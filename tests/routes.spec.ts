@@ -5,6 +5,8 @@ const routes = [
   '/blogs',
   '/resources',
   '/projects',
+  '/projects/qiraat',
+  '/projects/qiraat/18',
   '/youtube',
   '/contact',
   '/blogs/origins-early-history/5-debunking-the-hadith-prophecy-of-bedouins-building-tall-buildings',

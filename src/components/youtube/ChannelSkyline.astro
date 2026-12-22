@@ -1,0 +1,50 @@
+---
+/* The whole channel in one figure: a bar for every video, oldest first, as
+   wide as the video is long and as tall as it is watched, over the years. A
+   dot marks the video in the player.
+
+   Each bar is a link that plays its video in the player of the same
+   [data-lectures] block (home-lectures.ts), and the line above names the bar
+   under the pointer (youtube-archive.ts). The lists beside and below carry
+   the same videos as text, so the figure is left out of the tab order and
+   hidden from screen readers. It rises once, when first seen. */
+import { channelSkyline } from '../../lib/channel-skyline';
+import { VIDEO_KINDS, videoMeta, type ChannelLibrary } from '../../lib/youtube-library';
+import '../../styles/lecture-player.css';
+
+interface Props {
+  library: ChannelLibrary;
+}
+
+const { videos, counts, featured, running } = Astro.props.library;
+const { bars, years } = channelSkyline(videos);
+---
+
+<div class="sky" aria-hidden="true">
+  <div class="sky__head">
+    <p class="sky__readout" data-channel-readout>{counts.all} videos, {running}</p>
+    <ul class="sky__key">
+      {VIDEO_KINDS.filter((kind) => counts[kind.id] > 0).map((kind) => (
+        <li data-kind={kind.id}><i></i>{kind.label} <b>{counts[kind.id]}</b></li>
+      ))}
+    </ul>
+  </div>
+  <div class="sky__bars" data-channel-bar data-reveal-once>
+    {bars.map(({ video, width, height }, index) => (
+      <a
+        class:list={['sky__bar', video.id === featured.id && 'is-featured']}
+        href={video.href}
+        tabindex="-1"
+        style={`--w: ${width.toFixed(3)}%; --h: ${height.toFixed(1)}%; --i: ${index}`}
+        data-play-lecture
+        data-kind={video.kind}
+        data-video-id={video.id}
+        data-title={video.title}
+        data-meta={videoMeta(video)}
+      />
+    ))}
+  </div>
+  <p class="sky__years">
+    {years.map((mark) => <span class:list={[mark.start > 92 && 'is-last']} style={`--x: ${mark.start.toFixed(2)}%`}>{mark.year}</span>)}
+  </p>
+</div>

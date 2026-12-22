@@ -1,9 +1,12 @@
 /* One view of the four commentaries for the pages that treat them alike: the
-   front page's contents and the surah and verse routes. Al-Ṭabarī comes from
-   src/data/tafsir/tafsir.ts (imported JSON), the others from
-   src/data/tafsir/tafsir-editions.ts (editable HTML). */
+   front page's contents and the surah and verse routes. Al-Thawrī comes from
+   src/data/tafsir/tafsir-books.ts (read as a book, a surah to a page),
+   al-Ṭabarī from src/data/tafsir/tafsir.ts (imported JSON), the others from
+   src/data/tafsir/tafsir-editions.ts (editable HTML), both a verse to a page. */
 import suraNames from '../quran/quran-sura-names.json';
 import { works } from './tafsir';
+import { bookHref, loadTafsirBook, surahWords, verseHref, versesOf } from '../../lib/tafsir-book';
+import { bookText, tafsirBooks } from './tafsir-books';
 import { editions } from './tafsir-editions';
 
 export interface LibraryWork {
@@ -21,6 +24,8 @@ export interface LibraryWork {
   region?: string;
   /** Whether the Arabic of the edition is printed beside the English. */
   bilingual: boolean;
+  /** Whether it is read as a book, in its own order, and not verse by verse. */
+  book: boolean;
 }
 
 export type SurahState = 'available' | 'none' | 'pending';
@@ -59,7 +64,9 @@ export const libraryWorks: LibraryWork[] = [
     portrait: e.portrait,
     region: e.region,
     bilingual: true,
+    book: false,
   })),
+  ...tafsirBooks.map(({ painting, blurb, ...text }) => ({ ...text, bilingual: true, book: true })),
   {
     id: tabari.id,
     name: tabari.name,
@@ -72,14 +79,18 @@ export const libraryWorks: LibraryWork[] = [
     portrait: 'tabari',
     region: 'tabaristan',
     bilingual: false,
+    book: false,
   },
 ].sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
 
 export const libraryWork = (id: string): LibraryWork | undefined => libraryWorks.find((w) => w.id === id);
 
+/** Where a commentary opens: its title page, or its first surah when it has none. */
+export const workHref = (work: LibraryWork): string | null =>
+  work.book ? bookHref(work.id) : (surahEntries(work.id).find((entry) => entry.state === 'available')?.href ?? null);
 export const surahPageHref = (workId: string, surah: number): string => `/projects/tafsir/${workId}/${surah}/`;
 export const versePageHref = (workId: string, surah: number, verse: number | string): string =>
-  `/projects/tafsir/${workId}/${surah}/${verse}/`;
+  bookText(workId) ? verseHref(workId, surah, Number(verse)) : `/projects/tafsir/${workId}/${surah}/${verse}/`;
 
 const count = (n: number, word: string): string => `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' : 's'}`;
 
@@ -92,6 +103,13 @@ interface Held {
 function held(workId: string): Map<number, Held> {
   if (workId === tabari.id) {
     return new Map([...tabari.imported.values()].map((s) => [s.n, { words: s.words, note: `${count(s.ayahs, 'verse')} · ${count(s.words, 'word')}` }]));
+  }
+  if (bookText(workId)) {
+    const book = loadTafsirBook(workId);
+    return new Map(book.surahs.map((surah) => {
+      const verses = versesOf(book, surah.n).length;
+      return [surah.n, { words: surahWords(surah), note: `${count(surah.reports.length, 'report')} · ${count(verses, 'verse')}` }];
+    }));
   }
   const edition = editions.find((e) => e.id === workId);
   return new Map(

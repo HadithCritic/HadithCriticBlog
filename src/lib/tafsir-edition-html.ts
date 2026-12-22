@@ -1,4 +1,4 @@
-/* Reads a surah of the bilingual commentaries (Mujāhid, al-Thawrī,
+/* Reads a surah of the bilingual commentaries (Mujāhid,
    al-Zamakhsharī) from its editable HTML in src/data/tafsir/pages/<work>/ and
    files its chapters under the verses they are about, so each verse has a page
    of its own. Build-time only.

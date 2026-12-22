@@ -51,6 +51,7 @@ ${sections.join('\n')}
 ## Reference data
 
 - [Hadith Corpus](${SITE.url}/projects/hadith): Early hadith collections in facing Arabic and English, with transmission paths and source references.
+- [Qira’at Atlas](${SITE.url}/projects/qiraat): The ten canonical readings of the Qur’an compared by verse, with the reader, transmitter and regional center of every variant form and its citation in Ibn al-Jazari’s al-Nashr.
 - [Resources](${SITE.url}/resources): Primary sources, tools and reference works used across the studies.
 
 ## Optional

@@ -8,7 +8,7 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import PlateHero from '../../components/projects/PlateHero.astro';
 import WeaveFigure from '../../components/projects/WeaveFigure.astro';
-import VerseLayers from '../../components/home/VerseLayers.astro';
+import TafsirComparison from '../../components/projects/TafsirComparison.astro';
 import { weavePlate } from '../../lib/project-plates';
 import { verseLayers } from '../../lib/home-tafsir';
 import { OG } from '../../lib/seo';
@@ -17,7 +17,9 @@ import coverageData from '../../data/tafsir/tafsir-coverage.json';
 import { defaultWork, formatCount, surahs, verseHref, works } from '../../data/tafsir/tafsir';
 import { pad } from '../../lib/tafsir-render';
 import { editions } from '../../data/tafsir/tafsir-editions';
-import { libraryWorks, surahEntries, type SurahEntry } from '../../data/tafsir/tafsir-library';
+import { bookText } from '../../data/tafsir/tafsir-books';
+import { libraryWorks, surahEntries, workHref, type SurahEntry } from '../../data/tafsir/tafsir-library';
+import { loadTafsirBook, placedReports } from '../../lib/tafsir-book';
 import '../../styles/home.css';
 import '../../styles/plates.css';
 import '../../styles/project-tafsir.css';
@@ -41,8 +43,8 @@ interface HomeWork {
   scope: string;
   /** Surahs with commentary. */
   available: number;
-  /** Verses with a page of commentary. */
-  verses: number;
+  /** Verses with a page of commentary of their own; none for a commentary read as a book. */
+  pages: number;
   words: number;
   href: string;
   entries: SurahEntry[];
@@ -77,22 +79,26 @@ const library: HomeWork[] = libraryWorks.map((w) => {
   const pending = entries.filter((s) => s.state === 'pending').length;
   const none = entries.filter((s) => s.state === 'none').length;
   const edition = editions.find((e) => e.id === w.id);
-  const verseCount = edition
-    ? edition.parts.reduce((sum, p) => sum + p.verses, 0)
-    : [...tabari.imported.values()].reduce((sum, s) => sum + s.ayahs, 0);
+  const book = bookText(w.id);
+  const verseCount = book
+    ? new Set(placedReports(loadTafsirBook(w.id)).flatMap(({ report }) => report.verses)).size
+    : edition
+      ? edition.parts.reduce((sum, p) => sum + p.verses, 0)
+      : [...tabari.imported.values()].reduce((sum, s) => sum + s.ayahs, 0);
   return {
     id: w.id,
     name: w.name,
     title: w.title,
     arabic: w.arabic,
     died: w.died,
-    blurb: edition?.blurb
+    blurb: book?.blurb
+      ?? edition?.blurb
       ?? `${w.author} (d. ${w.died} AH). The commentary read one verse at a time, with the earlier statements and transmitted reports the discussion brings into view. The commentary is in English; each verse is given in Arabic.`,
     scope: `${plural(available.length, 'surah')} · ${formatCount(verseCount)} verses`,
     available: available.length,
-    verses: verseCount,
+    pages: book ? 0 : verseCount,
     words: available.reduce((sum, s) => sum + s.words, 0),
-    href: available[0]?.href ?? '#contents',
+    href: workHref(w) ?? '#contents',
     entries,
     missing: pending
       ? `Translation in progress for ${plural(pending, 'surah')}.`
@@ -104,7 +110,7 @@ const library: HomeWork[] = libraryWorks.map((w) => {
 });
 
 const totalWords = library.reduce((sum, w) => sum + w.words, 0);
-const totalPages = library.reduce((sum, w) => sum + w.verses, 0);
+const totalPages = library.reduce((sum, w) => sum + w.pages, 0);
 const surahCount = new Set(library.flatMap((w) => w.entries.filter((s) => s.state === 'available').map((s) => s.n))).size;
 const byDeath = [...library].sort((a, b) => a.died - b.died);
 const earliest = byDeath[0];
@@ -115,7 +121,7 @@ const weave = weavePlate();
 
 <BaseLayout
   title="Tafsīr library | HadithCritic"
-  description="Read the Qur'an commentaries of Mujāhid, Sufyān al-Thawrī, al-Zamakhsharī and al-Ṭabarī in English, one verse at a time, most with the Arabic of the edition beside it."
+  description="Read the Qur'an commentaries of Mujāhid, Sufyān al-Thawrī, al-Zamakhsharī and al-Ṭabarī in English, most with the Arabic of the edition beside it."
   image={OG.tafsir}
   crumbs={[{ name: 'Home', url: '/' }, { name: 'Projects', url: '/projects/' }, { name: 'Tafsir', url: '/projects/tafsir/' }]}
 >
@@ -131,7 +137,7 @@ const weave = weavePlate();
     >
       <p>
         {count} commentaries, from {earliest.name} (d. {earliest.died} AH) to {latest.name} (d. {latest.died} AH),
-        read in English one verse at a time. Most set the Arabic of the edition beside it.
+        read in English. Most set the Arabic of the edition beside it.
       </p>
       <Fragment slot="actions">
         <a href="#commentaries" class="pl-btn">Browse the commentaries</a>
@@ -148,13 +154,12 @@ const weave = weavePlate();
 
     <section id="one-verse" class="pl-section" aria-labelledby="one-verse-title">
       <div class="pl-wrap">
-        <div class="pl-exhibit">
+        <div class="pl-exhibit tf-comparison-exhibit">
           <header class="pl-head reveal">
-            <p class="pl-eyebrow">One verse, four readings</p>
             <h2 id="one-verse-title" class="pl-heading">Every commentator on the same words.</h2>
-            <p class="pl-lede">What each commentary says on one verse, quoted from the pages below. Each reading opens the verse in that commentary.</p>
+            <p class="pl-lede">Compare excerpts from four commentaries on the same verse.</p>
           </header>
-          <div class="tf-dark reveal"><VerseLayers figure={layers} /></div>
+          <TafsirComparison figure={layers} />
         </div>
       </div>
     </section>
@@ -164,8 +169,8 @@ const weave = weavePlate();
         <header class="pl-head pl-head--split reveal">
           <div class="pl-head">
             <p class="pl-eyebrow">The commentaries</p>
-            <h2 id="tfh-works-title" class="pl-heading">{count} works, verse by verse.</h2>
-            <p class="pl-lede">Each opens surah by surah, then verse by verse. The bar shows how much of the Arabic edition is in English so far; where it is short of full, the translation is in progress.</p>
+            <h2 id="tfh-works-title" class="pl-heading">{count} works, surah by surah.</h2>
+            <p class="pl-lede">Al-Thawrī is read in the order of his manuscript, a surah to a page. The others open surah by surah, then verse by verse. The bar shows how much of the Arabic edition is in English so far; where it is short of full, the translation is in progress.</p>
           </div>
         </header>
         <div class="tf-works">
@@ -201,7 +206,7 @@ const weave = weavePlate();
           <header class="pl-head reveal">
             <p class="pl-eyebrow">Contents</p>
             <h2 id="tfh-contents-title" class="pl-heading">Find a surah.</h2>
-            <p class="pl-lede">Choose a commentary. All 114 surahs are listed for each, darker where it has more commentary and struck through where it has none to read. A surah opens on its verses, and each verse opens its own commentary.</p>
+            <p class="pl-lede">Choose a commentary. All 114 surahs are listed for each, darker where it has more commentary and struck through where it has none to read. A surah opens on its verses, and each verse opens its own commentary; al-Thawrī’s surahs open on his reports.</p>
           </header>
           <div class="tf-bar" data-contents-controls hidden>
             <div class="tf-tabs" role="tablist" aria-label="Commentaries">
@@ -266,7 +271,7 @@ const weave = weavePlate();
               <p class="tf-way__en">{quran['1:7']?.en.split(';')[0]}…</p>
             </div>
             <h3>One verse at a time.</h3>
-            <p>A surah opens on its verses. Selecting one opens that verse in Arabic and English, set apart from the commentary on it.</p>
+            <p>In three of the commentaries a surah opens on its verses. Selecting one opens that verse in Arabic and English, set apart from the commentary on it.</p>
           </article>
           <article class="pl-sheet tf-way reveal reveal--d1">
             <div class="tf-way__demo">

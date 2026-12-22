@@ -1,9 +1,10 @@
 ---
-/* One narration from the corpus as a collection page sets it out: the chain
-   of transmitters, then the text in Arabic and English. On first view the
-   chain draws link by link and the text fades in under it (data-reveal-once,
-   see home-motion.ts); without script or under reduced motion it is simply
-   there. Every word comes from the collection's JSON export. */
+/* One narration from the corpus: the text (matn) in Arabic and English, then
+   the chain it came through, from the earliest narrator at the top down to
+   the compiler at the foot. On first view the text fades in and the chain
+   draws under it link by link (data-reveal-once, see home-motion.ts); without
+   script or under reduced motion it is simply there. Every word comes from
+   the collection's JSON export. The Arabic is set in Amiri. */
 import type { NarrationFigure } from "../../lib/home-corpus";
 import HomeButton from "./HomeButton.astro";
 
@@ -12,32 +13,34 @@ interface Props {
 }
 
 const { narration } = Astro.props;
-const links = narration.chain.length;
+/* The export lists the chain from the compiler's teacher upward. */
+const chain = [...narration.chain].reverse();
+const links = chain.length;
 ---
 
 <article class="ftext" aria-labelledby="ftext-title" data-reveal-once style={`--links: ${links}`}>
   <p class="ftext__kicker">One narration in full</p>
   <h3 id="ftext-title" class="ftext__title">{narration.collection} <span>no. {narration.number}</span></h3>
 
-  <p class="ftext__label">Chain of transmitters</p>
+  <div class="ftext__matn">
+    <p class="ftext__label">Text <i lang="ar-Latn">matn</i></p>
+    <p class="ftext__matn-ar" lang="ar" dir="rtl">{narration.matnAr}</p>
+    <p class="ftext__matn-en">{narration.matnEn}</p>
+  </div>
+
+  <p class="ftext__label">Chain of transmitters <i lang="ar-Latn">isnad</i></p>
   <ol class="ftext__chain">
-    <li class="ftext__link ftext__link--compiler" style="--i: 0">
-      <span class="ftext__en">{narration.compiler}</span>
-      <span class="ftext__role">compiler</span>
-    </li>
-    {narration.chain.map((link, index) => (
-      <li class="ftext__link" style={`--i: ${index + 1}`}>
+    {chain.map((link, index) => (
+      <li class="ftext__link" style={`--i: ${index}`}>
         <span class="ftext__en">{link.en}</span>
         <span class="ftext__ar" lang="ar" dir="rtl">{link.ar}</span>
       </li>
     ))}
+    <li class="ftext__link ftext__link--compiler" style={`--i: ${links}`}>
+      <span class="ftext__en">{narration.compiler} <span class="ftext__role">compiler</span></span>
+      {narration.compilerAr && <span class="ftext__ar" lang="ar" dir="rtl">{narration.compilerAr}</span>}
+    </li>
   </ol>
-
-  <div class="ftext__matn">
-    <p class="ftext__label">Text</p>
-    <p class="ftext__matn-ar" lang="ar" dir="rtl">{narration.matnAr}</p>
-    <p class="ftext__matn-en">{narration.matnEn}</p>
-  </div>
 
   <p class="ftext__cite">{narration.citation}</p>
   <HomeButton href={narration.href} variant="dark">Read the collection</HomeButton>
@@ -46,6 +49,7 @@ const links = narration.chain.length;
 <style>
   .ftext {
     --ftext-step: 140ms;
+    --ftext-arabic: "Amiri", var(--font-arabic);
     display: flex;
     flex-direction: column;
     padding: clamp(1.25rem, 3vw, 1.75rem);
@@ -68,6 +72,12 @@ const links = narration.chain.length;
   .ftext__label {
     margin-top: 1.25rem;
     color: var(--hc-text-tertiary);
+  }
+
+  .ftext__label i {
+    font: italic 400 var(--fs-sm)/1 var(--font-display);
+    letter-spacing: 0;
+    text-transform: none;
   }
 
   .ftext__title {
@@ -131,11 +141,16 @@ const links = narration.chain.length;
     background: var(--hc-gold);
   }
 
+  .ftext__link--compiler .ftext__en {
+    font-weight: 600;
+  }
+
   .ftext__en {
     font: 500 var(--fs-sm)/1.35 var(--font-ui);
   }
 
   .ftext__role {
+    margin-left: 0.5rem;
     color: var(--hc-text-tertiary);
     font: 500 var(--fs-xs)/1 var(--font-ui);
     letter-spacing: 0.08em;
@@ -144,18 +159,14 @@ const links = narration.chain.length;
 
   .ftext__ar {
     color: var(--hc-text-secondary);
-    font: 400 1rem/1.4 var(--font-arabic);
+    font: 400 1.2rem/1.45 var(--ftext-arabic);
   }
 
   /* ── Text ───────────────────────────────────────────────────── */
 
-  .ftext__matn {
-    margin-top: 0.25rem;
-  }
-
   .ftext__matn-ar {
     margin: 0.6rem 0 0;
-    font: 400 1.3rem/1.9 var(--font-arabic);
+    font: 400 1.6rem/1.95 var(--ftext-arabic);
   }
 
   .ftext__matn-en {
@@ -176,7 +187,7 @@ const links = narration.chain.length;
     align-self: flex-start;
   }
 
-  /* ── First view: the chain draws, then the text arrives ─────── */
+  /* ── First view: the text arrives, then the chain draws ─────── */
 
   .ftext.is-armed .ftext__chain::before {
     transform: scaleY(0);
@@ -190,7 +201,7 @@ const links = narration.chain.length;
 
   .ftext.is-playing .ftext__chain::before {
     transform: scaleY(1);
-    transition: transform calc(var(--ftext-step) * (var(--links) + 1)) linear;
+    transition: transform calc(var(--ftext-step) * (var(--links) + 1)) linear 320ms;
   }
 
   .ftext.is-playing .ftext__link,
@@ -203,12 +214,11 @@ const links = narration.chain.length;
   }
 
   .ftext.is-playing .ftext__link {
-    transition-delay: calc(var(--i) * var(--ftext-step));
+    transition-delay: calc(var(--i) * var(--ftext-step) + 320ms);
   }
 
   .ftext.is-playing .ftext__matn {
     transition-duration: var(--motion-slow);
-    transition-delay: calc((var(--links) + 1) * var(--ftext-step) + 120ms);
   }
 
   @media (max-width: 480px) {

@@ -78,6 +78,76 @@ test('a chronicle opens on the year asked for, and a link from the one-page edit
   await expect(page).toHaveURL(/\/futuh-al-buldan\/chapter-40\/#report-500$/);
 });
 
+test('each book is drawn to scale and its figure leads into the text', async ({ page }) => {
+  for (const reader of readers) {
+    await page.goto(reader.href);
+    const card = page.locator('.hb-card');
+    await expect(card.locator('.hb-years, .hb-lines')).toHaveCount(1);
+    const links = await card.locator('a').evaluateAll(nodes => nodes.map(node => node.getAttribute('href')));
+    for (const link of links) expect(link, reader.href).toMatch(new RegExp(`^${reader.href}[^/]+/(#.+)?$`));
+    if (links[0]) expect((await page.request.get(links[0].split('#')[0])).status(), links[0]).toBe(200);
+  }
+  await page.goto('/projects/history/khalifa/');
+  await expect(page.locator('.hb-years')).toHaveAttribute('aria-label', /1 to 232 AH/);
+  await expect(page.locator('.hx-years a[data-level="4"]').first()).toBeVisible();
+});
+
+test('the contents narrow to what the reader types', async ({ page }) => {
+  await page.goto('/projects/history/futuh-al-buldan/');
+  await page.locator('.hx-contents [data-hx-filter]').fill('khaybar');
+  await expect(page.locator('.hx-contents [data-hx-row]:visible')).toHaveCount(1);
+  await expect(page.locator('.hx-contents [data-hx-group]:visible')).toHaveCount(1);
+  await page.locator('.hx-contents [data-hx-filter]').fill('zzzz');
+  await expect(page.locator('.hx-contents [data-hx-empty]')).toBeVisible();
+});
+
+test('the leaf turns dark on request and stays dark on the next page', async ({ page }) => {
+  await page.goto('/projects/history/khalifa/chapter-8-3/');
+  const leaf = page.locator('.hx-text');
+  const ground = () => leaf.evaluate(node => getComputedStyle(node).backgroundColor);
+  const paper = await ground();
+  const tone = page.getByRole('button', { name: 'Dark page' });
+  await expect(tone).toHaveAttribute('aria-pressed', 'false');
+  await tone.focus();
+  await page.keyboard.press('Enter');
+  await expect(tone).toHaveAttribute('aria-pressed', 'true');
+  const dark = await ground();
+  expect(dark).not.toBe(paper);
+  await page.locator('.hx-pager a[rel="next"]').click();
+  await expect(page).toHaveURL(/\/chapter-8-4\/$/);
+  expect(await ground()).toBe(dark);
+  await expect(page.getByRole('button', { name: 'Dark page' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('books and reading pages fit every width', async ({ page }) => {
+  const paths = [...readers.map(reader => reader.href), '/projects/history/khalifa/chapter-8-3/', '/projects/history/futuh-al-buldan/chapter-40/', '/projects/history/book-of-apostasy/chapter-4-6/'];
+  for (const path of paths) {
+    await page.goto(path);
+    await page.evaluate(async () => { await document.fonts.ready; });
+    for (const width of [320, 390, 768, 1024, 1340, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${path} at ${width}`).toBe(true);
+      const outside = await page.locator('.hb-card, .hx-part, .hx-tools > *, .hx-bar__tools, .hx-text, .hx-pager').evaluateAll(nodes => nodes.filter(node => {
+        const box = node.getBoundingClientRect();
+        return box.left < -1 || box.right > innerWidth + 1;
+      }).map(node => node.className));
+      expect(outside, `${path} at ${width}`).toEqual([]);
+    }
+  }
+});
+
+test('a book and its reader work on a phone without JavaScript', async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
+  await page.goto('/projects/history/khalifa/');
+  await expect(page.locator('.hx-years a').first()).toBeVisible();
+  await page.locator('[data-hx-begin]').click();
+  await expect(page.locator('.hx-body')).toBeVisible();
+  await expect(page.locator('#navbtn')).toBeHidden();
+  await expect(page.locator('.side a[aria-current="page"]')).toBeVisible();
+  await context.close();
+});
+
 test('each record retains its source identity and description without JavaScript', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();

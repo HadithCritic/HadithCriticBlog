@@ -1,8 +1,9 @@
-/* The commentaries published as bilingual reader pages: Tafsīr Mujāhid,
-   Tafsīr al-Thawrī and al-Zamakhsharī's al-Kashshāf.
+/* The commentaries published as bilingual reader pages, a verse to a page:
+   Tafsīr Mujāhid and al-Zamakhsharī's al-Kashshāf. Tafsīr al-Thawrī is read
+   as a book (tafsir-books.ts).
 
    Each work's page bodies and index live in src/data/tafsir/pages/<id>/, one
-   HTML file per surah. The two early commentaries are written by
+   HTML file per surah. Tafsīr Mujāhid is written by
    scripts/tafsir/build-tafsir-edition-pages.mjs from the organized tafsir library
    (one passage per source row, Arabic and English together) and laid out by
    scripts/tafsir/restyle-tafsir-editions.mjs; al-Kashshāf is written by
@@ -10,7 +11,6 @@
    src/lib/tafsir-edition-html.ts files its chapters under their verses, and
    the routes are src/pages/projects/tafsir/[work]/[surah]/. */
 import mujahid from './pages/mujahid/index.json';
-import thawri from './pages/thawri/index.json';
 import zamakhshari from './pages/zamakhshari/index.json';
 
 export interface EditionPart {
@@ -41,7 +41,7 @@ export interface EditionPart {
 
 interface EditionIndex {
   id: string;
-  /** Whether the edition prints report numbers (al-Thawrī). */
+  /** Whether the edition prints report numbers. */
   numbered: boolean;
   grouping: 'surah';
   edition: { source_url: string };
@@ -66,7 +66,7 @@ interface EditionText {
   blurb: string;
   /** Paragraphs for "About the edition" on every page of the work. */
   about: string[];
-  /** The name on the breadcrumb and the labels: "Mujāhid", "al-Thawrī". */
+  /** The name on the breadcrumb and the labels: "Mujāhid". */
   short: string;
   /** The line under the author's name at the top of a page. */
   attribution: string;
@@ -98,24 +98,6 @@ const TEXT: EditionText[] = [
     shamelaId: 12810,
   },
   {
-    id: 'thawri',
-    name: 'Sufyān al-Thawrī',
-    author: 'Abū ʿAbd Allāh Sufyān ibn Saʿīd ibn Masrūq al-Thawrī al-Kūfī',
-    died: 161,
-    title: 'Tafsīr al-Thawrī',
-    arabic: 'تفسير الثوري',
-    blurb:
-      'The supplied edition identifies Sufyān ibn Saʿīd al-Thawrī as al-Kūfī (d. 161 AH) and records this commentary through Abū Jaʿfar Muḥammad ibn Abī Ḥudhayfa al-Nahdī.',
-    about: [
-      'Abū ʿAbd Allāh Sufyān ibn Saʿīd ibn Masrūq al-Thawrī al-Kūfī (d. 161 AH), <cite>Tafsīr al-Thawrī</cite>, transmitted from him by Abū Jaʿfar Muḥammad ibn Abī Ḥudhayfa al-Nahdī (Dār al-Kutub al-ʿIlmiyya, Beirut; first edition, 1403 AH / 1983 CE). The text is Shamela book 2229, whose pagination follows the printed edition.',
-      'Each report is shown with the Arabic beside its English translation, in the order the edition prints them. That order is the manuscript’s: the editor numbered its 911 reports as he found them, and notes that the manuscript sometimes explains a later verse before an earlier one. Each report is labeled with the numbering as the Arabic prints it; where the English prints a different number, both are given. A report that runs on to the next printed page stays whole, with the page break marked ⦗p. N⦘. Surahs follow the 49 headings the edition prints, from al-Baqara to al-Ṭūr. The editor’s introduction and conclusion are not shown here.',
-      'Verse labels come from the edition’s own markers, (الآية N), read against the surah heading above them. Square brackets in the English mark wording the source Arabic leaves unclear.',
-    ],
-    short: 'al-Thawrī',
-    attribution: 'Commentary transmitted by Abū Ḥudhayfa al-Nahdī',
-    shamelaId: 2229,
-  },
-  {
     id: 'zamakhshari',
     name: 'al-Zamakhsharī',
     author: 'Abū al-Qāsim Maḥmūd ibn ʿUmar ibn Aḥmad al-Zamakhsharī',
@@ -138,7 +120,6 @@ const TEXT: EditionText[] = [
 
 const INDEXES: Record<string, EditionIndex> = {
   mujahid: mujahid as EditionIndex,
-  thawri: thawri as EditionIndex,
   zamakhshari: zamakhshari as EditionIndex,
 };
 

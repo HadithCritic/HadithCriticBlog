@@ -1,5 +1,6 @@
-/* Writes the bilingual reader pages for the early commentaries (Mujāhid,
-   al-Thawrī) from the organized tafsir library.
+/* Writes the bilingual reader pages for Mujāhid's commentary from the organized
+   tafsir library. Al-Thawrī's is read as a book instead
+   (scripts/tafsir/build-tafsir-thawri.mjs).
 
      node scripts/tafsir/build-tafsir-edition-pages.mjs [path/to/tafsir/works] [--overwrite]
 
@@ -39,7 +40,6 @@ const sura = new Map(suraNames.map((s) => [s.n, s]));
 
 const WORKS = [
   { id: 'mujahid', dir: '0104_mujahid-ibn-jabr/shamela-12810', numbered: false },
-  { id: 'thawri', dir: '0161_sufyan-al-thawri/shamela-2229', numbered: true },
 ];
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };

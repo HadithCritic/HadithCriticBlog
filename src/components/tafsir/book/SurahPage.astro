@@ -1,0 +1,212 @@
+---
+/* One surah of a commentary read as a book: under its cover a bar with the
+   whole commentary as a line of surahs, then its reports on one leaf in the
+   order the manuscript has them, and the verses as an index after them. It
+   shares the history reader's frame, controls and script
+   (history-reader.css, history-reader.js); its own rules are in
+   tafsir-book.css and tafsir-book-reader.ts. */
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import ReportEntry from './ReportEntry.astro';
+import SurahRail from './SurahRail.astro';
+import SurahStrip from './SurahStrip.astro';
+import VerseIndex from './VerseIndex.astro';
+import suraNames from '../../../data/quran/quran-sura-names.json';
+import { SURA_MEANINGS } from '../../../data/quran/quran-sura-meanings';
+import { bookText } from '../../../data/tafsir/tafsir-books';
+import { OG } from '../../../lib/seo';
+import { bookHref, loadTafsirBook, sharedPlaces, splitRef, surahHref, surahOf, surahWords, versesOf } from '../../../lib/tafsir-book';
+import '../../../styles/home.css';
+import '../../../styles/plates.css';
+import '../../../styles/history.css';
+import '../../../styles/history-reader.css';
+import '../../../styles/tafsir-book.css';
+
+interface Props { id: string; surah: number; }
+const { id, surah: n } = Astro.props;
+const WORDS_A_MINUTE = 200;
+
+const text = bookText(id)!;
+const book = loadTafsirBook(id);
+const surah = surahOf(book, n);
+const { reports } = surah;
+const nameOf = (number: number): string => suraNames.find((item) => item.n === number)?.latin ?? String(number);
+const name = nameOf(n);
+const meaning = SURA_MEANINGS[n - 1];
+const plural = (amount: number, word: string): string => `${amount} ${word}${amount === 1 ? '' : 's'}`;
+
+const position = book.surahs.indexOf(surah);
+const previous = book.surahs[position - 1];
+const next = book.surahs[position + 1];
+
+const entries = versesOf(book, n);
+const foreign = [...new Set(reports.flatMap((report) => report.verses))].filter((ref) => splitRef(ref).surah !== n);
+const counts = new Map([
+  ...entries.map((entry) => [`${n}:${entry.verse}`, entry.reports.length] as const),
+  ...foreign.map((ref) => {
+    const at = splitRef(ref);
+    return [ref, versesOf(book, at.surah).find((entry) => entry.verse === at.verse)?.reports.length ?? 1] as const;
+  }),
+]);
+/* The first report on each verse of the surah, which a link to the verse opens. */
+const openers = new Map<number, number[]>();
+for (const { verse, reports: on } of entries) {
+  const first = on.find((placed) => placed.surah === n)?.report.n;
+  if (first !== undefined) openers.set(first, [...(openers.get(first) ?? []), verse]);
+}
+const shared = sharedPlaces(surah);
+const sharing = (report: (typeof reports)[number]): number[] =>
+  (report.at === null ? [] : (shared.get(report.at) ?? [])).filter((number) => number !== report.n);
+
+const minutes = Math.max(1, Math.round(surahWords(surah) / WORDS_A_MINUTE));
+const facts = [plural(reports.length, 'report'), `on ${plural(counts.size, 'verse')}`, `${minutes} min to read`];
+const cover = `--hb-cover:url(/images/tafsir/covers/${id}-wide.png);--hb-cover-tall:url(/images/tafsir/covers/${id}-tall.png)`;
+---
+
+<BaseLayout
+  title={`${name} | ${text.title} | HadithCritic`}
+  description={`${text.name} on Sūrat ${name} (Qur’an ${n}): ${plural(reports.length, 'report')} in the order of the manuscript, with the Arabic beside the English.`}
+  image={OG.tafsir}
+  type="article"
+  crumbs={[
+    { name: 'Home', url: '/' },
+    { name: 'Projects', url: '/projects/' },
+    { name: 'Tafsīr', url: '/projects/tafsir/' },
+    { name: text.title, url: bookHref(id) },
+    { name, url: surahHref(id, n) },
+  ]}
+>
+  <Fragment slot="head">
+    {previous && <link rel="prev" href={surahHref(id, previous.n)} />}
+    {next && <link rel="next" href={surahHref(id, next.n)} />}
+  </Fragment>
+
+  <div
+    class="hx pl-page hx-read tb-read"
+    data-plate="tafsir"
+    data-hx-reader
+    data-tb-reader
+    data-book={id}
+    data-page={n}
+    data-page-title={name}
+    data-pop-go="Show it among the verses"
+    style={cover}
+  >
+    <script is:inline>
+      // Set before the page is painted, so the reader's choices never flash.
+      try {
+        const reader = document.currentScript.parentElement;
+        if (localStorage.getItem('hc-history-tone') === 'dark') reader.dataset.tone = 'dark';
+        const lang = localStorage.getItem('hc-tafsir-lang');
+        if (lang === 'en' || lang === 'ar') reader.dataset.lang = lang;
+      } catch { /* Storage can be disabled. */ }
+    </script>
+
+    <header class="hr-mast hb-cover">
+      <div class="hr-wrap">
+        <nav class="hb-trail" aria-label="Breadcrumb">
+          <a href="/projects/tafsir/">Tafsīr</a>
+          <a href={bookHref(id)}>{text.title}</a>
+        </nav>
+        <p class="hr-mast__kicker">Surah {n}</p>
+        <h1>{name}</h1>
+        <p class="hr-mast__label tb-mast__label">
+          {meaning !== name && <span>{meaning}</span>}
+          <span class="tb-mast__ar" lang="ar" dir="rtl">{surah.heading}</span>
+        </p>
+        <p class="hr-mast__facts">{facts.map((fact) => <span>{fact}</span>)}</p>
+      </div>
+    </header>
+
+    <div class="hx-bar" data-hx-bar>
+      <div class="hr-wrap hx-bar__inner">
+        <button class="hx-bar__menu" id="navbtn" type="button" aria-expanded="false" aria-controls="hx-rail" data-hx-nav>Surahs</button>
+        <p class="hx-bar__place">
+          <a href={bookHref(id)}>{text.title}</a>
+          <span data-hx-here>{name}</span>
+        </p>
+        <div class="hx-bar__tools">
+          <label class="tb-jump">
+            <span class="hx-sr">Go to a verse of {name}</span>
+            <select data-tb-verse>
+              <option value="">Verse</option>
+              {entries.map((entry) => <option value={entry.verse}>{n}:{entry.verse}</option>)}
+            </select>
+          </label>
+          <div class="hx-bar__size" role="group" aria-label="Text size">
+            <button type="button" aria-label="Smaller text" data-hx-size="-1">A<span aria-hidden="true">−</span></button>
+            <button type="button" aria-label="Larger text" data-hx-size="1">A<span aria-hidden="true">+</span></button>
+          </div>
+          <button class="hx-bar__tone" type="button" aria-pressed="false" data-hx-tone><span>Dark page</span></button>
+        </div>
+      </div>
+      <SurahStrip book={book} surah={n} />
+    </div>
+
+    <div class="hr-wrap hx-read__grid">
+      <SurahRail book={book} text={text} surah={n} />
+
+      <div class="hr-main">
+        <article class="hx-text hx-paper" data-hx-text>
+          <div class="tb-top">
+            <p class="tb-key">
+              In the manuscript’s order. In the margin: the report’s place in the manuscript, the verse it explains
+              (in brackets where the edition prints none), and its number in the printed edition.
+              {' '}<a href={`${bookHref(id)}#order`}>About the order</a>
+            </p>
+            <div class="tb-lang" role="group" aria-label="Languages shown" data-tb-langs>
+              <button type="button" aria-pressed="true" data-tb-lang="both">Both</button>
+              <button type="button" aria-pressed="false" data-tb-lang="en">English</button>
+              <button type="button" aria-pressed="false" data-tb-lang="ar"><span lang="ar">العربية</span></button>
+            </div>
+          </div>
+
+          <div class="hx-body tb-body" data-hx-body>
+            <ol class="tb-reports">
+              {reports.map((report) => (
+                <ReportEntry report={report} surah={n} opens={openers.get(report.n) ?? []} counts={counts} shares={sharing(report)} />
+              ))}
+            </ol>
+          </div>
+
+          <VerseIndex book={book} surah={n} name={name} entries={entries} foreign={foreign} />
+        </article>
+
+        <nav class="hx-pager" aria-label="Surahs of this commentary">
+          {previous ? (
+            <a class="hx-pager__link" href={surahHref(id, previous.n)} rel="prev">
+              <span class="hx-pager__dir"><span aria-hidden="true">←</span> Previous surah</span>
+              <span class="hx-pager__title">{nameOf(previous.n)}</span>
+              <span class="hx-pager__sub">{plural(previous.reports.length, 'report')}</span>
+            </a>
+          ) : (
+            <a class="hx-pager__link" href={bookHref(id)}>
+              <span class="hx-pager__dir"><span aria-hidden="true">←</span> Title page</span>
+              <span class="hx-pager__title">{text.title}</span>
+            </a>
+          )}
+          {next ? (
+            <a class="hx-pager__link hx-pager__link--next hx-paper" href={surahHref(id, next.n)} rel="next">
+              <span class="hx-pager__dir">Next surah <span aria-hidden="true">→</span></span>
+              <span class="hx-pager__title">{nameOf(next.n)}</span>
+              <span class="hx-pager__sub">{plural(next.reports.length, 'report')}</span>
+            </a>
+          ) : (
+            <a class="hx-pager__link hx-pager__link--next hx-paper" href="/projects/tafsir/">
+              <span class="hx-pager__dir">End of the manuscript <span aria-hidden="true">→</span></span>
+              <span class="hx-pager__title">Choose another commentary</span>
+            </a>
+          )}
+        </nav>
+      </div>
+    </div>
+
+    <div class="hx-pop tb-pop" id="pop" role="dialog" aria-label="Verse" tabindex="-1" hidden></div>
+    <div class="hx-scrim" data-hx-scrim></div>
+  </div>
+</BaseLayout>
+
+<script>
+  import '../../../lib/history-reader.js';
+  import { initBookReader } from '../../../lib/tafsir-book-reader';
+  initBookReader();
+</script>

@@ -35,6 +35,8 @@ export interface HistoryPage {
   label: string;
   /** True when the page opens in the middle of an unheaded stretch. */
   continued: boolean;
+  /** The page's own first words, which name it where the source gives it no heading. */
+  incipit: string;
   html: string;
   notes: string;
   translationNotes: string;
@@ -103,6 +105,9 @@ const GATHER_CHAPTER_WORDS = 1200;
 const GATHER_PAGE_WORDS = 3000;
 /** A prelude this short (a basmala, bare page marks) opens the next chapter. */
 const PRELUDE_WORDS = 40;
+
+/** Words of a page's opening shown where it has no heading to go by. */
+const INCIPIT_WORDS = 8;
 
 const VOID_TAGS = new Set(['img', 'br', 'hr', 'wbr']);
 
@@ -264,6 +269,23 @@ function paginate(nodes: Node[]): Node[][] {
     pages.splice(pages.length - 2, 2, [...pages[pages.length - 2], ...last]);
   }
   return pages;
+}
+
+/** The opening words of a page, as a manuscript catalogue would give them: a
+    first line short enough to be a heading whole, otherwise its first words. */
+function incipitOf(nodes: Node[]): string {
+  const plain = (node: Node): string => stripTags(node.html.replace(/<sup\b[\s\S]*?<\/sup>|<a class="rn"[\s\S]*?<\/a>/g, ''));
+  // A line that only names the meter of the verse after it says nothing about the page.
+  const first = nodes.map(plain).find((line) => /[\p{L}\p{N}]/u.test(line) && !/^[[(][^\])]*\b(meter|rajaz)\b[^\])]*[\])]$/iu.test(line));
+  if (!first) return '';
+  const whole = /^[[(][^\])]*[\])]$/u.test(first) ? first.slice(1, -1) : first;
+  const text = whole
+    .replace(/^[^\p{L}\p{N}]+/u, '')
+    .replace(/\s+([,.;:!?)\]”’])/gu, '$1')
+    .replace(/([([“])\s+/gu, '$1');
+  const words = text.split(' ');
+  if (words.length <= INCIPIT_WORDS + 2) return text.replace(/[\s.,;:]+$/u, '');
+  return `${words.slice(0, INCIPIT_WORDS).join(' ').replace(/[^\p{L}\p{N})\]]+$/u, '')}…`;
 }
 
 /** "page-39" reads 39, "page-volume-2-115" reads 2:115. */
@@ -552,6 +574,7 @@ export function parseHistoryBook(slug: string, fragment: string): HistoryBook {
         of: runs.length,
         label,
         continued,
+        incipit: incipitOf(run),
         html,
         notes: noteIds.map((id) => notes.get(id) ?? '').join(''),
         translationNotes: tnIds.map((id) => translationNotes.get(id) ?? '').join(''),

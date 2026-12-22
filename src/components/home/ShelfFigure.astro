@@ -1,0 +1,45 @@
+---
+/* How one history is built, small enough for its card on the front page: a
+   chronicle by how much it says under each year, any other book by its longest
+   chapters or parts. The full figure is on the book's own page. */
+import type { ShelfFigure } from '../../lib/home-history';
+
+interface Props {
+  figure: ShelfFigure;
+}
+
+const { figure } = Astro.props;
+const HEIGHT = 40;
+const span = figure.kind === 'years' ? figure.to - figure.from + 1 : 0;
+const peaks = figure.kind === 'years' ? figure.bars.filter((bar) => bar.peak).map((bar) => bar.year) : [];
+
+/* The card is narrow, so a peak gives up its label to a fuller one close by. */
+const LABEL_GAP = 15;
+const labels: number[] = [];
+if (figure.kind === 'years') {
+  for (const { year } of figure.bars.filter((bar) => bar.peak).sort((a, b) => b.share - a.share)) {
+    if (labels.every((other) => Math.abs(other - year) >= LABEL_GAP)) labels.push(year);
+  }
+}
+---
+
+{figure.kind === 'years' ? (
+  <div class="tz-years">
+    <svg viewBox={`0 0 ${span} ${HEIGHT}`} preserveAspectRatio="none" role="img" aria-label={`Words under each year from ${figure.from} to ${figure.to} AH, most under ${peaks.join(', ')}.`}>
+      {figure.bars.map((bar) => {
+        const height = Math.max(0.6, bar.share * HEIGHT);
+        return <rect class:list={[bar.peak && 'is-peak']} x={bar.year - figure.from + 0.1} y={(HEIGHT - height).toFixed(1)} width="0.8" height={height.toFixed(1)} />;
+      })}
+    </svg>
+    <p class="tz-years__peaks" aria-hidden="true">
+      {labels.sort((a, b) => a - b).map((year) => <span style={`--x: ${(((year - figure.from + 0.5) / span) * 100).toFixed(2)}%`}>{year}</span>)}
+    </p>
+  </div>
+) : (
+  <ul class="tz-lines">
+    {figure.lines.map((line) => (
+      <li style={`--share: ${line.share.toFixed(3)}`}><span>{line.title}</span><i aria-hidden="true"></i></li>
+    ))}
+    {figure.others > 0 && <li class="is-rest">and {figure.others} more {figure.others === 1 ? 'chapter' : 'chapters'}</li>}
+  </ul>
+)}

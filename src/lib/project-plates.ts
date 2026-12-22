@@ -7,6 +7,8 @@ import { compilerFor } from './hadith-compilers';
 import { historyChronology, type ChronologyFigure } from './home-history';
 import { libraryWorks, surahEntries, type SurahState } from '../data/tafsir/tafsir-library';
 import { academicStudies } from '../data/research/academic-studies';
+import { holdersOf } from './qiraat';
+import { surahHref, variantAt } from './qiraat-data';
 
 /* ── Hadith: one chain, earliest first ───────────────────────────── */
 
@@ -128,5 +130,28 @@ export function convergencePlate(): ConvergencePlate {
     nodes: [...byYear.values()].sort((a, b) => a.died - b.died),
     unplaced,
     total: studies.length,
+  };
+}
+
+/* ── Qira'at: one word in every form ────────────────────────────── */
+
+export interface CollationPlate {
+  forms: Array<{ ar: string; latin: string; who: string; holders: string }>;
+  source: string;
+  href: string;
+}
+
+/** Q 1:4, where the ten divide between "master" and "king". */
+export function collationPlate(): CollationPlate {
+  const word = variantAt(1, 4, 1);
+  return {
+    forms: word.readings.map((reading) => ({
+      ar: reading.form,
+      latin: reading.latin,
+      who: reading.who,
+      holders: holdersOf(reading).flatMap((group) => group.holders.map((holder) => holder.name)).join(', '),
+    })),
+    source: 'Q 1:4; one cell for each of the twenty transmitters',
+    href: surahHref(1, 4),
   };
 }

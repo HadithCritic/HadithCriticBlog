@@ -1,12 +1,16 @@
 ---
 /* One reading page of a history: a short chapter, a run of short chapters, or
-   one division of a long chapter (src/lib/history-book.ts decides which). The
-   contents stand to the left, the headings of this page to the right, and the
-   text keeps the classes of its fragment, set by history-reader.css. */
+   one division of a long chapter (src/lib/history-book.ts decides which). Under
+   the book's cover a bar carries the whole book as a line of pages; the text
+   stands on a paper leaf between the book's contents and the headings of this
+   page. It keeps the classes of its fragment, set by history-reader.css. */
 import BaseLayout from '../../../../layouts/BaseLayout.astro';
+import BookStrip from '../../../../components/history/BookStrip.astro';
 import HistoryRail from '../../../../components/history/HistoryRail.astro';
-import { bookHref, historyHome, loadBook, openBookSlugs, pageHref, pageName, sourceForBook } from '../../../../lib/history-library';
+import { bookHref, coverStyle, historyHome, loadBook, openBookSlugs, pageHref, pageName, pageTitle, sourceForBook } from '../../../../lib/history-library';
 import { duration } from '../../../../lib/history-text';
+import '../../../../styles/home.css';
+import '../../../../styles/plates.css';
 import '../../../../styles/history.css';
 import '../../../../styles/history-reader.css';
 
@@ -31,15 +35,28 @@ const opening = page.index === 0;
 
 const partName = part.title ? [part.label, part.title].filter(Boolean).join(': ') : part.label;
 const kicker = [partName, chapter.section, chapter.number ? `Chapter ${chapter.number}` : null].filter(Boolean);
-const named = !/^Part \d+$/.test(page.label) && page.label !== chapter.title;
-const facts = [
-  page.of > 1 ? `Page ${page.index + 1} of ${page.of}` : null,
-  page.of > 1 && named ? page.label : null,
-  page.of === 1 && page.years && page.years[0] !== page.years[1] ? `Years ${page.years[0]} to ${page.years[1]}` : null,
-  page.reports ? (page.reports[0] === page.reports[1] ? `Report ${page.reports[0]}` : `Reports ${page.reports[0]} to ${page.reports[1]}`) : null,
-  page.folios ? (page.folios[0] === page.folios[1] ? `Source page ${page.folios[0]}` : `Source pages ${page.folios[0]} to ${page.folios[1]}`) : null,
-  `${duration(page.minutes)} to read`,
-].filter(Boolean);
+const own = pageTitle(book, page);
+const place = page.of > 1 ? `Page ${page.index + 1} of ${page.of}` : null;
+const span = (range: [number | string, number | string] | null, one: string, many: string): string | null =>
+  range && (range[0] === range[1] ? `${one} ${range[0]}` : `${many} ${range[0]} to ${range[1]}`);
+/* What the leaf holds, in the terms the book itself is cited by. */
+const leaf = span(page.reports, 'Report', 'Reports')
+  ?? span(page.folios, 'Source page', 'Source pages')
+  ?? span(page.years, 'Year', 'Years')
+  ?? place
+  ?? 'English text';
+const facts = [place !== leaf ? place : null, `${duration(page.minutes)} to read`].filter(Boolean);
+
+/** How the pager names a page: an unheaded one by its first words. */
+const pagerName = (item: typeof page): { title: string; context: string | null; incipit: boolean } => {
+  const title = pageTitle(book, item);
+  const named = pageName(book, item);
+  return title.incipit && item.of > 1
+    ? { title: title.text, context: `${book.chapters[item.chapter].title} · Page ${item.index + 1} of ${item.of}`, incipit: true }
+    : { ...named, incipit: false };
+};
+const before = previous && pagerName(previous);
+const after = next && pagerName(next);
 
 const outline = page.headings.filter((heading) => heading.level <= 5);
 const noteCount = (page.translationNotes.match(/<section class="tn"/g) ?? []).length;
@@ -66,69 +83,93 @@ const title = `${name.title}${page.of > 1 ? ` (page ${page.index + 1})` : ''} | 
   </Fragment>
 
   <div
-    class="hx hx-read"
+    class="hx pl-page hx-read"
+    data-plate="history"
     data-hx-reader
     data-layout={book.layout}
     data-book={slug}
     data-page={page.slug}
     data-book-title={book.title}
     data-page-title={name.title}
+    style={coverStyle(slug)}
   >
+    <script is:inline>
+      // Set before the page is painted, so a reader who prefers it never sees the paper flash.
+      try { if (localStorage.getItem('hc-history-tone') === 'dark') document.currentScript.parentElement.dataset.tone = 'dark'; } catch { /* Storage can be disabled. */ }
+    </script>
+
+    <header class="hr-mast hb-cover">
+      <div class="hr-wrap">
+        <nav class="hb-trail" aria-label="Breadcrumb">
+          <a href={historyHome}>History</a>
+          <a href={bookHref(slug)}>{book.title}</a>
+        </nav>
+        {kicker.length > 0 && <p class="hr-mast__kicker">{kicker.join(' · ')}</p>}
+        <h1 set:html={chapter.titleHtml} />
+        {opening && chapter.sourceTitle && <p class="hr-mast__label">{chapter.sourceTitle}</p>}
+        {page.of > 1 && !opening && <p class="hr-mast__label">{own.text}</p>}
+        <p class="hr-mast__facts">{facts.map((fact) => <span>{fact}</span>)}</p>
+      </div>
+    </header>
+
     <div class="hx-bar" data-hx-bar>
-      <button class="hx-bar__menu" id="navbtn" type="button" aria-expanded="false" aria-controls="hx-rail" data-hx-nav>Contents</button>
-      <p class="hx-bar__place">
-        <a href={bookHref(slug)}>{book.title}</a>
-        <span data-hx-here>{chapter.title}</span>
-      </p>
-      <div class="hx-bar__tools">
-        {noteCount > 0 && (
-          <button type="button" aria-controls="notes-panel" aria-expanded="false" data-hx-notes>Notes <span>{noteCount}</span></button>
-        )}
-        <div class="hx-bar__size" role="group" aria-label="Text size">
-          <button type="button" aria-label="Smaller text" data-hx-size="-1">A<span aria-hidden="true">−</span></button>
-          <button type="button" aria-label="Larger text" data-hx-size="1">A<span aria-hidden="true">+</span></button>
+      <div class="hr-wrap hx-bar__inner">
+        <button class="hx-bar__menu" id="navbtn" type="button" aria-expanded="false" aria-controls="hx-rail" data-hx-nav>Contents</button>
+        <p class="hx-bar__place">
+          <a href={bookHref(slug)}>{book.title}</a>
+          <span data-hx-here>{chapter.title}</span>
+        </p>
+        <div class="hx-bar__tools">
+          {noteCount > 0 && (
+            <button type="button" aria-controls="notes-panel" aria-expanded="false" data-hx-notes>Notes <span>{noteCount}</span></button>
+          )}
+          <div class="hx-bar__size" role="group" aria-label="Text size">
+            <button type="button" aria-label="Smaller text" data-hx-size="-1">A<span aria-hidden="true">−</span></button>
+            <button type="button" aria-label="Larger text" data-hx-size="1">A<span aria-hidden="true">+</span></button>
+          </div>
+          <button class="hx-bar__tone" type="button" aria-pressed="false" data-hx-tone><span>Dark page</span></button>
         </div>
       </div>
-      <div class="hx-bar__progress" aria-hidden="true"><span data-hx-progress></span></div>
+      <BookStrip book={book} page={page} />
     </div>
 
-    <div class:list={['hx-read__grid', outline.length > 1 && 'has-outline']}>
+    <div class:list={['hr-wrap hx-read__grid', outline.length > 1 && 'has-outline']}>
       <HistoryRail book={book} page={page} />
 
-      <article class="hx-text" data-hx-text>
-        <header class:list={['hx-head', !opening && 'hx-head--run']}>
-          {kicker.length > 0 && <p class="hx-head__kicker">{kicker.join(' · ')}</p>}
-          <h1 set:html={chapter.titleHtml} />
-          {opening && chapter.sourceTitle && <p class="hx-head__source">{chapter.sourceTitle}</p>}
-          <p class="hx-head__facts">{facts.map((fact) => <span>{fact}</span>)}</p>
-        </header>
+      <div class="hr-main">
+        <article class="hx-text hx-paper" data-hx-text>
+          <p class="pj-plate__cap hr-leaf__cap">
+            <span class="pj-plate__label">{leaf}</span>
+            <span class="pj-plate__source">{source.author}, {book.transliteration}</span>
+          </p>
 
-        {outline.length > 1 && (
-          <details class="hx-outline hx-outline--inline">
-            <summary>On this page <span>{outline.length}</span></summary>
-            <ol>
-              {outline.map((heading) => (
-                <li class={`l${heading.level}`}><a href={`#${heading.id}`} set:html={heading.html} /></li>
-              ))}
-            </ol>
-          </details>
-        )}
+          {outline.length > 1 && (
+            <details class="hx-outline hx-outline--inline">
+              <summary>On this page <span>{outline.length}</span></summary>
+              <ol>
+                {outline.map((heading) => (
+                  <li class={`l${heading.level}`}><a href={`#${heading.id}`} set:html={heading.html} /></li>
+                ))}
+              </ol>
+            </details>
+          )}
 
-        <div class="hx-body" data-hx-body set:html={page.html} />
+          <div class="hx-body" data-hx-body set:html={page.html} />
 
-        {page.notes && (
-          <section class="hx-notes" id="translator-notes" aria-labelledby="notes-title">
-            <h2 id="notes-title">Notes</h2>
-            <Fragment set:html={page.notes} />
-          </section>
-        )}
+          {page.notes && (
+            <section class="hx-notes" id="translator-notes" aria-labelledby="notes-title">
+              <h2 id="notes-title">Notes</h2>
+              <Fragment set:html={page.notes} />
+            </section>
+          )}
+        </article>
 
         <nav class="hx-pager" aria-label="Pages of this book">
-          {previous ? (
+          {previous && before ? (
             <a class="hx-pager__link" href={pageHref(slug, previous)} rel="prev">
               <span class="hx-pager__dir"><span aria-hidden="true">←</span> Previous</span>
-              <span class="hx-pager__title">{pageName(book, previous).title}</span>
-              {pageName(book, previous).context && <span class="hx-pager__sub">{pageName(book, previous).context}</span>}
+              <span class:list={['hx-pager__title', before.incipit && 'is-incipit']}>{before.title}</span>
+              {before.context && <span class="hx-pager__sub">{before.context}</span>}
             </a>
           ) : (
             <a class="hx-pager__link" href={bookHref(slug)}>
@@ -136,20 +177,20 @@ const title = `${name.title}${page.of > 1 ? ` (page ${page.index + 1})` : ''} | 
               <span class="hx-pager__title">{book.title}</span>
             </a>
           )}
-          {next ? (
-            <a class="hx-pager__link hx-pager__link--next" href={pageHref(slug, next)} rel="next">
+          {next && after ? (
+            <a class="hx-pager__link hx-pager__link--next hx-paper" href={pageHref(slug, next)} rel="next">
               <span class="hx-pager__dir">Next <span aria-hidden="true">→</span></span>
-              <span class="hx-pager__title">{pageName(book, next).title}</span>
-              {pageName(book, next).context && <span class="hx-pager__sub">{pageName(book, next).context}</span>}
+              <span class:list={['hx-pager__title', after.incipit && 'is-incipit']}>{after.title}</span>
+              {after.context && <span class="hx-pager__sub">{after.context}</span>}
             </a>
           ) : (
-            <a class="hx-pager__link hx-pager__link--next" href={historyHome}>
+            <a class="hx-pager__link hx-pager__link--next hx-paper" href={historyHome}>
               <span class="hx-pager__dir">End of the book <span aria-hidden="true">→</span></span>
               <span class="hx-pager__title">Choose another history</span>
             </a>
           )}
         </nav>
-      </article>
+      </div>
 
       {outline.length > 1 && (
         <aside class="hx-outline hx-outline--rail" aria-label="On this page">

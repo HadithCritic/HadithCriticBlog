@@ -71,10 +71,12 @@ export const OG = {
   youtube: '/og/youtube.jpg',
   contact: '/og/contact.jpg',
   resources: '/og/resources.jpg',
+  legal: '/og/legal.jpg',
   corpus: '/og/hadith.jpg',
   tafsir: '/og/tafsir.jpg',
   atlas: '/og/atlas.jpg',
   icma: '/og/icma.jpg',
+  qiraat: '/og/qiraat.jpg',
   category: (slug?: string | null) =>
     slug && CATEGORY_CARDS.has(slug) ? `/og/category/${slug}.jpg` : OG.blogs,
   /** Falls back to the corpus card for a collection added after the cards were generated. */

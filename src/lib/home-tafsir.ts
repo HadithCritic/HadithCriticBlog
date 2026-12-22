@@ -1,13 +1,13 @@
-/* The front page tafsir figures: one verse with what each commentary says on
-   it (the verse layers), and which surahs each commentary has (the coverage
-   grid). Every word is read from the commentaries' own pages and data.
-   Build time only. */
-import { libraryWorks, surahEntries, versePageHref, type SurahState } from '../data/tafsir/tafsir-library';
+/* One verse with what each commentary says on it, for the comparison on the
+   front page and on /projects/tafsir/ (TafsirComparison.astro). Every word is
+   read from the commentaries' own pages and data. Build time only. */
+import { libraryWorks, versePageHref } from '../data/tafsir/tafsir-library';
 import { editions } from '../data/tafsir/tafsir-editions';
 import { loadSurah, type Block } from '../data/tafsir/tafsir';
 import quranVerses from '../data/quran/quran-verses.json';
 import suraNames from '../data/quran/quran-sura-names.json';
 import { loadEditionSurah, type EditionChapter } from './tafsir-edition-html';
+import { authorityOf, chainLength, loadTafsirBook, versesOf, wordCount } from './tafsir-book';
 import { runsText } from './tafsir-render';
 import { excerpt, htmlText, requireCount } from './home-data-core';
 
@@ -47,29 +47,6 @@ export interface VerseLayersFigure {
   layers: TafsirLayer[];
 }
 
-export interface CoverageCell {
-  n: number;
-  state: SurahState;
-  level: number;
-  note: string;
-  href: string | null;
-}
-
-export interface CoverageRow {
-  id: string;
-  name: string;
-  died: number;
-  available: number;
-  /** Surahs whose English is still being prepared. */
-  pending: number;
-  cells: CoverageCell[];
-}
-
-export interface CoverageFigure {
-  surahs: { n: number; latin: string }[];
-  rows: CoverageRow[];
-}
-
 const byDeath = [...libraryWorks].sort((a, b) => a.died - b.died);
 const SOURCE_REF = /<span class="source-ref">[\s\S]*?<\/span>/g;
 const fail = (message: string): never => {
@@ -84,7 +61,7 @@ function editionChapters(workId: string): EditionChapter[] {
   return chapters;
 }
 
-/* The reports of Mujāhid and al-Thawrī: who speaks, and what is said. */
+/* Mujāhid's reports: who speaks, and what is said. */
 function reportQuotes(chapters: EditionChapter[]): LayerQuote[] {
   const reports = chapters.flatMap((chapter) => chapter.html.split('<article class="report').slice(1));
   return reports.slice(0, QUOTES_MAX).map((report) => ({
@@ -113,6 +90,25 @@ function editionLayer(work: (typeof libraryWorks)[number]): Omit<TafsirLayer, 'h
   };
 }
 
+/* Al-Thawrī is read as a book: his reports on the verse, wherever the manuscript has them. */
+function bookLayer(work: (typeof libraryWorks)[number]): Omit<TafsirLayer, 'href'> {
+  const entry = versesOf(loadTafsirBook(work.id), FEATURED.surah).find((item) => item.verse === FEATURED.verse);
+  if (!entry) return fail(`${work.id} has nothing on ${FEATURED.surah}:${FEATURED.verse}. Pick a verse all four treat.`);
+  const reports = entry.reports.map((placed) => placed.report);
+  return {
+    id: work.id,
+    name: work.short,
+    author: work.author,
+    died: work.died,
+    quotes: reports.slice(0, QUOTES_MAX).map((report) => ({
+      voice: authorityOf(report),
+      text: excerpt(report.en.slice(chainLength(report)).replace(/^[\s,:]+/, '').replace(/^(?:who|and) said:\s*/, '').replace(/[﴿﴾]/g, '"'), QUOTE_MAX),
+    })),
+    words: reports.reduce((total, report) => total + wordCount(report.en), 0),
+    reports: reports.length,
+  };
+}
+
 /* Al-Ṭabarī opens each verse in his own voice; the first two paragraphs set out the question. */
 async function tabariLayer(work: (typeof libraryWorks)[number]): Promise<Omit<TafsirLayer, 'href'>> {
   const surah = (await loadSurah(work.id, FEATURED.surah)) ?? fail(`no al-Ṭabarī data for surah ${FEATURED.surah}.`);
@@ -138,27 +134,11 @@ export async function verseLayers(): Promise<VerseLayersFigure> {
   const surahName = suraNames.find((s) => s.n === FEATURED.surah)?.latin ?? fail(`no name for surah ${FEATURED.surah}.`);
   const layers = await Promise.all(
     byDeath.map(async (work) => {
-      const layer = work.bilingual ? editionLayer(work) : await tabariLayer(work);
+      const layer = work.book ? bookLayer(work) : work.bilingual ? editionLayer(work) : await tabariLayer(work);
       if (!layer.quotes.length || layer.quotes.some((quote) => !quote.text)) fail(`no passage to quote from ${work.id}.`);
       requireCount(`${work.id} words on ${key}`, layer.words);
       return { ...layer, href: versePageHref(work.id, FEATURED.surah, FEATURED.verse) };
     }),
   );
   return { ...FEATURED, surahName, ar: verse.ar, en: verse.en, layers };
-}
-
-export function surahCoverage(): CoverageFigure {
-  const rows = byDeath.map((work): CoverageRow => {
-    const cells = surahEntries(work.id).map(({ n, state, level, note, href }) => ({ n, state, level, note, href }));
-    if (cells.length !== 114) fail(`${work.id} lists ${cells.length} surahs, not 114.`);
-    return {
-      id: work.id,
-      name: work.short,
-      died: work.died,
-      available: cells.filter((cell) => cell.state === 'available').length,
-      pending: cells.filter((cell) => cell.state === 'pending').length,
-      cells,
-    };
-  });
-  return { surahs: suraNames.map(({ n, latin }) => ({ n, latin })), rows };
 }

@@ -1,0 +1,237 @@
+---
+import type { VerseLayersFigure } from "../../lib/home-tafsir";
+import { formatCount } from "../../lib/home-data-core";
+
+interface Props {
+  figure: VerseLayersFigure;
+}
+
+const { figure } = Astro.props;
+const ref = `Q ${figure.surah}:${figure.verse}`;
+const count = (n: number, word: string) => `${formatCount(n)} ${word}${n === 1 ? "" : "s"}`;
+---
+
+<figure class="tf-compare reveal" aria-labelledby="tf-compare-title">
+  <figcaption class="tf-compare__verse">
+    <div class="tf-compare__bar">
+      <span id="tf-compare-title">One verse, four commentaries</span>
+      <span class="tf-compare__ref"><strong>{ref}</strong><span>{figure.surahName}</span></span>
+    </div>
+    <p class="tf-compare__ar" lang="ar" dir="rtl">{figure.ar}</p>
+    <p class="tf-compare__en">{figure.en}</p>
+  </figcaption>
+
+  <div class="tf-compare__grid">
+    {figure.layers.map((layer) => (
+      <section class="tf-compare__entry" aria-labelledby={`tf-compare-${layer.id}`}>
+        <header>
+          <h3 class="tf-compare__name" id={`tf-compare-${layer.id}`}>{layer.name}</h3>
+          <p class="tf-compare__meta">
+            d. {layer.died} AH · {count(layer.words, "word")}{layer.reports > 0 ? `, ${count(layer.reports, "report")}` : ""}
+          </p>
+        </header>
+        <div class="tf-compare__quotes">
+          {layer.quotes.map((quote) => (
+            <figure class="tf-compare__excerpt">
+              <blockquote cite={layer.href}><p>{quote.text}</p></blockquote>
+              {quote.voice && <figcaption class="tf-compare__voice">{quote.voice}</figcaption>}
+            </figure>
+          ))}
+        </div>
+        <a class="tf-compare__more" href={layer.href}>Read {layer.name} <span aria-hidden="true">→</span></a>
+      </section>
+    ))}
+  </div>
+</figure>
+
+<style>
+  /* Official Amiri Regular Arabic webfont, served locally for this verse. */
+  @font-face {
+    font-family: "Amiri Tafsir";
+    src: url("/fonts/amiri-regular-arabic.woff2") format("woff2");
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+  }
+
+  .tf-compare {
+    --tf-rule: color-mix(in srgb, var(--hc-fixed-bronze) 28%, transparent);
+    --tf-paper: var(--pj-paper);
+    --tf-ink: var(--hc-fixed-parchment-ink);
+    --tf-brass: var(--hc-fixed-bronze);
+    margin: 0;
+    border: 1px solid var(--tf-rule);
+    border-radius: 12px;
+    background: var(--tf-paper);
+    color: var(--tf-ink);
+  }
+
+  .tf-compare__verse {
+    padding: clamp(1rem, 2.3vw, 1.4rem) clamp(1rem, 3.2vw, 1.75rem);
+    border-bottom: 2px solid var(--hc-fixed-gold);
+    border-radius: 11px 11px 0 0;
+    background: var(--hc-fixed-black-soft);
+    color: var(--hc-fixed-parchment);
+  }
+
+  .tf-compare__bar,
+  .tf-compare__ref {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.65rem;
+  }
+
+  .tf-compare__bar {
+    justify-content: space-between;
+    color: var(--hc-fixed-gold);
+    font: 600 var(--fs-xs)/1.4 var(--font-ui);
+  }
+
+  #tf-compare-title {
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .tf-compare__ref {
+    color: var(--hc-fixed-muted);
+  }
+
+  .tf-compare__ref strong {
+    color: var(--hc-fixed-parchment);
+    font-variant-numeric: lining-nums;
+  }
+
+  .tf-compare__verse .tf-compare__ar {
+    margin: 0.35rem 0 0;
+    font-family: "Amiri Tafsir", "Amiri", var(--font-arabic);
+    font-size: clamp(1.65rem, 1.15rem + 1.3vw, 2.45rem);
+    font-weight: 400;
+    line-height: var(--leading-arabic);
+    text-align: center;
+  }
+
+  .tf-compare__en {
+    margin: 0 auto;
+    color: var(--hc-fixed-parchment);
+    font: italic 400 var(--fs-base)/1.5 "Source Serif 4", Georgia, serif;
+    text-align: center;
+    text-wrap: balance;
+  }
+
+  .tf-compare__grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-inline: clamp(0.9rem, 2.6vw, 1.75rem);
+  }
+
+  .tf-compare__entry {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: start;
+    gap: 0.6rem;
+    padding: clamp(1rem, 2vw, 1.45rem) 0;
+    overflow-wrap: anywhere;
+  }
+
+  .tf-compare__entry:nth-child(odd) {
+    padding-inline-end: clamp(1rem, 2vw, 1.45rem);
+  }
+
+  .tf-compare__entry:nth-child(even) {
+    padding-inline-start: clamp(1rem, 2vw, 1.45rem);
+    border-inline-start: 1px solid var(--tf-rule);
+  }
+
+  .tf-compare__entry:nth-child(n + 3) {
+    border-top: 1px solid var(--tf-rule);
+  }
+
+  .tf-compare__name {
+    margin: 0;
+    color: var(--tf-ink);
+    font: 600 var(--fs-lg)/1.2 var(--font-editorial);
+  }
+
+  .tf-compare__meta {
+    margin: 0.25rem 0 0;
+    color: var(--pj-ink-soft);
+    font: 500 var(--fs-xs)/1.4 var(--font-ui);
+    font-variant-numeric: lining-nums;
+  }
+
+  .tf-compare__quotes {
+    display: grid;
+    width: 100%;
+    gap: 0.6rem;
+  }
+
+  .tf-compare__excerpt {
+    margin: 0;
+    padding-inline-start: 0.8rem;
+    border-inline-start: 2px solid var(--tf-rule);
+  }
+
+  .tf-compare__excerpt blockquote,
+  .tf-compare__excerpt blockquote p {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--tf-ink);
+    font: 400 var(--fs-base)/1.45 "Source Serif 4", Georgia, serif;
+  }
+
+  .tf-compare__voice {
+    display: flex;
+    align-items: baseline;
+    gap: 0.4rem;
+    margin-top: 0.12rem;
+    color: var(--tf-brass);
+    font: 600 var(--fs-xs)/1.4 var(--font-ui);
+  }
+
+  .tf-compare__voice::before {
+    content: "";
+    width: 0.55rem;
+    height: 1px;
+    flex: none;
+    align-self: center;
+    background: currentColor;
+  }
+
+  .tf-compare__more {
+    margin-top: auto;
+    padding: 0.2rem 0;
+    color: var(--tf-brass);
+    font: 600 var(--fs-sm)/1.4 var(--font-ui);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.22em;
+  }
+
+  .tf-compare__more:hover {
+    color: var(--tf-ink);
+  }
+
+  .tf-compare__more:focus-visible {
+    outline: 2px solid var(--tf-brass);
+    outline-offset: 3px;
+  }
+
+  @media (max-width: 680px) {
+    .tf-compare__grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .tf-compare__grid .tf-compare__entry {
+      padding-inline: 0;
+      border-inline-start: 0;
+    }
+
+    .tf-compare__entry + .tf-compare__entry {
+      border-top: 1px solid var(--tf-rule);
+    }
+  }
+</style>

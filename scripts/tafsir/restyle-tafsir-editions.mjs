@@ -1,5 +1,5 @@
-/* Rewrites the page bodies of the early commentaries
-   (src/data/tafsir/pages/<mujahid|thawri>/<part>.html) from the
+/* Rewrites the page bodies of Mujāhid's commentary
+   (src/data/tafsir/pages/mujahid/<part>.html) from the
    side-by-side cards written by build-tafsir-edition-pages.mjs into the
    sectioned report layout: chapters of reports, each report with its chain set
    apart from its text.
@@ -10,8 +10,7 @@
 
    - the chain is cut from the text at the first Qur'anic citation or quotation
      mark (or, in English, after the first "who said:"). Where no safe cut
-     exists the report is left whole. Al-Thawrī's Arabic has no quotation marks,
-     so only its English is divided;
+     exists the report is left whole;
    - braces round Qur'anic wording become a highlight, and the printed verse
      references, such as [البقرة: 14] or (الآية 48), are set in small type;
    - the Arabic "صلى الله عليه وسلم" is set as the ﷺ ligature;
@@ -37,7 +36,6 @@ const HONORIFICS = /[ؓؑؒﷺﷻ]|\(\s*\)/g;
 /* How each work is divided, and who speaks when a chain names no one. */
 const WORKS = [
   { id: 'mujahid', chapters: 'verse', speaker: null },
-  { id: 'thawri', chapters: 'verse', speaker: { full: 'Sufyān al-Thawrī', short: 'Sufyān' } },
 ];
 
 /* Names as the English prints them, without diacritics, to a consistent

@@ -1,0 +1,58 @@
+---
+/* The way in by verse: every verse of the surah the commentary explains, in
+   the Qur'an's order, with its text and where its reports stand; then the
+   verses of other surahs explained on this page. The verse numbers beside the
+   reports open these same entries in place. */
+import suraNames from '../../../data/quran/quran-sura-names.json';
+import quranVerses from '../../../data/quran/quran-verses.json';
+import { reportHref, splitRef, versesOf, type PlacedReport, type TafsirBook, type VerseEntry } from '../../../lib/tafsir-book';
+
+interface Props { book: TafsirBook; surah: number; name: string; entries: VerseEntry[]; foreign: string[]; }
+const { book, surah, name, entries, foreign } = Astro.props;
+const quran = quranVerses as Record<string, { ar: string; en: string } | undefined>;
+const nameOf = (n: number): string => suraNames.find((item) => item.n === n)?.latin ?? String(n);
+
+interface Row { ref: string; verse: number; reports: PlacedReport[]; anchor: string | null; }
+const own: Row[] = entries.map(({ verse, reports }) => ({
+  ref: `${surah}:${verse}`,
+  verse,
+  reports,
+  /* Reached by its own link only when no report on this page carries it. */
+  anchor: reports.some((placed) => placed.surah === surah) ? null : `v${verse}`,
+}));
+const others: Row[] = foreign.map((ref) => {
+  const at = splitRef(ref);
+  const reports = versesOf(book, at.surah).find((entry) => entry.verse === at.verse)?.reports ?? [];
+  return { ref, verse: at.verse, reports, anchor: null };
+});
+const groups = [
+  { title: `The verses of ${name}`, note: 'In the Qur’an’s order, with the place of every report on each. The verse text is an aid to the reader and is not part of the commentary.', rows: own },
+  { title: 'Verses of other surahs', note: `Explained in the manuscript under ${name}.`, rows: others },
+].filter((group) => group.rows.length > 0);
+const place = ({ surah: at, report }: PlacedReport): string =>
+  `${report.at === null ? `no. ${report.n}` : report.at}${at === surah ? '' : ` under ${nameOf(at)}`}`;
+---
+
+<section class="tb-index" id="verses" aria-label="Find a verse">
+  {groups.map((group) => (
+    <Fragment>
+      <header class="tb-index__head"><h2>{group.title}</h2><p>{group.note}</p></header>
+      <ol>
+        {group.rows.map((row) => (
+          <li class="tb-verse" id={`q${row.ref.replace(':', '-')}`}>
+            {row.anchor && <span class="tb-anchor" id={row.anchor}></span>}
+            <span class="tb-verse__n">{row.ref}</span>
+            <div class="nb">
+              <p class="tb-verse__ar" lang="ar" dir="rtl">{quran[row.ref]?.ar}</p>
+              <p class="tb-verse__en">{quran[row.ref]?.en}</p>
+              <p class="tb-verse__at">
+                {row.reports.length > 1 ? 'Reports at' : 'Report at'}{' '}
+                {row.reports.map((placed, index) => <Fragment>{index > 0 && ', '}<a href={placed.surah === surah ? `#r${placed.report.n}` : reportHref(book.id, placed)}>{place(placed)}</a></Fragment>)}
+              </p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </Fragment>
+  ))}
+</section>

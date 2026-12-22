@@ -5,6 +5,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { CENTERS, READERS, SLOTS } from '../../src/data/quran/qiraat-readers.ts';
 
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 
@@ -18,7 +19,8 @@ export function loadData() {
     articles: loadArticles(),
     tafsir: { suras: suraNames.length, verses: suraNames.reduce((sum, s) => sum + s.verses, 0), opening: verses['1:1'] },
     atlas: loadAtlas(graph),
-    icma: loadIcma()
+    icma: loadIcma(),
+    qiraat: loadQiraat()
   };
 }
 
@@ -90,6 +92,20 @@ function loadAtlas(graph) {
     scholars: graph.scholars.length,
     citations: graph.edges.filter((e) => e.type === 'cites').length,
     decades: [...decades.entries()].sort((a, b) => a[0] - b[0])
+  };
+}
+
+/** Q 1:4 in both its forms, the center colors, and how many words the Atlas holds. */
+function loadQiraat() {
+  const dir = 'src/data/quran/qiraat';
+  const surahs = fs.readdirSync(dir).map((file) => readJson(path.join(dir, file)));
+  const css = fs.readFileSync('src/styles/qiraat-collation.css', 'utf8');
+  return {
+    words: surahs.reduce((sum, surah) => sum + surah.verses.reduce((n, verse) => n + verse.words.length, 0), 0),
+    readers: READERS.length,
+    forms: surahs.find((surah) => surah.surah === 1).verses.find((verse) => verse.v === 4).words[0].readings,
+    centers: CENTERS.map((center) => ({ ...center, color: css.match(new RegExp(`--qa-${center.id}: (#[0-9a-f]{6})`))[1] })),
+    slots: SLOTS.map((slot) => ({ center: slot.reader.center, reader: slot.reader.id }))
   };
 }
 

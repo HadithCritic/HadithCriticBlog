@@ -1,12 +1,17 @@
 ---
-/* The title page of one history: what the book is, how its author arranged
-   it, and its contents. The text itself is read a page at a time under
-   [book]/[page].astro; both are cut from the fragment in
-   src/data/history/readers by src/lib/history-book.ts. */
+/* The page of one history: its painting as a dithered cover with the book
+   drawn to scale at its foot, what this edition is, its contents in the order
+   its author gave them, and the books before and after it in the library. The
+   text itself is read a page at a time under [book]/[page].astro; both are cut
+   from the fragment in src/data/history/readers by src/lib/history-book.ts. */
 import BaseLayout from '../../../../layouts/BaseLayout.astro';
+import BookFigure from '../../../../components/history/BookFigure.astro';
 import HistoryContents from '../../../../components/history/HistoryContents.astro';
 import { deathDate } from '../../../../data/history/history';
-import { bookFacts, bookHref, count, historyHome, loadBook, openBookSlugs, pageHref, sourceForBook } from '../../../../lib/history-library';
+import { bookChart } from '../../../../lib/history-figure';
+import { bookFacts, bookHref, count, coverStyle, historyHome, loadBook, openBookSlugs, pageHref, sourceForBook } from '../../../../lib/history-library';
+import '../../../../styles/home.css';
+import '../../../../styles/plates.css';
 import '../../../../styles/history.css';
 import '../../../../styles/history-book.css';
 
@@ -27,25 +32,35 @@ const neighbors = await Promise.all(
 const [earlier, later] = neighbors;
 
 const contentsTitle: Record<typeof book.layout, string> = {
-  annals: 'The years, reign by reign',
-  reports: 'The lands, region by region',
-  roster: 'The lists',
-  entries: 'The entries',
-  narrative: 'The chapters',
+  annals: 'The years, reign by reign.',
+  reports: 'The lands, region by region.',
+  roster: 'The lists, one after another.',
+  entries: 'The entries, in his order.',
+  narrative: 'The chapters and their pages.',
 };
 const contentsNote: Record<typeof book.layout, string> = {
-  annals: 'Each reign opens on its own page. The numbers under it are its years; choose one to land on that year.',
+  annals: 'Each reign opens on its own page. The numbers under it are its years, darker where the chronicle says more; choose one to land on that year.',
   reports: 'Each chapter is a place or a matter of administration, made of numbered reports.',
   roster: 'Each heading is one list. Short lists that follow one another share a page.',
   entries: 'Short entries that follow one another share a page; long ones are divided where the author starts a new subject.',
-  narrative: 'A long chapter is divided at the accounts the author marks inside it, or between paragraphs where he marks none.',
+  narrative: 'A long chapter is divided at the accounts the author marks inside it. Where he marks none, a page is named by its first words, in italics.',
 };
 /* Al-Fasawī's book is annals only at its start; the rest is entries on people. */
+const chart = bookChart(book);
 const mixed = book.layout === 'annals' && book.parts.length > 1;
-const tocTitle = mixed ? 'Annals, then entries' : contentsTitle[book.layout];
+const tocTitle = mixed ? 'Annals, then entries.' : contentsTitle[book.layout];
 const tocNote = mixed
   ? 'The first volume opens with the annals, year by year. Entries on Companions and later transmitters follow, under the headings the edition gives them.'
   : contentsNote[book.layout];
+
+const units = new Set(chart.kind === 'lines' ? chart.lines.map((line) => line.unit) : []);
+const chartNote = chart.kind === 'years'
+  ? 'Bar height: words in English; bands below: reigns'
+  : units.size > 1
+    ? 'Dark lines: a chapter, divided at its pages; light lines: shorter chapters together'
+    : `Line length: time to read in English; each piece is a ${[...units][0]}`;
+const chartByYear = chart.kind === 'years';
+const size = `${count(facts.chapters, 'chapter')} in ${count(facts.pages, 'reading page')}`;
 ---
 
 <BaseLayout
@@ -61,86 +76,91 @@ const tocNote = mixed
     { name: book.title, url: bookHref(slug) },
   ]}
 >
-  <Fragment slot="head">
-    <link rel="preload" as="image" href={`${source.imageBase}-1600.webp`} fetchpriority="high" />
-  </Fragment>
-
-  <div class="hx hx-book" data-hx-book={slug} data-layout={book.layout}>
-    <header class="hx-title">
-      <div class="hx-wrap hx-title__grid">
-        <div class="hx-title__copy">
-          <nav class="hx-trail" aria-label="Breadcrumb">
+  <div class="home pl-page hx hx-book" data-plate="history" data-hx-book={slug} data-layout={book.layout} style={coverStyle(slug)}>
+    <header class="hb-hero hb-cover" aria-labelledby="book-title">
+      <div class="pl-wrap hb-hero__inner">
+        <div class="hb-hero__copy">
+          <nav class="hb-trail" aria-label="Breadcrumb">
             <a href={historyHome}>History</a>
-            <span aria-hidden="true">/</span>
             <span>{source.form}</span>
           </nav>
-          <p class="hx-title__arabic" lang="ar" dir="rtl">{book.arabic}</p>
-          <h1>{book.title}</h1>
-          <p class="hx-title__translit">{book.transliteration}</p>
-          <p class="hx-title__author">{book.author} <span>{deathDate(source)}</span></p>
-          <p class="hx-title__lead">{source.description}</p>
-          <div class="hx-title__actions">
-            <a class="hx-btn hx-btn--solid" href={pageHref(slug, first)} data-hx-begin>Begin reading <span aria-hidden="true">→</span></a>
-            <a class="hx-btn" href="#contents">Contents</a>
-            <a class="hx-btn hx-btn--quiet" data-hx-resume hidden>Continue reading</a>
+          <p class="hb-hero__ar" lang="ar" dir="rtl">{book.arabic}</p>
+          <h1 id="book-title">{book.title}</h1>
+          <p class="hb-hero__translit">{book.transliteration}</p>
+          <p class="hb-hero__author">{book.author} <span>{deathDate(source)}</span></p>
+          <p class="hb-hero__lede">{source.description}</p>
+          <div class="hb-hero__actions">
+            <a class="pl-btn" href={pageHref(slug, first)} data-hx-begin>Begin reading</a>
+            <a class="pl-btn pl-btn--ghost" href="#contents">Contents</a>
+            <a class="hb-resume" data-hx-resume hidden>Continue reading</a>
           </div>
         </div>
-        <figure class="hx-title__plate">
-          <img
-            src={`${source.imageBase}-1600.webp`}
-            srcset={`${source.imageBase}-800.webp 800w, ${source.imageBase}-1600.webp 1600w`}
-            sizes="(min-width: 1100px) 560px, calc(100vw - 2.5rem)"
-            width="1600" height="900" alt={source.imageAlt} fetchpriority="high" decoding="async"
-          />
-          <figcaption>{source.imageCaption}. An interpretive painting, not a historical source.</figcaption>
+        <figure class="hb-card">
+          <figcaption class="pj-plate__cap">
+            <span class="pj-plate__label">{chartByYear ? 'What it says under each year' : 'The book to scale'}</span>
+            <span class="pj-plate__source">{chartNote}</span>
+          </figcaption>
+          <BookFigure book={book} />
         </figure>
       </div>
     </header>
 
-    <section class="hx-about" aria-labelledby="about-title">
-      <div class="hx-wrap hx-about__grid">
-        <div>
-          <h2 id="about-title" class="hx-h2">About this edition</h2>
-          <div class="hx-about__note" id="edition-note" set:html={book.editionNote} />
+    <section class="pl-section hb-about" aria-labelledby="about-title">
+      <div class="pl-wrap hb-about__grid">
+        <figure class="hb-about__plate">
+          <img
+            src={`${source.imageBase}-800.webp`}
+            srcset={`${source.imageBase}-800.webp 800w, ${source.imageBase}-1600.webp 1600w`}
+            sizes="(min-width: 1000px) 560px, calc(100vw - 2.5rem)"
+            width="1600" height="900" alt={source.imageAlt} loading="lazy" decoding="async"
+          />
+          <figcaption>{source.imageCaption}. An interpretive painting, not a historical source.</figcaption>
+        </figure>
+        <div class="hb-about__copy">
+          <p class="pl-eyebrow">The edition</p>
+          <h2 id="about-title" class="pl-heading">About this edition</h2>
+          <div class="hb-about__note" id="edition-note" set:html={book.editionNote} />
+          <dl class="hb-facts">
+            <div><dt>Arrangement</dt><dd>{source.arrangement}</dd></div>
+            <div><dt>Length</dt><dd>{size}</dd></div>
+            <div><dt>Reading time</dt><dd class="hb-facts__time">{facts.time}</dd></div>
+          </dl>
         </div>
-        <dl class="hx-facts">
-          <div><dt>Arrangement</dt><dd>{source.arrangement}</dd></div>
-          <div><dt>Length</dt><dd>{count(facts.chapters, 'chapter')} in {count(facts.pages, 'reading page')}</dd></div>
-          <div><dt>Reading time</dt><dd class="hx-facts__time">{facts.time}</dd></div>
-        </dl>
       </div>
     </section>
 
-    <section class="hx-toc" id="contents" aria-labelledby="contents-title">
-      <div class="hx-wrap">
-        <header class="hx-toc__head">
-          <h2 id="contents-title" class="hx-h2">{tocTitle}</h2>
-          <p>{tocNote}</p>
+    <section class="pl-section hb-toc" id="contents" aria-labelledby="contents-title">
+      <div class="pl-wrap">
+        <div class="pl-exhibit">
+          <header class="pl-head">
+            <p class="pl-eyebrow">Contents</p>
+            <h2 id="contents-title" class="pl-heading">{tocTitle}</h2>
+            <p class="pl-lede">{tocNote}</p>
+          </header>
+          <HistoryContents book={book} />
+        </div>
+      </div>
+    </section>
+
+    <section class="hx-more hb-cover hb-cover--band" aria-labelledby="more-title">
+      <div class="pl-wrap">
+        <header class="hx-more__head">
+          <h2 id="more-title" class="pl-heading">Next to it in the library</h2>
+          <a class="pl-btn pl-btn--ghost" href={historyHome}>All histories</a>
         </header>
-        <HistoryContents book={book} />
-      </div>
-    </section>
-
-    <section class="hx-more" aria-labelledby="more-title">
-      <div class="hx-wrap">
-        <h2 id="more-title" class="hx-h2">Other histories</h2>
         <nav class="hx-more__grid" aria-label="Neighboring books in the library">
-          {earlier && (
-            <a class="hx-more__book" href={bookHref(earlier.book.slug)}>
-              <span class="hx-more__dir">Earlier</span>
-              <span class="hx-more__name">{earlier.book.title}</span>
-              <span class="hx-more__by">{earlier.source.author}, {deathDate(earlier.source)}</span>
+          {[{ way: 'Earlier', other: earlier }, { way: 'Later', other: later }].map(({ way, other }) => other && (
+            <a class="pl-sheet hx-more__book" href={bookHref(other.book.slug)}>
+              <span class="hx-more__when"><strong>{other.source.died.circa ? 'c. ' : ''}{other.source.died.ah}</strong> AH</span>
+              <span class="hx-more__what">
+                <span class="pl-label">{way}</span>
+                <span class="hx-more__name">{other.book.title}</span>
+                <span class="hx-more__by">{other.source.author}</span>
+              </span>
+              <span class="hx-more__ar" lang="ar" dir="rtl" aria-hidden="true">{other.book.arabic}</span>
             </a>
-          )}
-          {later && (
-            <a class="hx-more__book" href={bookHref(later.book.slug)}>
-              <span class="hx-more__dir">Later</span>
-              <span class="hx-more__name">{later.book.title}</span>
-              <span class="hx-more__by">{later.source.author}, {deathDate(later.source)}</span>
-            </a>
-          )}
+          ))}
         </nav>
-        <a class="hx-btn" href={historyHome}>All histories <span aria-hidden="true">→</span></a>
       </div>
     </section>
   </div>

@@ -29,6 +29,8 @@ export interface MapRegion {
   x: number;
   y: number;
   label?: LabelSide;
+  /** The region's color on the map. */
+  color: string;
   collections: number;
   narrations: number;
   centuries: number[];
@@ -55,9 +57,12 @@ export interface ChainLink {
 export interface NarrationFigure {
   collection: string;
   compiler: string;
+  /** The compiler's name in Arabic, where the figure gives one. */
+  compilerAr?: string;
   number: string;
   citation: string;
   href: string;
+  /** From the compiler's teacher up to the earliest narrator, as the edition prints it. */
   chain: ChainLink[];
   matnAr: string;
   matnEn: string;
@@ -65,7 +70,7 @@ export interface NarrationFigure {
 
 /* The narration the facing-text card shows: short, with a chain the isnad
    reader divides cleanly in both languages. */
-const FEATURED_NARRATION = { slug: 'al-jami-ibn-wahb', id: '303' };
+const FEATURED_NARRATION = { slug: 'al-jami-ibn-wahb', id: '303', compilerAr: 'عَبْدُ اللَّهِ بْنُ وَهْبٍ' };
 
 /* Collections listed under another work's compiler entry, as on /hadith. */
 const SAME_COMPILER_AS: Record<string, string> = { 'birr-al-walidayn': 'sahih-al-bukhari' };
@@ -105,6 +110,7 @@ function regionFigure(key: CompilerRegion, books: PlacedCollection[]): MapRegion
     city: place.city,
     ...projectPoint(place.lon, place.lat, homeMap.frame),
     label: place.label,
+    color: place.color,
     collections: books.length,
     narrations: sum(books.map((book) => book.narrations)),
     centuries: [...new Set(books.map((book) => book.century))].sort((a, b) => a - b),
@@ -147,8 +153,8 @@ interface CompilationExport {
 }
 
 export function featuredNarration(): NarrationFigure {
-  const { slug, id } = FEATURED_NARRATION;
-  return narrationFigure(slug, id, 'Front page narration');
+  const { slug, id, compilerAr } = FEATURED_NARRATION;
+  return { ...narrationFigure(slug, id, 'Front page narration'), compilerAr };
 }
 
 /** One entry of a collection's JSON export, with its chain divided into

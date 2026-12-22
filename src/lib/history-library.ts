@@ -37,6 +37,11 @@ export function chapterHref(book: HistoryBook, chapter: HistoryChapter): string 
   return `${pageHref(book.slug, page)}${page.slug === chapter.id ? '' : `#${chapter.id}`}`;
 }
 
+/** The book's painting as a dithered ground (scripts/site/build-history-covers.mjs),
+    as the custom properties .hb-cover draws from. */
+export const coverStyle = (slug: string): string =>
+  `--hb-cover:url(/images/history/covers/${slug}-wide.png);--hb-cover-tall:url(/images/history/covers/${slug}-tall.png)`;
+
 export interface BookFacts {
   chapters: number;
   pages: number;
@@ -66,6 +71,14 @@ export function pageName(book: HistoryBook, page: HistoryPage): { title: string;
   const where = `Page ${page.index + 1} of ${page.of}`;
   if (page.index === 0 || /^Part \d+$/.test(page.label)) return { title: chapter.title, context: where };
   return { title: page.label, context: `${chapter.title} · ${where}` };
+}
+
+/** What a page is called in a list of its chapter's pages: its own heading, or
+    its first words where the source leaves it unheaded. */
+export function pageTitle(book: HistoryBook, page: HistoryPage): { text: string; incipit: boolean } {
+  if (page.label === book.chapters[page.chapter].title) return { text: 'Opening', incipit: false };
+  if (/^Part \d+$/.test(page.label)) return { text: page.incipit || page.label, incipit: Boolean(page.incipit) };
+  return { text: page.label, incipit: false };
 }
 
 /** What stands beside a page in the contents: its years, reports, source

@@ -1,0 +1,55 @@
+---
+/* A few words of the Qur'an, one at a time: the phrase around the word, each
+   form of it with what it says, and the strip of the twenty transmitters who
+   hold it, colored by regional center. The words are a radio group, so the
+   choice works from the keyboard and without script; home-plates.css shows the
+   chosen word's sheet and keeps the card one height. */
+import CenterAxis from '../projects/qiraat/CenterAxis.astro';
+import Collation from '../projects/qiraat/Collation.astro';
+import { unbroken } from '../../lib/qiraat';
+import type { WordFigure } from '../../lib/home-qiraat';
+
+interface Props {
+  words: WordFigure[];
+}
+
+const { words } = Astro.props;
+---
+
+<div class="qw">
+  <fieldset class="qw__pick">
+    <legend class="sr-only">Choose a word</legend>
+    {words.map((word, index) => (
+      <label class="qw__tab">
+        <input type="radio" name="home-qiraat-word" value={word.id} checked={index === 0} class="sr-only" />
+        <b lang="ar" dir="rtl">{word.word}</b>
+        <span><span class="sr-only">Q </span>{word.ref}</span>
+      </label>
+    ))}
+  </fieldset>
+
+  <div class="qw__sheets">
+    {words.map((word) => (
+      <section class="qw__sheet" aria-label={`Q ${word.ref}, ${word.surahName}`}>
+        <p class="qw__verse" lang="ar" dir="rtl">{word.before} <mark>{word.word}</mark> {word.after}</p>
+        <p class="qw__turns"><b>{word.turnsOn}</b> separates the forms in {word.surahName}, verse {word.ref.split(':')[1]}.</p>
+        <CenterAxis />
+        <ul class="qw__forms">
+          {word.forms.map((form) => (
+            <li>
+              <p class="qw__form"><b lang="ar" dir="rtl">{form.ar}</b><i lang="ar-Latn">{form.latin}</i></p>
+              <Collation who={form.who} />
+              <p class="qw__says">{form.says}</p>
+              <p class="qw__who">
+                {form.holders.map((group) => (
+                  <span><b data-center={group.center}>{group.name}</b>{' '}{group.holders.map((holder) => unbroken(holder.name)).join(', ')}</span>
+                ))}
+              </p>
+            </li>
+          ))}
+        </ul>
+        <a class="qw__more" href={word.href}>See Q {word.ref} in the Atlas <span aria-hidden="true">→</span></a>
+      </section>
+    ))}
+  </div>
+</div>

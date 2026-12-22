@@ -1,0 +1,209 @@
+---
+/* The title page of al-Thawrī's commentary: his painting as a dithered cover
+   with one surah's order drawn on its card, how the manuscript is arranged
+   and how the printed edition's labels lead back to it, every surah with a
+   mark for each report, then the manuscript and the edition. The reports are
+   read a surah at a time under ./[surah].astro. */
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+import suraNames from '../../../../data/quran/quran-sura-names.json';
+import { bookText } from '../../../../data/tafsir/tafsir-books';
+import { OG } from '../../../../lib/seo';
+import { bookHref, hasChain, loadTafsirBook, placedReports, reportHref, sharedPlaces, surahHref, surahOf, surahWords } from '../../../../lib/tafsir-book';
+import { MARK_HEIGHT, orderFigure, surahMarks } from '../../../../lib/tafsir-book-figure';
+import '../../../../styles/home.css';
+import '../../../../styles/plates.css';
+import '../../../../styles/history.css';
+import '../../../../styles/history-book.css';
+import '../../../../styles/tafsir-book.css';
+
+const ID = 'thawri';
+/** The surah whose order is drawn: the longest, where the pattern is clearest. */
+const DRAWN = 2;
+/** The report whose printed label is taken apart. */
+const LABELED = 153;
+const PLOT = { width: 1000, height: 330 };
+
+const text = bookText(ID)!;
+const book = loadTafsirBook(ID);
+const all = placedReports(book);
+const names = new Map(suraNames.map((name) => [name.n, name]));
+const nameOf = (n: number): string => names.get(n)?.latin ?? String(n);
+const format = (n: number): string => n.toLocaleString('en-US');
+
+const chained = all.filter(({ report }) => hasChain(report)).length;
+const moved = all.filter(({ report }) => report.printed).length;
+const verses = new Set(all.flatMap(({ report }) => report.verses)).size;
+const words = book.surahs.reduce((sum, surah) => sum + surahWords(surah), 0);
+const twice = book.surahs.reduce((sum, surah) => sum + sharedPlaces(surah).size, 0);
+const longest = Math.max(...book.surahs.map((surah) => surah.reports.length));
+
+const drawn = surahOf(book, DRAWN);
+const order = orderFigure(drawn, names.get(DRAWN)!.verses);
+const sorted = order.sorted.map((point, index) => `${index ? 'L' : 'M'}${(point.x * PLOT.width).toFixed(1)} ${(point.y * PLOT.height).toFixed(1)}`).join('');
+/* Where the reports with chains give way to those without. */
+const firstOwn = drawn.reports.findIndex((report, index, list) => !hasChain(report) && list.slice(index, index + 5).every((next) => !hasChain(next)));
+const before = drawn.reports.slice(0, firstOwn);
+const after = drawn.reports.slice(firstOwn);
+const labeled = all.find(({ report }) => report.n === LABELED)!;
+const cover = `--hb-cover:url(/images/tafsir/covers/${ID}-wide.png);--hb-cover-tall:url(/images/tafsir/covers/${ID}-tall.png)`;
+---
+
+<BaseLayout
+  title={`${text.title} | Tafsīr | HadithCritic`}
+  description={`The Qur’an commentary of Sufyān al-Thawrī (d. 161 AH) in English and Arabic: ${all.length} reports on ${book.surahs.length} surahs, in the order of the manuscript.`}
+  image={OG.tafsir}
+  type="article"
+  crumbs={[
+    { name: 'Home', url: '/' },
+    { name: 'Projects', url: '/projects/' },
+    { name: 'Tafsīr', url: '/projects/tafsir/' },
+    { name: text.title, url: bookHref(ID) },
+  ]}
+>
+  <div class="home pl-page hx hx-book tb-book" data-plate="tafsir" data-hx-book={ID} style={cover}>
+    <header class="hb-hero hb-cover" aria-labelledby="book-title">
+      <div class="pl-wrap hb-hero__inner">
+        <div class="hb-hero__copy">
+          <nav class="hb-trail" aria-label="Breadcrumb">
+            <a href="/projects/tafsir/">Tafsīr</a>
+            <span>Commentary by report</span>
+          </nav>
+          <p class="hb-hero__ar" lang="ar" dir="rtl">{text.arabic}</p>
+          <h1 id="book-title">{text.title}</h1>
+          <p class="hb-hero__author">{text.name} of Kufa <span>d. {text.died} AH</span></p>
+          <p class="hb-hero__lede">
+            {all.length} reports on the Qur’an, from al-Baqara to al-Ṭūr, that Sufyān handed down from his teachers or
+            said himself. They are set out here surah by surah as the manuscript has them, not re-sorted by verse.
+          </p>
+          <div class="hb-hero__actions">
+            <a class="pl-btn" href={surahHref(ID, book.surahs[0].n)}>Begin reading</a>
+            <a class="pl-btn pl-btn--ghost" href="#contents">Find a surah</a>
+            <a class="hb-resume" data-hx-resume hidden>Continue reading</a>
+          </div>
+        </div>
+        <figure class="hb-card tb-order">
+          <figcaption class="pj-plate__cap">
+            <span class="pj-plate__label">The order of {nameOf(DRAWN)}</span>
+            <span class="pj-plate__source">{drawn.reports.length} reports, left to right as the manuscript has them; the lower the mark, the later the verse</span>
+          </figcaption>
+          <div class="tb-order__plot">
+            <p class="tb-order__y" aria-hidden="true"><span>verse 1</span><span>verse {names.get(DRAWN)!.verses}</span></p>
+            <svg viewBox={`0 0 ${PLOT.width} ${PLOT.height}`} preserveAspectRatio="none" role="img" aria-label={`In ${nameOf(DRAWN)} the reports do not follow the order of the verses. ${before.filter(hasChain).length} of the first ${before.length} have a chain; ${after.filter((report) => !hasChain(report)).length} of the last ${after.length} have none.`}>
+              <path class="tb-order__sorted" d={sorted} vector-effect="non-scaling-stroke" />
+              {order.points.map((point) => (
+                <path class:list={['tb-order__mark', !point.chained && 'is-own']} d={`M${(point.x * PLOT.width).toFixed(1)} ${(point.y * PLOT.height).toFixed(1)}h0`} vector-effect="non-scaling-stroke" />
+              ))}
+            </svg>
+          </div>
+          <ul class="tb-keys">
+            <li><i class="tb-keys__chain"></i>With a chain: Sufyān from someone</li>
+            <li><i class="tb-keys__own"></i>Without one: Sufyān himself</li>
+            <li><i class="tb-keys__line"></i>The same reports sorted by verse, as the edition has them</li>
+          </ul>
+        </figure>
+      </div>
+    </header>
+
+    <section class="pl-section tb-how" id="order" aria-labelledby="order-title">
+      <div class="pl-wrap tb-how__grid">
+        <div>
+          <p class="pl-eyebrow">The arrangement</p>
+          <h2 id="order-title" class="pl-heading">His order, not the order of the verses.</h2>
+          <div class="tb-prose">
+            <p>
+              Within a surah the manuscript does not go verse by verse. In most of the longer surahs it first gives what
+              Sufyān handed down from others, each report with its chain, and then what he says without one, mostly comments
+              of his own.
+              In {nameOf(DRAWN)}, {before.filter(hasChain).length} of the first {before.length} reports have a chain and {after.filter((report) => !hasChain(report)).length} of the last {after.length} have none.
+            </p>
+            <p>
+              The printed edition sorts the reports by verse and puts {moved} of them under other surahs. But its editor,
+              Imtiyāz ʿAlī ʿArshī, recorded each report’s place in the manuscript on its label, and a footnote says
+              when one was taken from another surah. These pages follow those labels and footnotes, so each report
+              stands where the manuscript has it. The printed number stays beside it for citation.
+            </p>
+            <blockquote>
+              <p>“The explanation of a later verse comes before that of an earlier one, and the explanation of some verses is found among the verses of another surah.”</p>
+              <footer>ʿArshī on the manuscript, p. 36</footer>
+            </blockquote>
+          </div>
+        </div>
+        <figure class="pl-sheet tb-label">
+          <figcaption class="pl-label">One printed label, read from right to left</figcaption>
+          <p class="tb-label__ar" lang="ar" dir="rtl"><span>١٥٣</span> : <span>١٧</span> : <span>٩٣</span></p>
+          <dl>
+            <div><dt>153</dt><dd>its number among the {all.length} reports, by which it is cited</dd></div>
+            <div><dt>17</dt><dd>its place under {nameOf(labeled.report.printed!)}, where the edition prints it because it explains {labeled.report.verses[0]}</dd></div>
+            <div><dt>93</dt><dd>its place in the manuscript, which a footnote on page 78 says is under {nameOf(labeled.surah)}</dd></div>
+          </dl>
+          <a href={reportHref(ID, labeled)}>See it in its place</a>
+        </figure>
+      </div>
+    </section>
+
+    <section class="pl-section hb-toc" id="contents" aria-labelledby="contents-title">
+      <div class="pl-wrap">
+        <div class="pl-exhibit">
+          <header class="pl-head">
+            <p class="pl-eyebrow">Contents</p>
+            <h2 id="contents-title" class="pl-heading">{book.surahs.length} surahs, a mark for each report.</h2>
+            <p class="pl-lede">Tall marks have a chain and short ones do not. The headings in Arabic are the edition’s; it calls some surahs by names other than those used now.</p>
+          </header>
+          <div class="pl-sheet tb-toc" data-hx-contents>
+            <label class="hx-field hx-field--find tb-toc__find">
+              <span>Find a surah</span>
+              <input type="search" placeholder="Name or number" autocomplete="off" spellcheck="false" data-hx-filter />
+            </label>
+            <ol>
+              {book.surahs.map((surah) => {
+                const marks = surahMarks(surah);
+                const latin = nameOf(surah.n);
+                return (
+                  <li data-hx-row data-search={`${surah.n} ${latin.normalize('NFD').replace(/[\u0300-\u036fʿʾ’']/g, '').toLowerCase()} ${surah.heading}`}>
+                    <a class="tb-row" href={surahHref(ID, surah.n)}>
+                      <span class="tb-row__n">{surah.n}</span>
+                      <span class="tb-row__name">{latin}</span>
+                      <span class="tb-row__ar" lang="ar" dir="rtl">{surah.heading}</span>
+                      <svg class="tb-row__marks" style={`width:${((marks.width / longest) * 100).toFixed(2)}%`} viewBox={`0 0 ${marks.width} ${MARK_HEIGHT}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                        <path d={marks.chained} />
+                        <path class="is-own" d={marks.own} />
+                      </svg>
+                      <span class="tb-row__count">{surah.reports.length}<span class="hx-sr"> reports, {marks.chainedCount} with a chain</span></span>
+                    </a>
+                  </li>
+                );
+              })}
+            </ol>
+            <p class="hx-rail__empty tb-toc__empty" data-hx-empty hidden>No surah here has that name or number.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="pl-section hb-about tb-about" aria-labelledby="about-title">
+      <div class="pl-wrap hb-about__grid">
+        <figure class="hb-about__plate">
+          <img src={text.painting.src} width={text.painting.width} height={text.painting.height} alt={text.painting.alt} loading="lazy" decoding="async" />
+          <figcaption>An interpretive painting, not a historical source.</figcaption>
+        </figure>
+        <div class="hb-about__copy">
+          <p class="pl-eyebrow">The source</p>
+          <h2 id="about-title" class="pl-heading">One manuscript, without its beginning or end.</h2>
+          <dl class="hb-facts">
+            <div><dt>Author</dt><dd>{text.author} (d. {text.died} AH)</dd></div>
+            <div><dt>Transmitted by</dt><dd>Abū Ḥudhayfa Mūsā ibn Masʿūd al-Nahdī of Basra (d. 220 or 226 AH), and from him a Muḥammad called Abū Jaʿfar, whom ʿArshī could not identify. The edition’s title page joins the two into one name.</dd></div>
+            <div><dt>Manuscript</dt><dd>Raza Library, Rampur, India: 18 leaves in a script close to Kufic. ʿArshī knew of no other copy, and thought it could be of the third century AH.</dd></div>
+            <div><dt>Edition</dt><dd><cite>Tafsīr Sufyān al-Thawrī</cite> (Beirut: Dār al-Kutub al-ʿIlmiyya, 1403/1983), from the one ʿArshī edited in India</dd></div>
+            <div><dt>Extent</dt><dd>{all.length} reports on {verses} verses, {chained} of them with a chain; {format(words)} words in English</dd></div>
+            <div><dt>Uncertain places</dt><dd>The edition gives {twice} places in the manuscript to two reports each, and one report none. Each is noted where it stands.</dd></div>
+            <div><dt>Not included</dt><dd>The modern editor’s introduction and his closing note on the transmitters</dd></div>
+          </dl>
+        </div>
+      </div>
+    </section>
+  </div>
+</BaseLayout>
+
+<script>
+  import '../../../../lib/history-contents.js';
+</script>

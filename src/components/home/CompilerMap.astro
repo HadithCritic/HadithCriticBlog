@@ -2,7 +2,9 @@
 /* Where the compilers worked: the coastline from Egypt to Transoxiana (the
    frame is set in scripts/site/build-home-map.mjs), with one point per region
    that has a collection in the corpus. A point's size follows how many
-   collections come from it. Hovering, focusing or tapping a point lifts it,
+   collections come from it, and its color is the region's own
+   (compiler-regions.ts): the five centers of transmission have the colors
+   they have in the Qira'at Atlas. Hovering, focusing or tapping a point lifts it,
    dims the rest and opens its callout in the far corner of the map; Escape
    or a tap elsewhere closes it. The century switch fades the regions and compilers
    outside the chosen century of death. Behavior is in home-compiler-map.ts;
@@ -45,7 +47,7 @@ const ordinal = (century: number) => centuryHeading(century).name.replace(" cent
             class="cmap__point"
             data-region={region.key}
             data-centuries={region.centuries.join(" ")}
-            style={`--x: ${region.x}%; --y: ${region.y}%; --size: ${dotSize(region.collections)}px`}
+            style={`--x: ${region.x}%; --y: ${region.y}%; --size: ${dotSize(region.collections)}px; --region: ${region.color}`}
           >
             <button
               type="button"
@@ -67,10 +69,11 @@ const ordinal = (century: number) => centuryHeading(century).name.replace(" cent
       <div
         id={`cmap-${region.key}`}
         class:list={["cmap__callout", region.x > 50 ? "cmap__callout--start" : "cmap__callout--end"]}
-        style={`--x: ${region.x}%`}
+        style={`--x: ${region.x}%; --region: ${region.color}`}
+        data-region={region.key}
         hidden
       >
-        <p class="cmap__callout-name">{region.name}{region.city !== region.name && <span> {region.city}</span>}</p>
+        <p class="cmap__callout-name"><i class="cmap__swatch" aria-hidden="true"></i>{region.name}{region.city !== region.name && <span> {region.city}</span>}</p>
         <p class="cmap__callout-total">
           {plural(region.collections, "collection")}, {plural(region.narrations, "narration")}
         </p>
@@ -86,6 +89,12 @@ const ordinal = (century: number) => centuryHeading(century).name.replace(" cent
     ))}
   </div>
 
+  <ul class="cmap__key" aria-hidden="true">
+    {map.regions.map((region) => (
+      <li data-region={region.key} style={`--region: ${region.color}`}><i class="cmap__swatch"></i>{region.name}<b>{formatCount(region.collections)}</b></li>
+    ))}
+  </ul>
+
   <figcaption class="cmap__caption">
     {map.placed} of {map.total} collections, placed by where the compiler worked. Coastline: {map.source}.
   </figcaption>
@@ -93,6 +102,9 @@ const ordinal = (century: number) => centuryHeading(century).name.replace(" cent
 
 <style>
   .cmap {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
     --cmap-ink: #f2ebdc;
     --cmap-muted: #a29f96;
     --cmap-gold: #dfc17d;
@@ -212,7 +224,13 @@ const ordinal = (century: number) => centuryHeading(century).name.replace(" cent
     top: var(--y);
     width: 0;
     height: 0;
+    --cmap-ring: color-mix(in srgb, var(--region) 60%, transparent);
     transition: opacity var(--motion-base) var(--ease-standard);
+  }
+
+  /* Mecca's black shows on the dark land by its parchment ring. */
+  .cmap__point[data-region="mecca"] {
+    --cmap-ring: rgba(242, 235, 220, 0.85);
   }
 
   .cmap__dot {
@@ -224,8 +242,13 @@ const ordinal = (century: number) => centuryHeading(century).name.replace(" cent
     padding: 0;
     border: 1.5px solid #171614;
     border-radius: 50%;
-    background: radial-gradient(circle at 35% 35%, #f0d79c, var(--cmap-gold) 55%, #b8944f);
-    box-shadow: 0 0 0 1px rgba(223, 193, 125, 0.45), 0 2px 8px rgba(0, 0, 0, 0.45);
+    background: radial-gradient(
+      circle at 35% 32%,
+      color-mix(in srgb, var(--region) 72%, #fff),
+      var(--region) 52%,
+      color-mix(in srgb, var(--region) 78%, #000)
+    );
+    box-shadow: 0 0 0 1px var(--cmap-ring), 0 2px 8px rgba(0, 0, 0, 0.45);
     cursor: pointer;
     transform: translate(-50%, -50%);
     transition:
@@ -262,7 +285,7 @@ const ordinal = (century: number) => centuryHeading(century).name.replace(" cent
   }
 
   .cmap__point.is-active .cmap__dot {
-    box-shadow: 0 0 0 4px rgba(223, 193, 125, 0.25), 0 6px 16px rgba(0, 0, 0, 0.55);
+    box-shadow: 0 0 0 1px var(--cmap-ring), 0 0 0 5px color-mix(in srgb, var(--cmap-ring) 40%, transparent), 0 6px 16px rgba(0, 0, 0, 0.55);
     transform: translate(-50%, -50%) scale(1.18);
   }
 
@@ -286,7 +309,7 @@ const ordinal = (century: number) => centuryHeading(century).name.replace(" cent
     z-index: 3;
     top: 0.6rem;
     padding: 0.85rem 0.95rem;
-    border: 1px solid rgba(223, 193, 125, 0.35);
+    border: 1px solid color-mix(in srgb, var(--region) 55%, rgba(242, 235, 220, 0.3));
     border-radius: 12px;
     background: rgba(12, 11, 10, 0.94);
     box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
@@ -305,6 +328,49 @@ const ordinal = (century: number) => centuryHeading(century).name.replace(" cent
   .cmap__callout-name span {
     color: var(--cmap-muted);
     font: 500 var(--fs-xs)/1 var(--font-ui);
+  }
+
+  .cmap__swatch {
+    display: inline-block;
+    width: 0.65rem;
+    height: 0.65rem;
+    border-radius: 50%;
+    background: var(--region);
+  }
+
+  .cmap__callout-name .cmap__swatch {
+    margin-right: 0.5rem;
+  }
+
+  [data-region="mecca"] .cmap__swatch {
+    box-shadow: 0 0 0 1px rgba(242, 235, 220, 0.85);
+  }
+
+  /* Every region with its color and how many collections come from it. */
+  .cmap__key {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(8.25rem, 1fr));
+    flex: 1;
+    align-content: space-evenly;
+    gap: 0.45rem 1.5rem;
+    margin: 0.95rem 0 0;
+    padding: 0;
+    color: #dcd8cc;
+    font: 500 var(--fs-xs)/1.35 var(--font-ui);
+    list-style: none;
+  }
+
+  .cmap__key li {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .cmap__key b {
+    margin-left: auto;
+    color: var(--cmap-muted);
+    font-weight: 500;
+    font-variant-numeric: lining-nums tabular-nums;
   }
 
   .cmap__callout-total {

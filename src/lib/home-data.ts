@@ -10,10 +10,11 @@ import { libraryWorks, surahPageHref } from '../data/tafsir/tafsir-library';
 import tafsirCoverage from '../data/tafsir/tafsir-coverage.json';
 import { firstByKey, requireCount } from './home-data-core';
 import { compilerMap, featuredNarration, type CompilerMapFigure, type NarrationFigure } from './home-corpus';
-import { historyChronology, type ChronologyFigure } from './home-history';
-import { surahCoverage, verseLayers, type CoverageFigure, type VerseLayersFigure } from './home-tafsir';
+import { historyShelf, type HistoryShelfFigure } from './home-history';
+import { verseLayers, type VerseLayersFigure } from './home-tafsir';
+import { weavePlate, type WeaveRow } from './project-plates';
 import { studyTabs, type StudyTab } from './home-studies';
-import { resourcesFigure, type ResourcesFigure } from './home-resources';
+import { qiraatFigure, type QiraatFigure } from './home-qiraat';
 import { youtubeFigure, type YoutubeFigure } from './home-youtube';
 import { openSourceFigure, type OpenSourceFigure } from './home-open-source';
 
@@ -43,9 +44,9 @@ export interface HomeData {
   studies: { all: Study[]; tabs: StudyTab[] };
   hadith: { narrations: number; collections: number };
   corpus: { map: CompilerMapFigure; narration: NarrationFigure };
-  tafsir: { works: TafsirWorkFigure[]; layers: VerseLayersFigure; coverage: CoverageFigure };
-  history: { chronology: ChronologyFigure };
-  resources: ResourcesFigure;
+  tafsir: { works: TafsirWorkFigure[]; layers: VerseLayersFigure; weave: WeaveRow[] };
+  history: { shelf: HistoryShelfFigure };
+  qiraat: QiraatFigure;
   youtube: YoutubeFigure;
   openSource: OpenSourceFigure;
 }
@@ -105,9 +106,9 @@ export async function loadHomeData(): Promise<HomeData> {
       collections: requireCount('hadith collections', LIBRARY_COLLECTIONS.length),
     },
     corpus: { map: compilerMap(), narration: featuredNarration() },
-    tafsir: { works, layers: await verseLayers(), coverage: surahCoverage() },
-    history: { chronology: historyChronology() },
-    resources: resourcesFigure(),
+    tafsir: { works, layers: await verseLayers(), weave: weavePlate() },
+    history: { shelf: await historyShelf() },
+    qiraat: qiraatFigure(),
     youtube: youtubeFigure(),
     openSource: openSourceFigure(),
   };

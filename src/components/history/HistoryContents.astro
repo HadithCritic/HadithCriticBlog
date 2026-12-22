@@ -1,16 +1,20 @@
 ---
-/* The contents of one history on its title page. The list follows the book's
-   own arrangement: a chronicle shows the years under each reign, a conquest
-   history its numbered reports by region, a book of lists how many entries
-   each list holds. Long chapters name the pages they are divided into. */
+/* The contents of one history on its own page, on paper. The list follows the
+   book's own arrangement: a chronicle shows the years under each reign, darker
+   where it says more; a conquest history its numbered reports by region; a
+   book of lists how many entries each list holds. A long chapter has a line of
+   its own with the pages it is divided into, and the short chapters between
+   long ones stand together in a grid. */
 import type { HistoryBook, HistoryChapter } from '../../lib/history-book';
-import { chapterHref, count, pageHref, pageMeta } from '../../lib/history-library';
+import { chapterHref, count, pageHref, pageMeta, pageTitle } from '../../lib/history-library';
+import { yearLengths, yearLevel } from '../../lib/history-figure';
 import { duration, foldText } from '../../lib/history-text';
 
 interface Props { book: HistoryBook; }
 const { book } = Astro.props;
 
 const annals = book.layout === 'annals';
+const lengths = annals ? yearLengths(book) : new Map<number, number>();
 const pagesOf = (chapter: HistoryChapter) => [...new Set(chapter.pages)].map((index) => book.pages[index]);
 
 /** Every year heading in the book, first occurrence first. */
@@ -26,11 +30,10 @@ const lead = (chapter: HistoryChapter): string => {
   if (annals) return chapter.years ? (chapter.years[0] === chapter.years[1] ? String(chapter.years[0]) : `${chapter.years[0]}–${chapter.years[1]}`) : '';
   return chapter.number ?? '';
 };
-const hasLead = book.chapters.some((chapter) => lead(chapter));
 
 const meta = (chapter: HistoryChapter): string => {
   if (book.layout === 'reports' && chapter.reports) {
-    return chapter.reports[0] === chapter.reports[1] ? `report ${chapter.reports[0]}` : `reports ${chapter.reports[0]}–${chapter.reports[1]}`;
+    return chapter.reports[0] === chapter.reports[1] ? `report ${chapter.reports[0]}` : `reports ${chapter.reports[0]} to ${chapter.reports[1]}`;
   }
   if (book.layout === 'roster' && chapter.entries >= 3) return count(chapter.entries, 'entry', 'entries');
   return chapter.pages.length > 1 ? `${chapter.pages.length} pages · ${duration(chapter.minutes)}` : duration(chapter.minutes);
@@ -38,19 +41,37 @@ const meta = (chapter: HistoryChapter): string => {
 
 const rows = book.chapters.map((chapter, index) => {
   const pages = pagesOf(chapter);
-  const chips = annals ? yearLinks.filter((link) => link.chapter === index || pages.some((page) => page.chapter === index && link.href.startsWith(pageHref(book.slug, page)))) : [];
-  const everyPageDated = pages.every((page) => page.years);
+  const chips = annals ? yearLinks.filter((link) => link.chapter === index) : [];
+  const dated = chips.length > 1;
+  // Pages of a chronicle with no year on them still need a way in.
+  const listed = pages.length > 1 ? (dated ? pages.filter((page) => !page.years) : pages) : [];
   const own = pages.filter((page) => page.chapters.length === 1);
   return {
     chapter,
     href: chapterHref(book, chapter),
     lead: lead(chapter),
     meta: meta(chapter),
-    chips: chips.length > 1 && everyPageDated ? chips : [],
-    pages: pages.length > 1 && !(chips.length > 1 && everyPageDated) ? pages : [],
-    search: foldText([chapter.title, chapter.section ?? '', ...own.flatMap((page) => [page.label, ...page.headings.map((heading) => heading.text)])].join(' ')),
+    chips: dated ? chips : [],
+    pages: listed,
+    search: foldText([
+      chapter.title,
+      chapter.section ?? '',
+      ...listed.map((page) => pageTitle(book, page).text),
+      ...own.flatMap((page) => [page.label, ...page.headings.map((heading) => heading.text)]),
+    ].join(' ')),
   };
 });
+type Row = (typeof rows)[number];
+
+/** A part's chapters in order, the short ones between long ones gathered. */
+const blocksOf = (indexes: number[]): Array<{ long: boolean; rows: Row[] }> =>
+  indexes.reduce<Array<{ long: boolean; rows: Row[] }>>((blocks, index) => {
+    const row = rows[index];
+    const long = row.chips.length > 0 || row.pages.length > 0;
+    const last = blocks[blocks.length - 1];
+    if (last && last.long === long) return [...blocks.slice(0, -1), { long, rows: [...last.rows, row] }];
+    return [...blocks, { long, rows: [row] }];
+  }, []);
 
 const filterable = book.chapters.length >= 12 || book.pages.length >= 24;
 const noun = annals ? 'reign, year or name' : book.layout === 'reports' ? 'place or chapter' : book.layout === 'roster' ? 'list or name' : 'chapter or name';
@@ -67,10 +88,9 @@ const noun = annals ? 'reign, year or name' : book.layout === 'reports' ? 'place
       )}
       {years.length > 1 && (
         <form class="hx-field hx-field--jump" data-hx-jump="year" data-index={JSON.stringify(yearIndex)}>
-          <label for="hx-jump-year">Go to a year</label>
+          <label for="hx-jump-year">Go to a year <span>AH</span></label>
           <div>
             <input id="hx-jump-year" type="number" inputmode="numeric" min={Math.min(...years)} max={Math.max(...years)} placeholder={`${Math.min(...years)} to ${Math.max(...years)}`} required />
-            <span aria-hidden="true">AH</span>
             <button type="submit">Open</button>
           </div>
           <p class="hx-field__note" role="status" data-hx-jump-note></p>
@@ -86,50 +106,56 @@ const noun = annals ? 'reign, year or name' : book.layout === 'reports' ? 'place
           <p class="hx-field__note" role="status" data-hx-jump-note></p>
         </form>
       )}
+      {years.length > 1 && (
+        <p class="hx-scale" aria-hidden="true">Less under the year <i data-level="1"></i><i data-level="2"></i><i data-level="3"></i><i data-level="4"></i> More</p>
+      )}
     </div>
   )}
 
   {book.parts.map((part) => (
-    <section class="hx-part" data-hx-group>
+    <section class="pl-sheet hx-part" data-hx-group>
       {(part.title || part.label) && (
         <header class="hx-part__head" id={part.id ?? undefined}>
-          {part.label && part.title && <p>{part.label}</p>}
+          {part.label && part.title && <p class="pl-label">{part.label}</p>}
           <h3>{part.title ?? part.label}</h3>
+          <p class="hx-part__count">{count(part.chapters.length, 'chapter')}</p>
         </header>
       )}
-      <ol class:list={['hx-chapters', hasLead && 'has-lead']}>
-        {part.chapters.map((index) => {
-          const row = rows[index];
-          return (
+      {blocksOf(part.chapters).map((block) => (
+        <ol class:list={['hx-chapters', block.long ? 'is-long' : 'is-run', block.rows.some((row) => row.lead) && 'has-lead']}>
+          {block.rows.map((row) => (
             <li class="hx-ch" data-hx-row data-search={row.search}>
               {row.chapter.section && <p class="hx-ch__section">{row.chapter.section}</p>}
               <a class="hx-ch__link" href={row.href}>
-                {hasLead && <span class="hx-ch__lead">{row.lead}</span>}
+                {row.lead && <span class="hx-ch__lead">{row.lead}</span>}
                 <span class="hx-ch__title" set:html={row.chapter.titleHtml} />
                 <span class="hx-ch__meta">{row.meta}</span>
               </a>
-              {row.chips.length > 0 && (
-                <ol class="hx-years" aria-label={`Years in ${row.chapter.title}`}>
-                  {row.chips.map((chip) => <li><a href={chip.href}>{chip.year}</a></li>)}
-                </ol>
-              )}
               {row.pages.length > 0 && (
                 <ol class="hx-pages" aria-label={`Pages of ${row.chapter.title}`}>
-                  {row.pages.map((page, order) => (
-                    <li>
-                      <a href={pageHref(book.slug, page)}>
-                        <span class="hx-pages__n">{order + 1}</span>
-                        <span class="hx-pages__t">{page.label === row.chapter.title ? 'Opening' : /^Part \d+$/.test(page.label) ? 'Continues' : page.label}</span>
-                        <span class="hx-pages__m">{pageMeta(book, page)}</span>
-                      </a>
-                    </li>
-                  ))}
+                  {row.pages.map((page) => {
+                    const name = pageTitle(book, page);
+                    return (
+                      <li>
+                        <a href={pageHref(book.slug, page)}>
+                          <span class="hx-pages__n">{page.index + 1}</span>
+                          <span class:list={['hx-pages__t', name.incipit && 'is-incipit']}>{name.text}</span>
+                          <span class="hx-pages__m">{pageMeta(book, page)}</span>
+                        </a>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+              {row.chips.length > 0 && (
+                <ol class="hx-years" aria-label={`Years in ${row.chapter.title}`}>
+                  {row.chips.map((chip) => <li><a href={chip.href} data-level={yearLevel(lengths.get(chip.year) ?? 0)}>{chip.year}</a></li>)}
                 </ol>
               )}
             </li>
-          );
-        })}
-      </ol>
+          ))}
+        </ol>
+      ))}
     </section>
   ))}
   <p class="hx-contents__empty" data-hx-empty hidden>Nothing in the contents matches.</p>

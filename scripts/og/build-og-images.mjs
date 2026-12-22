@@ -6,7 +6,9 @@
  * masked into the dark ground, the Cormorant title, the ornament rule, the
  * site's double frame with gilt corners, and the page's signature instrument
  * drawn from the same data (the library catalogue card, the opening verse,
- * the atlas decades, the ICMA family mix). A pasted link should be recognisable as this site, and as
+ * the atlas decades, the ICMA family mix). The pages that are set in type
+ * (Resources, YouTube, Contact, Privacy and terms) have no engraving, and
+ * their cards have none either. A pasted link should be recognisable as this site, and as
  * which part of it, before anyone reads a word.
  *
  * Why build time rather than on demand: runtime rasterisation (satori plus
@@ -20,7 +22,8 @@
  * Why JPEG: every card carries an engraving, which as PNG ran to ~1 MB a card.
  * Feeds fetch these on every paste; at quality 86 they are ~150 KB.
  *
- * Regenerate with `npm run build:og`. Output is committed. Inputs are all
+ * Regenerate with `npm run build:og`, or one card with
+ * `npm run build:og -- qiraat.jpg`. Output is committed. Inputs are all
  * committed files (see scripts/og/data.mjs).
  */
 
@@ -32,6 +35,7 @@ import { loadData } from './data.mjs';
 import {
   C, W, H, loadFonts, raster, pngData, div, text, img, arabic, label, lozenge, facts, frame, masthead
 } from './kit.mjs';
+import { catalogShelf, channelSkylineCard, dataTable, letterHead } from './page-signatures.mjs';
 
 const OUT = 'public/og';
 const n = (value) => Number(value).toLocaleString('en-US');
@@ -103,6 +107,32 @@ function familyMix(icma) {
   ]);
 }
 
+/** Qira'at: one verse's word in each form, with the strip of who holds it. */
+function collationCard({ forms, centers, slots }) {
+  const color = Object.fromEntries(centers.map((center) => [center.id, center.color]));
+  const gap = (i) => (i === 0 ? 0 : slots[i].center !== slots[i - 1].center ? 11 : slots[i].reader !== slots[i - 1].reader ? 5 : 2);
+  const strip = (who) => div({}, [...who].map((mark, i) =>
+    div({ width: '14px', height: '34px', marginLeft: `${gap(i)}px`, borderRadius: '2px', border: `1px solid ${mark === '.' ? 'rgba(26,23,21,0.3)' : color[slots[i].center]}`, background: mark === '.' ? C.parchment : color[slots[i].center] })));
+  return div({ padding: '7px', background: C.parchment, width: '520px' }, [
+    div({ flexDirection: 'column', width: '100%', padding: '18px 22px 16px', border: '1px solid rgba(26,23,21,0.28)' }, [
+      div({ justifyContent: 'space-between', paddingBottom: '10px', borderBottom: '1px solid rgba(26,23,21,0.32)' }, [
+        label('One word, two readings', { color: C.inkGold, size: 14, spacing: '0.14em' }),
+        text({ fontFamily: 'Plex', fontWeight: 500, fontSize: 14, color: C.inkSoft }, 'Q 1:4')
+      ]),
+      ...forms.map((form) =>
+        div({ alignItems: 'center', justifyContent: 'space-between', marginTop: '14px' }, [
+          text({ fontFamily: 'Serif', fontStyle: 'italic', fontSize: 25, color: C.ink }, form.latin),
+          strip(form.who)
+        ])),
+      div({ flexWrap: 'wrap', columnGap: '20px', marginTop: '16px', paddingTop: '10px', borderTop: '1px solid rgba(26,23,21,0.18)' }, centers.map((center) =>
+        div({ alignItems: 'center', gap: '7px' }, [
+          div({ width: '12px', height: '12px', background: center.color }),
+          text({ fontFamily: 'Plex', fontWeight: 600, fontSize: 15, color: C.ink }, center.name)
+        ])))
+    ])
+  ]);
+}
+
 /** Archive: the three newest studies' plates, fanned like proofs on a desk. */
 const proofFan = (plates) =>
   div({ position: 'relative', width: '470px', height: '330px' }, plates.map((src, i) =>
@@ -164,11 +194,20 @@ async function main() {
   const art = (name, width = 820) => raster(`public/images/platform/${name}.webp`, width, H);
   const editorial = (name, width = 820) => raster(`public/images/editorial/${name}-hero.webp`, width, H);
 
-  fs.rmSync(OUT, { recursive: true, force: true });
+  /** The dither ground of a project's own page, enlarged without smoothing, for a project that has no engraving. */
+  const groundArt = async (id) => {
+    const cells = await sharp(`public/images/projects/ground-${id}-hero.png`).resize(1500, 1000, { kernel: 'nearest' }).extract({ left: 420, top: 0, width: 820, height: H }).png().toBuffer();
+    return `data:image/png;base64,${cells.toString('base64')}`;
+  };
+
+  const only = process.argv[2];
+  if (!only) fs.rmSync(OUT, { recursive: true, force: true });
   let count = 0;
   let bytes = 0;
-  const emit = async (el, rel) => {
-    const svg = await satori(el, { width: W, height: H, fonts });
+  /* Each card is drawn only when it is wanted, so one card can be built on its own. */
+  const emit = async (draw, rel) => {
+    if (only && rel !== only) return;
+    const svg = await satori(await draw(), { width: W, height: H, fonts });
     const jpg = await sharp(Buffer.from(svg)).flatten({ background: C.ground }).jpeg({ quality: 86, mozjpeg: true, chromaSubsampling: '4:4:4' }).toBuffer();
     const file = path.join(OUT, rel);
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -181,7 +220,7 @@ async function main() {
   const folio = (a) => String(articles.length - articles.indexOf(a)).padStart(3, '0');
 
   // ---- site and editorial pages -----------------------------------------
-  await emit(card({
+  await emit(async () => card({
     art: await art('home', 840), logo,
     kicker: 'Independent source criticism', title: 'Tracing the origins of', accent: 'early traditions.', size: 80, titleWidth: 640,
     factsList: [`${articles.length} studies`, `${n(library.narrations)} narrations`]
@@ -192,27 +231,41 @@ async function main() {
     const file = stem && fs.readdirSync('public/images/blog/editorial').find((f) => f.startsWith(`${stem}-`) && f.endsWith('-720.webp'));
     return file ? `public/images/blog/editorial/${file}` : null;
   }).filter(Boolean);
-  await emit(card({
+  await emit(async () => card({
     art: await editorial('academia', 700), logo,
     kicker: 'From the archive', title: 'Research, analysis, and', accent: 'critical inquiry.', size: 74, titleWidth: 600,
     factsList: [`${articles.length} studies`, '4 research branches'],
     signature: proofFan(await Promise.all(latestArt.map((f) => raster(f, 600, 400, { position: 'right', zoom: 1.35 })))), sigPos: { bottom: '30px' }
   }), 'blogs.jpg');
 
-  for (const [page, kicker, title, accent] of [
-    ['projects', 'Projects', 'Tools for reading', 'transmission.'],
-    ['youtube', 'Lectures in video', 'Evidence-led forensics for', 'hadith literature.'],
-    ['contact', 'Correspondence', 'Write to the', 'editorial desk.'],
-    ['resources', 'Resources', 'A working', 'catalogue.']
-  ]) {
-    await emit(card({ art: await editorial(page, 840), logo, kicker, title, accent, size: 80, titleWidth: 620 }), `${page}.jpg`);
-  }
+  await emit(async () => card({
+    art: await editorial('projects', 840), logo,
+    kicker: 'Projects', title: 'Tools for reading', accent: 'transmission.', size: 80, titleWidth: 620
+  }), 'projects.jpg');
+
+  // Pages that carry no art: a drawing of the page's own opening.
+  await emit(async () => card({
+    art: await groundArt('resources'), logo, kicker: 'Resources', title: 'The study', accent: 'shelf.', size: 104, titleWidth: 420,
+    signature: catalogShelf(articles.length)
+  }), 'resources.jpg');
+  await emit(async () => card({
+    art: await groundArt('youtube'), logo, kicker: 'Lectures and debates', title: 'HadithCritic', accent: 'on YouTube', size: 84, titleWidth: 480,
+    signature: channelSkylineCard()
+  }), 'youtube.jpg');
+  await emit(async () => card({
+    logo, kicker: 'Contact', title: 'Write to', accent: 'HadithCritic', size: 92, titleWidth: 560,
+    signature: letterHead(), sigPos: { top: '44px' }
+  }), 'contact.jpg');
+  await emit(async () => card({
+    logo, kicker: 'Site policy', title: 'Privacy', accent: 'and terms', size: 104, titleWidth: 440,
+    signature: dataTable(), sigPos: { top: '44px' }
+  }), 'legal.jpg');
 
   // ---- categories -------------------------------------------------------
   for (const name of Object.keys(C.category)) {
     const inBranch = articles.filter((a) => a.category === name);
     const [first, ...rest] = name.split(' & ');
-    await emit(card({
+    await emit(async () => card({
       art: await art('home', 760), logo,
       kicker: 'Research branch', title: `${first} &`, accent: rest.join(' & '), size: 76, titleWidth: 560,
       factsList: [`${inBranch.length} studies`, `Latest ${inBranch[0].date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`],
@@ -222,7 +275,7 @@ async function main() {
   }
 
   // ---- research projects ------------------------------------------------
-  await emit(card({
+  await emit(async () => card({
     art: await art('corpus'), logo,
     kicker: 'Early hadith collections', title: 'The Hadith', accent: 'Library', arabicTitle: 'الحديث', size: 78, titleWidth: 560,
     factsList: ['Facing Arabic and English', 'No authenticity grading'],
@@ -232,38 +285,50 @@ async function main() {
     })
   }), 'hadith.jpg');
 
-  await emit(card({
+  await emit(async () => card({
     art: await art('tafsir'), logo,
     kicker: 'Verse-first reading framework', title: 'Tafsir', accent: 'Reader', arabicTitle: 'التفسير', size: 96, titleWidth: 480,
     factsList: [`${data.tafsir.suras} suras`, `${n(data.tafsir.verses)} verses`],
     signature: verseCard(data.tafsir.opening), sigPos: { bottom: '40px' }
   }), 'tafsir.jpg');
 
-  await emit(card({
+  await emit(async () => card({
     art: await art('atlas'), logo,
     kicker: 'Research atlas', title: 'Islamic Studies', accent: 'Atlas', arabicTitle: 'الدراسات الإسلامية', size: 80, titleWidth: 560,
     factsList: [`${data.atlas.works} works`, `${data.atlas.scholars} scholars`, `${n(data.atlas.citations)} citations`],
     signature: decadeBars(data.atlas.decades), sigPos: { bottom: '30px' }
   }), 'atlas.jpg');
 
-  await emit(card({
+  await emit(async () => card({
     art: await art('icma'), logo,
     kicker: 'Isnād-cum-matn studies', title: 'The ICMA', accent: 'Register', arabicTitle: 'الإسناد والمتن', size: 88, titleWidth: 520,
     factsList: ['Common link and dating on every study'],
     signature: familyMix(data.icma)
   }), 'icma.jpg');
 
+  await emit(async () => card({
+    art: await groundArt('qiraat'), logo,
+    kicker: 'The ten canonical readings', title: 'Qira’at', accent: 'Atlas', arabicTitle: 'القراءات', size: 96, titleWidth: 520,
+    factsList: [`${data.qiraat.readers} readers`, `${n(data.qiraat.words)} words compared`],
+    signature: collationCard(data.qiraat)
+  }), 'qiraat.jpg');
+
   // ---- collections ------------------------------------------------------
   const corpusArt = await art('corpus', 760);
   const collections = [...library.collections].sort((a, b) => b.hadith_count - a.hadith_count);
   for (const [i, b] of collections.entries()) {
-    await emit(card({
+    await emit(async () => card({
       art: corpusArt, logo,
       kicker: 'Hadith collection', title: b.title_en, arabicTitle: b.title_ar,
       size: b.title_en.length > 26 ? 64 : b.title_en.length > 18 ? 74 : 86, titleWidth: 620,
       factsList: ['Facing Arabic and English', 'No authenticity grading'],
       signature: collectionSlip(String(i + 1).padStart(2, '0'), b.hadith_count)
     }), `collection/${b.slug}.jpg`);
+  }
+
+  if (only) {
+    if (!count) throw new Error(`No card is called ${only}.`);
+    return;
   }
 
   // The manifest src/lib/seo.ts checks before pointing a collection page at a

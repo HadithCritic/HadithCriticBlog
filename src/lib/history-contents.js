@@ -101,7 +101,7 @@ function init() {
   if (book) {
     const place = last[book.dataset.hxBook];
     const resume = book.querySelector('[data-hx-resume]');
-    if (place && resume && typeof place.href === 'string' && place.href.startsWith('/projects/history/')) {
+    if (place && resume && typeof place.href === 'string' && /^\/projects\/(?:history|tafsir)\//.test(place.href)) {
       resume.href = place.href;
       resume.textContent = `Continue: ${place.label}`;
       resume.hidden = false;

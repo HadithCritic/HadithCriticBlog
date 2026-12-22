@@ -1,0 +1,79 @@
+---
+/* Three entries to begin with, one for each thing readers come to do, each
+   under a figure drawn from what it holds: the suras by length, the suras
+   that open with initials, and a dot for every page. */
+import { shelfEntry, type ShelfGroup } from '../../lib/resource-shelf';
+import verses from '../../data/quran/quran-verses.json';
+
+interface Props {
+  groups: ShelfGroup[];
+}
+
+const { groups } = Astro.props;
+const quran = shelfEntry(groups, 'Quran: The Final Testament');
+const reader = shelfEntry(groups, 'WikiSubmission');
+const initials = shelfEntry(groups, 'Quran Initial Count');
+const problematic = shelfEntry(groups, 'Problematic Sahih Hadith');
+
+const SURAS = 114;
+const INITIALED = new Set([2, 3, 7, 10, 11, 12, 13, 14, 15, 19, 20, 26, 27, 28, 29, 30, 31, 32, 36, 38, 40, 41, 42, 43, 44, 45, 46, 50, 68]);
+const verseCount = Array.from({ length: SURAS }, () => 0);
+for (const key of Object.keys(verses)) verseCount[Number(key.split(':')[0]) - 1] += 1;
+const mostVerses = Math.max(...verseCount);
+
+const W = 240;
+const BASE = 88;
+const STEP = W / SURAS;
+const x = (index: number): string => (index * STEP + STEP / 2).toFixed(2);
+const bar = (index: number, height: number): string => `M${x(index)} ${BASE}v${(-height).toFixed(1)}`;
+
+const lengths = verseCount.map((count, index) => bar(index, Math.max(1, (count / mostVerses) * 80))).join('');
+const plain = verseCount.map((_, index) => (INITIALED.has(index + 1) ? '' : bar(index, 14))).join('');
+const marked = [...INITIALED].map((sura) => bar(sura - 1, 60)).join('');
+
+/* One dot a page, in rows that fill the width. */
+const COLUMNS = 41;
+const GAP = W / COLUMNS;
+const pages = problematic.length ?? 0;
+const dots = Array.from({ length: pages }, (_, index) => `M${((index % COLUMNS) * GAP + GAP / 2).toFixed(1)} ${(Math.floor(index / COLUMNS) * 6.6 + 8).toFixed(1)}h0`).join('');
+const newTab = { target: '_blank', rel: 'noopener noreferrer' };
+---
+
+<ol class="rs-starts">
+  <li class="pl-sheet rs-start reveal">
+    <svg class="rs-start__fig" viewBox={`0 0 ${W} 96`} aria-hidden="true" focusable="false">
+      <path class="rs-start__bar" d={lengths} />
+      <line class="rs-start__base" x1="0" x2={W} y1={BASE} y2={BASE} />
+    </svg>
+    <p class="rs-start__cap">The {SURAS} suras: the taller the bar, the more verses</p>
+    <p class="pl-label">To read the Quran</p>
+    <h3>{quran.title}</h3>
+    <p>Rashad Khalifa’s English translation, with appendices on the mathematical structure of the text.</p>
+    <p class="rs-start__links">
+      <a href={quran.href} {...newTab}>Open the PDF<span class="sr-only"> of {quran.title} (opens in a new tab)</span></a>
+      <a href={reader.href} {...newTab}>Read it online<span class="sr-only"> at WikiSubmission (opens in a new tab)</span></a>
+    </p>
+  </li>
+  <li class="pl-sheet rs-start reveal reveal--d1">
+    <svg class="rs-start__fig" viewBox={`0 0 ${W} 96`} aria-hidden="true" focusable="false">
+      <path class="rs-start__bar rs-start__bar--faint" d={plain} />
+      <path class="rs-start__bar" d={marked} />
+      <line class="rs-start__base" x1="0" x2={W} y1={BASE} y2={BASE} />
+    </svg>
+    <p class="rs-start__cap">The {INITIALED.size} suras that open with initials, among all {SURAS}</p>
+    <p class="pl-label">To check the numbers</p>
+    <h3>{initials.title}</h3>
+    <p>Some suras open with letters that stand alone. This GitBook counts those letters, one sura at a time.</p>
+    <p class="rs-start__links"><a href={initials.href} {...newTab}>Open the GitBook<span class="sr-only">, {initials.title} (opens in a new tab)</span></a></p>
+  </li>
+  <li class="pl-sheet rs-start reveal reveal--d2">
+    <svg class="rs-start__fig" viewBox={`0 0 ${W} 96`} aria-hidden="true" focusable="false">
+      <path class="rs-start__dots" d={dots} />
+    </svg>
+    <p class="rs-start__cap">Its {pages} pages, a dot for each</p>
+    <p class="pl-label">To test a hadith</p>
+    <h3>{problematic.title}</h3>
+    <p>Widely accepted hadiths, sorted by subject, and where they contradict the Quran.</p>
+    <p class="rs-start__links"><a href={problematic.href} {...newTab}>Open the GitBook<span class="sr-only">, {problematic.title} (opens in a new tab)</span></a></p>
+  </li>
+</ol>

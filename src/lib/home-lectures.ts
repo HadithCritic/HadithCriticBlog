@@ -2,7 +2,8 @@
    without script it opens YouTube. With script:
 
      a.yt-lite              swaps itself for the privacy-enhanced embed in place
-     a[data-play-lecture]   a rail item; it plays its video in the featured
+     a[data-play-lecture]   an item of a list or a bar of the channel's
+                            skyline; it plays its video in the featured
                             stage ([data-lecture-stage]) and the caption beside
                             it ([data-lecture-title], -meta, -link) follows
 
@@ -67,8 +68,11 @@ function bindRail(item: HTMLAnchorElement, signal: AbortSignal): void {
       set("meta", (el) => (el.textContent = item.dataset.meta ?? ""));
       set("link", (el) => el.setAttribute("href", item.href));
       set("label", (el) => (el.textContent = "Now playing"));
-      for (const other of scope.querySelectorAll("[data-play-lecture]")) other.removeAttribute("aria-current");
-      item.setAttribute("aria-current", "true");
+      /* The same video can stand in the page twice (a list and the channel bar). */
+      for (const other of scope.querySelectorAll<HTMLElement>("[data-play-lecture]")) {
+        if (other.dataset.videoId === id) other.setAttribute("aria-current", "true");
+        else other.removeAttribute("aria-current");
+      }
 
       const smooth = !window.matchMedia(REDUCED).matches;
       stage.scrollIntoView({ block: "nearest", behavior: smooth ? "smooth" : "auto" });

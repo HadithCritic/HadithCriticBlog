@@ -1,0 +1,76 @@
+---
+/* The player and a short list beside it, on the front page and the YouTube
+   page. The screen is set in type on the dither ground: nothing loads from
+   YouTube until a video is played. Every video is a real link to YouTube;
+   with script it plays in the screen instead and the caption follows it
+   (home-lectures.ts). Colors come from the block it stands in (--lp-*). */
+import { videoMeta, viewsText, type VideoCard } from '../../lib/youtube-library';
+import '../../styles/yt-lite.css';
+import '../../styles/lecture-player.css';
+
+interface Props {
+  /** Prefix for the caption's heading id. */
+  id: string;
+  featured: VideoCard;
+  list: VideoCard[];
+  label: string;
+  note: string;
+  /** What stands large beside each title in the list. */
+  lead: 'length' | 'views';
+}
+
+const { id, featured, list, label, note, lead } = Astro.props;
+---
+
+<div class="lp">
+  <article class="lp__main" aria-labelledby={`${id}-title`}>
+    <div class="lp__stage" data-lecture-stage>
+      <a class="yt-lite yt-screen" href={featured.href} data-video-id={featured.id} aria-label={`Play: ${featured.title}`}>
+        <span class="yt-screen__title">{featured.title}</span>
+        <span class="yt-screen__foot">
+          <span class="yt-screen__play" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
+          </span>
+          <span class="yt-screen__time">{featured.duration}</span>
+        </span>
+      </a>
+    </div>
+    <div class="lp__caption">
+      <h3 id={`${id}-title`} class="lp__title" data-lecture-title>{featured.title}</h3>
+      <p class="lp__now" data-lecture-label>Featured lecture</p>
+      <p class="lp__meta" data-lecture-meta>{videoMeta(featured)}</p>
+      <a class="lp__open" href={featured.href} target="_blank" rel="noopener noreferrer" data-lecture-link>
+        Watch on YouTube <span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span>
+      </a>
+    </div>
+  </article>
+
+  <section class="pl-sheet lp__list" aria-labelledby={`${id}-list`}>
+    <header class="pj-plate__cap">
+      <h3 id={`${id}-list`} class="pj-plate__label">{label}</h3>
+      <span class="pj-plate__source">{note}</span>
+    </header>
+    <ol>
+      {list.map((video) => (
+        <li>
+          <a
+            class="lp__item"
+            href={video.href}
+            data-play-lecture
+            data-video-id={video.id}
+            data-title={video.title}
+            data-meta={videoMeta(video)}
+          >
+            <span class="lp__lead">{lead === 'views' ? video.views.toLocaleString('en-US') : video.duration}</span>
+            <span class="lp__text">
+              <span class="lp__name">{video.title}</span>
+              <span class="lp__line">
+                <time datetime={video.iso}>{video.date}</time> · {lead === 'views' ? video.duration : viewsText(video.views)}
+              </span>
+            </span>
+          </a>
+        </li>
+      ))}
+    </ol>
+  </section>
+</div>

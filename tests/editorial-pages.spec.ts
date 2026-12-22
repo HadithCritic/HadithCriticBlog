@@ -3,7 +3,7 @@ import {expect,test} from '@playwright/test';
 test('Projects preserves every project destination and index anchor',async({page})=>{
  await page.goto('/projects/');
  const destinations=await page.locator('.pj-folio').evaluateAll(items=>items.map(item=>({id:item.id,href:item.querySelector('h3 a')?.getAttribute('href')})));
- expect(destinations).toHaveLength(4);
+ expect(destinations.map(project=>project.id)).toEqual(['hadith-corpus','tafsir','qiraat-atlas','history-library','icma-register']);
  for(const project of destinations) {
   expect(project.href).toMatch(/^\//);
   await expect(page.locator(`#${project.id}`)).toHaveCount(1);
@@ -80,4 +80,74 @@ test('YouTube keeps the shared navigation search shortcut',async({page})=>{
  await expect(page.locator('#site-search-input')).toBeFocused();
  await page.keyboard.press('Escape');
  await expect(page.locator('#site-search-dialog')).toBeHidden();
+});
+
+for (const route of ['/resources/', '/youtube/', '/contact/', '/legal/']) {
+  test(`${route} carries no hero art, video thumbnail or resource artwork`, async ({ page }) => {
+    await page.goto(route);
+    const sources = await page.locator('main img').evaluateAll((images) => images.map((image) => image.getAttribute('src') ?? ''));
+    expect(sources.filter((source) => !source.startsWith('/images/resources/covers/'))).toEqual([]);
+  });
+}
+
+test('The counts on Resources lead to their sections without JavaScript', async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto('/resources/');
+  for (const link of await page.locator('.chip').all()) {
+    await expect(page.locator((await link.getAttribute('href'))!)).toBeVisible();
+  }
+  await context.close();
+});
+
+test('A spine on the Resources shelf leads to its entry, even one a filter has hidden', async ({ page }) => {
+  await page.goto('/resources/?format=GitBook');
+  const spines = page.locator('[data-spine]');
+  await expect(spines).toHaveCount(await page.locator('[data-resource]').count());
+  const entry = page.locator('#youtube-qurantalk');
+  await expect(entry).toBeHidden();
+  await page.locator('[data-spine][href="#youtube-qurantalk"]').click();
+  await expect(entry).toBeInViewport();
+  expect(new URL(page.url()).searchParams.get('format')).toBeNull();
+});
+
+test('The arrow keys move along the Resources shelf and name each spine', async ({ page }) => {
+  await page.goto('/resources/');
+  const spines = page.locator('[data-spine]');
+  await spines.first().focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(spines.nth(1)).toBeFocused();
+  await expect(page.locator('[data-shelf-title]')).toHaveText((await spines.nth(1).getAttribute('data-title'))!);
+  await page.keyboard.press('End');
+  await expect(spines.last()).toBeFocused();
+});
+
+test('The Projects menu lists every project on the projects page', async ({ page }) => {
+  await page.goto('/projects/');
+  const menu = page.locator('.header-nav [data-project-nav]');
+  await menu.locator('summary').click();
+  for (const route of ['hadith', 'tafsir', 'qiraat', 'history', 'icma']) await expect(menu.locator(`a[href="/projects/${route}/"]`)).toBeVisible();
+});
+
+test('A segment of the YouTube channel bar plays its video in the player', async ({ page }) => {
+  await page.route('https://www.youtube-nocookie.com/embed/**', (route) => route.fulfill({ body: '', contentType: 'text/html' }));
+  await page.goto('/youtube/');
+  const segment = page.locator('[data-channel-bar] [data-kind="debate"]').first();
+  const id = await segment.getAttribute('data-video-id');
+  await segment.click();
+  await expect(page.locator('[data-lecture-stage] iframe')).toHaveAttribute('src', `https://www.youtube-nocookie.com/embed/${id}?autoplay=1`);
+  await expect(page.locator('[data-lecture-title]')).toHaveText((await segment.getAttribute('data-title'))!);
+  await expect(page.locator(`.yt-card__link[data-video-id="${id}"]`)).toHaveAttribute('aria-current', 'true');
+});
+
+test('The privacy page names what this browser has saved and clears it', async ({ page }) => {
+  await page.goto('/legal/');
+  await expect(page.locator('[data-saved-list]')).toHaveText('Nothing is saved in this browser.');
+  await page.evaluate(() => localStorage.setItem('tafsir-reader-size', '2'));
+  await page.reload();
+  await expect(page.locator('[data-saved-list]')).toContainText('the text size in the tafsir readers');
+  await page.locator('[data-saved-clear]').click();
+  await expect(page.locator('[data-saved-list]')).toHaveText('Nothing is saved in this browser.');
+  await expect(page.locator('[data-saved-clear]')).toBeHidden();
+  expect(await page.evaluate(() => localStorage.length)).toBe(0);
 });

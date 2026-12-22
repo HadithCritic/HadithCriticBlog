@@ -1,0 +1,43 @@
+---
+/* Every entry of the catalog as a spine on a shelf. A spine is as thick as
+   its entry is long against the others of its kind, and its color is the
+   color of its kind all down the page. Each one links to its entry in the
+   list below. Script adds arrow keys and the line under the shelf that says
+   what a spine is (src/lib/resource-shelf-view.ts). Styles: resources.css. */
+import { spineThickness as thickness, type ShelfGroup } from '../../lib/resource-shelf';
+
+interface Props {
+  groups: ShelfGroup[];
+}
+
+const { groups } = Astro.props;
+/* Which kinds stand together: what is read above, the rest below. */
+const shelves = [groups.slice(0, 2), groups.slice(2)];
+const order = new Map(groups.flatMap((group) => group.entries).map((entry, index) => [entry.id, index]));
+const widthOf = (group: ShelfGroup): number => Number(group.entries.reduce((total, entry) => total + thickness(entry), 0).toFixed(3));
+---
+
+<div class="rs-shelf" data-shelf role="group" aria-label="The shelf, one spine for each entry">
+  {shelves.map((shelf) => (
+    <div class="rs-shelf__row">
+      {shelf.map((group) => (
+        <div class={`rs-shelf__group rs-shelf__group--${group.id}`} style={`--kind: ${group.ink}; --w: ${widthOf(group)}`}>
+          <ul class="rs-shelf__spines">
+            {group.entries.map((entry) => (
+              <li style={`--w: ${thickness(entry)}; --i: ${order.get(entry.id)}`}>
+                <a class="rs-spine" href={`#${entry.id}`} data-spine data-title={entry.title} data-measure={[entry.tag, entry.measure ?? entry.place].join(', ')}>
+                  <span class="rs-spine__title">{entry.spineTitle}</span>
+                  <span class="sr-only">, {entry.tag}{entry.measure && `, ${entry.measure}`}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+          <p class="rs-shelf__label">{group.label}</p>
+        </div>
+      ))}
+    </div>
+  ))}
+  <p class="rs-shelf__readout" data-shelf-readout aria-hidden="true" hidden>
+    <b data-shelf-title></b><span data-shelf-measure></span>
+  </p>
+</div>

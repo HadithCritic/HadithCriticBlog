@@ -1,0 +1,88 @@
+---
+/* The histories as books on a shelf in the order they were written, each with
+   its front cut from its own painting and as thick as its English is long, and
+   a thread down to the year its author died. Choosing a book opens it below:
+   its painting, what it is, and a figure of how its author built it.
+
+   The books are a radio group, so choosing one works from the keyboard and
+   without script; home-history.css shows the chosen book's page and keeps the
+   panel one height. On first view the books rise and the threads draw
+   (data-reveal-once, see home-motion.ts). On a phone the shelf scrolls
+   sideways. */
+import { coverStyle } from '../../lib/history-library';
+import { formatCount } from '../../lib/home-data-core';
+import type { HistoryShelfFigure } from '../../lib/home-history';
+import HomeButton from './HomeButton.astro';
+import ShelfFigure from './ShelfFigure.astro';
+
+interface Props {
+  shelf: HistoryShelfFigure;
+}
+
+const { ticks, books } = Astro.props.shelf;
+const cover = (slug: string | null): string => (slug ? coverStyle(slug) : '');
+/** The middle of a book on the shelf, 0 to 100. */
+const at = (index: number): number => ((index + 0.5) / books.length) * 100;
+const thread = (from: number, to: number): string => `M${from.toFixed(2)} 0C${from.toFixed(2)} 6 ${to.toFixed(2)} 4 ${to.toFixed(2)} 10`;
+---
+
+<div class="tz pl-page" data-plate="history" data-reveal-once style={`--books: ${books.length}`}>
+  <div class="tz__scroll">
+    <div class="tz__case">
+      <fieldset class="tz__row">
+        <legend class="sr-only">Choose a history to open</legend>
+        {books.map((book, index) => (
+          <label
+            class:list={['tz__book', !book.href && 'is-closed']}
+            style={`--i: ${index}; --thick: ${book.thickness.toFixed(3)}; --cut: ${-book.coverLeft}px; ${cover(book.slug)}`}
+          >
+            <input type="radio" name="home-history-book" value={book.id} checked={book.openFirst} class="sr-only" />
+            <span class="tz__front">
+              <span class="tz__ar" lang="ar" dir="rtl">{book.arabic}</span>
+            </span>
+            <span class="tz__name">{book.authorShort}<span class="sr-only">, {book.title}, {book.died}{!book.href && ', not open yet'}</span></span>
+          </label>
+        ))}
+      </fieldset>
+      <svg class="tz__threads" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        {books.map((book, index) => <path d={thread(at(index), book.x)} />)}
+      </svg>
+      <div class="tz__axis" aria-hidden="true">
+        <div class="tz__dots">{books.map((book) => <i style={`--x: ${book.x}%`}></i>)}</div>
+        <ol class="tz__ticks">
+          {ticks.map((tick, index) => <li style={`--x: ${tick.x}%`}><b>{tick.ah}{index === 0 && ' AH'}</b><span>{tick.ce}{index === 0 && ' CE'}</span></li>)}
+        </ol>
+      </div>
+    </div>
+  </div>
+
+  <div class="tz__open">
+    {books.map((book) => (
+      <article class:list={['tz__page', !book.href && 'is-closed']} style={cover(book.slug)} aria-labelledby={`tz-${book.id}`}>
+        <div class="tz__copy">
+          <p class="tz__meta">{book.form} <span>{book.died}</span></p>
+          <p class="tz__title-ar" lang="ar" dir="rtl">{book.arabic}</p>
+          <h3 id={`tz-${book.id}`}>{book.title}</h3>
+          {book.original && <p class="tz__original" lang="ar-Latn">{book.original}</p>}
+          <p class="tz__author">{book.author}</p>
+          <p class="tz__text">{book.description}</p>
+          {book.href
+            ? <HomeButton href={book.href} variant="light">Read the book</HomeButton>
+            : <p class="tz__soon">The English translation is still in progress.</p>}
+        </div>
+        {book.figure && book.facts && (
+          <div class="pl-sheet tz__card">
+            <p class="pl-label">How it is arranged</p>
+            <p class="tz__arrangement">{book.arrangement}</p>
+            <ShelfFigure figure={book.figure} />
+            <p class="tz__facts">
+              <span>{formatCount(book.facts.chapters)} chapters</span>
+              <span>{formatCount(book.facts.words)} words</span>
+              <span>{book.facts.time} to read</span>
+            </p>
+          </div>
+        )}
+      </article>
+    ))}
+  </div>
+</div>

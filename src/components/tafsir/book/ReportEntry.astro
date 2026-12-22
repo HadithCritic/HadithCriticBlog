@@ -1,0 +1,57 @@
+---
+/* One report: in the margin its place in the manuscript, the verse it
+   explains and its printed number; then the English and the Arabic; under
+   them what the edition or the translator notes about it. */
+import suraNames from '../../../data/quran/quran-sura-names.json';
+import { arabicHtml, englishHtml, splitRef, type BookReport } from '../../../lib/tafsir-book';
+
+interface Props {
+  report: BookReport;
+  /** The surah of the manuscript it stands in. */
+  surah: number;
+  /** Verses whose link target this report carries: the first on each. */
+  opens: number[];
+  /** How many reports each of its verses has, by "surah:verse". */
+  counts: Map<string, number>;
+  /** Other reports the edition gives the same place. */
+  shares: number[];
+}
+const { report, surah, opens, counts, shares } = Astro.props;
+const nameOf = (n: number): string => suraNames.find((name) => name.n === n)?.latin ?? String(n);
+const refId = (ref: string): string => `q${ref.replace(':', '-')}`;
+const [againSurah, againPlace] = report.again?.split(':').map(Number) ?? [];
+const others = Math.max(0, ...report.verses.map((ref) => (counts.get(ref) ?? 1) - 1));
+
+const notes = [
+  report.printed && `The edition prints this report under ${nameOf(report.printed)}.`,
+  againSurah && `The manuscript has it again under ${nameOf(againSurah)}, at place ${againPlace}.`,
+  shares.length > 0 && `The edition gives place ${report.at} to report ${shares.join(' and ')} as well.`,
+  report.at === null && 'The edition gives no place in the manuscript for this report.',
+  report.also && `It also refers to Qur’an ${report.also.length > 1 ? `${report.also[0]} to ${splitRef(report.also.at(-1)!).verse}` : report.also[0]}.`,
+  report.unclear && 'The Arabic is uncertain here.',
+].filter((note): note is string => Boolean(note));
+const mark = report.at === null ? `Report ${report.n}` : `Place ${report.at}`;
+---
+
+<li class="tb-report" id={`r${report.n}`} data-hx-mark={mark}>
+  {opens.map((verse) => <span class="tb-anchor" id={`v${verse}`}></span>)}
+  <div class="tb-side">
+    <a class="tb-at" href={`#r${report.n}`} aria-label={`${mark}: link to this report`}>{report.at ?? '–'}</a>
+    {report.verses.map((ref) => (
+      <a class="tb-ref" href={`#${refId(ref)}`} data-hx-pop={`${nameOf(splitRef(ref).surah)} ${ref}`}>
+        <span class="hx-sr">Qur’an </span>{report.inferred ? `[${ref}]` : ref}
+      </a>
+    ))}
+    {others > 0 && <span class="tb-more">{others + 1} on this verse</span>}
+    <span class="tb-print">no. {report.n}</span>
+  </div>
+  <p class="tb-en" set:html={englishHtml(report)} />
+  <p class="tb-ar" lang="ar" dir="rtl" set:html={arabicHtml(report.ar)} />
+  {(notes.length > 0 || report.note || report.addition) && (
+    <div class="tb-notes">
+      {notes.length > 0 && <p>{notes.join(' ')}</p>}
+      {report.note && <p><b>Translator:</b> {report.note}</p>}
+      {report.addition && <p><b>Edition:</b> {report.addition.en} <span class="tb-notes__ar" lang="ar" dir="rtl">{report.addition.ar}</span></p>}
+    </div>
+  )}
+</li>

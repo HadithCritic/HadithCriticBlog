@@ -1,4 +1,4 @@
-/* Controls the bilingual reader pages (Mujāhid, al-Thawrī, al-Zamakhsharī)
+/* Controls the bilingual reader pages (Mujāhid, al-Zamakhsharī)
    add to the al-Ṭabarī reader's (src/lib/tafsir-fatiha-reader.ts): a
    three-way language switch, kept per reader. Without script both languages
    are shown. */

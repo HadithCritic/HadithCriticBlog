@@ -1,0 +1,53 @@
+---
+/* The Atlas filter, the same on the front page and on every surah: center,
+   reader or transmitter, tier, the transmitter the others are compared with,
+   and whether to keep only forms no one else holds. The front page adds a
+   surah or verse field in the slot. Hidden until the script runs, because the
+   pages list everything without it (qiraat-controls.ts). */
+import { CENTERS, READERS, SLOTS } from '../../../data/quran/qiraat-readers';
+import { atlasTiers } from '../../../lib/qiraat-data';
+---
+
+<form class="qa-filter" data-qa-filter data-js-only hidden aria-label="Filter the readings">
+  <fieldset class="qa-filter__regions">
+    <legend class="sr-only">Regional center</legend>
+    <button type="button" data-qa-region="" aria-pressed="true">All centers</button>
+    {CENTERS.map((center) => <button type="button" data-qa-region={center.id} data-center={center.id} aria-pressed="false">{center.name}</button>)}
+  </fieldset>
+  <div class="qa-filter__fields">
+    <slot />
+    <label>
+      <span>Reader or transmitter</span>
+      <select data-qa-reader>
+        <option value="">Anyone</option>
+        {CENTERS.map((center) => (
+          <optgroup label={center.name} data-qa-group={center.id}>
+            {READERS.filter((reader) => reader.center === center.id).map((reader) => (
+              <Fragment>
+                <option value={reader.id}>{reader.name}</option>
+                {reader.transmitters.map((transmitter) => <option value={transmitter.id}>{transmitter.name} from {reader.name}</option>)}
+              </Fragment>
+            ))}
+          </optgroup>
+        ))}
+      </select>
+    </label>
+    <label>
+      <span>Tier</span>
+      <select data-qa-tier>
+        <option value="">All tiers</option>
+        {atlasTiers.map((tier) => <option value={tier.id}>{tier.name}</option>)}
+      </select>
+    </label>
+    <label>
+      <span>Compared with</span>
+      <select data-qa-from>
+        {SLOTS.map((slot) => <option value={slot.id} selected={slot.id === 'hafs'}>{slot.name} from {slot.reader.name}{slot.id === 'hafs' ? ' (printed)' : ''}</option>)}
+      </select>
+    </label>
+    <label class="qa-filter__check">
+      <input type="checkbox" data-qa-alone />
+      <span>Only forms no one else holds</span>
+    </label>
+  </div>
+</form>
