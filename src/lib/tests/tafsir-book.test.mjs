@@ -9,12 +9,12 @@ import assert from 'node:assert/strict';
 import {
   arabicHtml, authorityOf, chainLength, englishHtml, hasChain, loadTafsirBook, placedReports, sharedPlaces, surahOf, verseHref, versesOf,
 } from '../tafsir-book.ts';
+import { htmlText } from '../html-text.mjs';
 import { STRIP_WIDTH, orderFigure, surahMarks, surahStrip } from '../tafsir-book-figure.ts';
 
 const book = loadTafsirBook('thawri');
 const all = placedReports(book);
 const report = (n) => all.find((placed) => placed.report.n === n);
-const plain = (html) => html.replace(/<[^>]*>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 
 test('every report of the edition is there once, with both languages', () => {
   assert.deepEqual(all.map((placed) => placed.report.n).sort((a, b) => a - b), Array.from({ length: 911 }, (_, i) => i + 1));
@@ -68,12 +68,12 @@ test('a chain is told apart from Sufyān speaking for himself', () => {
 
 test('marking up a report leaves its words as they are', () => {
   for (const { report: item } of all) {
-    assert.equal(plain(arabicHtml(item.ar)), item.ar);
+    assert.equal(htmlText(arabicHtml(item.ar)), item.ar);
     /* In English the ornate parentheses are turned to face the words. */
     const turned = item.en.replace(/﴿([^﴾]*)﴾/g, '\uFD3E$1\uFD3F');
-    assert.equal(plain(englishHtml(item)), turned);
+    assert.equal(htmlText(englishHtml(item)), turned);
   }
-  assert.equal(plain(arabicHtml('<b>&')), '<b>&');
+  assert.equal(htmlText(arabicHtml('<b>&')), '<b>&');
 });
 
 test('the figures draw every report', () => {

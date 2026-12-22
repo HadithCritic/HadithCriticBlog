@@ -35,7 +35,7 @@ const NAMES = new Map([
   ['Khallād', 'khallad'], ['Ibn Wardān', 'ibn-wardan'], ['Ibn Jammāz', 'ibn-jammaz'],
   ['Ruways', 'ruways'], ['Rawḥ from Yaʿqūb', 'rawh'], ['Rawḥ', 'rawh'], ['Isḥāq', 'ishaq'], ['Idrīs', 'idris'],
 ]);
-const namePattern = [...NAMES.keys()].sort((a, b) => b.length - a.length).map((name) => name.replace(/[()]/g, '\\$&')).join('|');
+const namePattern = [...NAMES.keys()].sort((a, b) => b.length - a.length).map((name) => name.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')).join('|');
 
 const REST = /^(?:All |all )?(?:remaining|other|the other)(?: principal)? (?:readers|routes|readers\/routes|readers\/states|readers and states)$/i;
 const NAME = new RegExp(`^(${namePattern})$`);

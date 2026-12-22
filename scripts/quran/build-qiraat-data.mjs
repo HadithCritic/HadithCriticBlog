@@ -17,6 +17,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'parse5';
 import { SLOTS } from '../../src/data/quran/qiraat-readers.ts';
+import { htmlText } from '../../src/lib/html-text.mjs';
 import { difference, mapWords, placeInVerse, words } from './lib/qiraat-align.mjs';
 import { tidyWording, wordNote, NOTE_FIXES, FORM_FIXES } from './lib/qiraat-wording.mjs';
 import { transliterate } from './lib/qiraat-translit.mjs';
@@ -95,7 +96,7 @@ function readSimpleText() {
   return verses;
 }
 
-const lettersOnly = (text) => text.replace(/<[^>]+>/g, '').replace(/[\u0610-\u061a\u0640\u064b-\u065f\u0670\u06d6-\u06ed\u08d3-\u08ff]/g, '')
+const lettersOnly = (text) => htmlText(text).replace(/[\u0610-\u061a\u0640\u064b-\u065f\u0670\u06d6-\u06ed\u08d3-\u08ff]/g, '')
   .replace(/[أإآٱ]/g, 'ا').replace(/[ىئ]/g, 'ي').replace(/ؤ/g, 'و').replace(/ء/g, '').replace(/ة/g, 'ه').replace(/[^\u0621-\u064a]+/g, '');
 
 function readNashr() {
