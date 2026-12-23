@@ -77,10 +77,11 @@ function readNotation(notation) {
   });
 }
 
-/** An attribution as terms, with the wording to print. `missed` lists the clauses nothing could read. */
-export function readAttribution(text, id) {
+/** An attribution as terms, with the wording to print. `missed` lists the clauses nothing could read.
+    `notation` is that of a reading from the supplement, which needs no reading of its wording. */
+export function readAttribution(text, id, notation) {
   const wording = text.trim().replace(/\.$/, '');
-  const hand = BY_READING[id] ?? ATTRIBUTIONS[wording];
+  const hand = notation ? { who: notation } : BY_READING[id] ?? ATTRIBUTIONS[wording];
   if (hand) return { terms: readNotation(hand.who), wording: hand.say ?? wording, by: 'hand' };
   const clauses = wording.split(';').map((clause) => clause.trim()).filter(Boolean);
   const read = clauses.map(readClause);
@@ -113,12 +114,12 @@ const LEFT_BY = { all: null, some: 'some', isolated: 'all', wasl: 'waqf', waqf: 
 
 /**
  * The witnesses of every reading of one word.
- * @param {{ id: string, attribution: string }[]} readings
+ * @param {{ id: string, attribution: string, notation?: string }[]} readings
  * @returns {Map<string, { wording: string, witnesses: { slot: string, extent: string, rest: boolean }[], outside: string[] }>} by reading id
  */
 export function resolveWitnesses(readings) {
   const parsed = readings.map((reading) => {
-    const { terms, by, missed, wording } = readAttribution(reading.attribution, reading.id);
+    const { terms, by, missed, wording } = readAttribution(reading.attribution, reading.id, reading.notation);
     if (by === 'none') throw new Error(`Qira'at ${reading.id}: cannot read "${missed.join('" or "')}". Add the attribution to qiraat-attributions.mjs.`);
     const named = place(terms.filter(([id, extent]) => id !== 'rest' && extent !== 'outside'));
     const outside = terms.filter(([, extent]) => extent === 'outside').map(([id]) => id);

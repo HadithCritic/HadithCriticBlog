@@ -47,12 +47,12 @@ const closed = (l) => l && (l.double || (l.still && !l.vowel) || (!l.vowel && !l
    pattern says how the word opens when its first letter is a particle. */
 const PARTICLES = [
   ['w', /^w[aā](?!dd|lad[au]n$|lāyat|liyy|ḍaʿ|ḥy[au]hu|jh[iī]|rāʾ|ʿadn|ʿīd|ṣiyy|ṭʾ|ḥidat)/],
-  ['f', /^f[aā](?!ṣṣala|ṭaran|kih|kk|tanū|t?taḥnā|zaʿi|zzaʿa|rraqū|raqū|rihīna|wāqin|tan$)/],
-  ['b', /^bi(?!qyat|yūt|ʾsin|hi$|ya$)/],
+  ['f', /^f[aā](?!ṣṣala|ṭaran|kih|kk|tanū|t?taḥnā|zaʿi|zzaʿa|rraqū|raqū|rihīna|wāqin|tan$|tīl)/],
+  ['b', /^bi(?!qyat|yūt|ʾsin|h[iu]$|ya$)/],
   ['l', /^l(?:i(?!ya$|badan|tnāhum)|a(?!bith|dn|dun|ghw|hab|hbin|h[uā]m?$|hā|kin|mastum|mmā|w|ykata|ʿall|ʿna)|āttakh)/],
   ['k', /^kālj/],
   ['s', /^sa(?=[nty][aui][^y])/],
-  ['ʾ', /^a(?:fatum|fatam|rahṭ|shahid|ttakhadhnā|tuḥājj|tumidd|walam|waʾ|ʾ[aiu]|ṣal|ṣṭafā|man$|lam$)/],
+  ['ʾ', /^a(?:fatum|fatam|rahṭ|shahid|ttakhadhnā|tuḥājj|tumidd|walam|waʾ|yaḥs|yaʾmu?r|ʾ[aāiu]|ṣal|ṣṭafā|man$|lam$)/],
 ];
 const AFTER_PARTICLE = [
   ['b', /^bi(?!kiyy)/],

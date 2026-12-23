@@ -11,7 +11,19 @@
    Only the facts are taken: the form, who reads it, the page and the quotation.
    The readings are regrouped by the word they stand for, the attributions are
    read again into the twenty transmitters, and the transliteration is made
-   here. The build stops on anything it cannot read. */
+   here. The build stops on anything it cannot read.
+
+   The catalogs list a word that recurs only where al-Nashr first treats it, and
+   leave out some words it settles in the chapters before the surahs. Those are
+   in lib/qiraat-supplement.json, read from al-Nashr word by word: `who` is the
+   notation of qiraat-attributions.mjs, and a citation whose page in al-Jakanī's
+   edition is not known has `j: null`. `notes` are remarks on words that the
+   catalogs do have.
+
+   The English and the skeletal text are written by hand, in
+   src/data/quran/qiraat-english/ and src/data/quran/qiraat-rasm.json, and are
+   not touched here. Each entry names the forms it was written for, so a word
+   whose forms change or move fails test:lib until its entry is updated. */
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,9 +34,11 @@ import { difference, mapWords, placeInVerse, words } from './lib/qiraat-align.mj
 import { tidyWording, wordNote, NOTE_FIXES, FORM_FIXES } from './lib/qiraat-wording.mjs';
 import { transliterate } from './lib/qiraat-translit.mjs';
 import { resolveWitnesses } from './lib/qiraat-witnesses.mjs';
+import { readSimpleText } from './lib/simple-text.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const OUT = join(ROOT, 'src/data/quran/qiraat');
+const supplement = JSON.parse(readFileSync(join(ROOT, 'scripts/quran/lib/qiraat-supplement.json'), 'utf8'));
 const [catalogDir, nashrFile] = process.argv.slice(2);
 if (!catalogDir || !nashrFile) throw new Error('Usage: node scripts/quran/build-qiraat-data.mjs <catalog folder> <al-Nashr JSON>');
 
@@ -81,20 +95,20 @@ function readCatalog() {
   });
 }
 
-/* --- the texts ------------------------------------------------------------ */
-
-function readSimpleText() {
-  const lines = readFileSync(join(catalogDir, 'Catalog Data/tanzil-simple-1.1.txt'), 'utf8').split(/\r?\n/);
-  const verses = new Map(lines.filter((line) => /^\d+\|\d+\|/.test(line)).map((line) => {
-    const [surah, verse, text] = line.split('|');
-    return [`${surah}:${verse}`, text.trim()];
+/** The words the catalogs leave out, in the shape of catalog entries that are already placed. */
+function readSupplement() {
+  return supplement.groups.flatMap(({ cite, quote = '', readings, words: places }) => Object.entries(places).flatMap(([key, place]) => {
+    const [surah, verse, word] = key.split(':').map(Number);
+    if (place.forms.length !== readings.length) throw new Error(`Qira'at supplement ${key}: ${place.forms.length} forms for ${readings.length} readings.`);
+    return readings.map(({ who, by, note = '' }, i) => ({
+      id: `NS-${key.replaceAll(':', '-')}-${'abcdefgh'[i]}`, supplied: true,
+      surah, verse, at: [word, word], form: place.forms[i], latin: place.latin?.[i], wordNote: place.note,
+      note, attribution: by, notation: who, quote, cite,
+    }));
   }));
-  const basmala = verses.get('1:1');
-  for (const [ref, text] of verses) {
-    if (ref.endsWith(':1') && ref !== '1:1' && text.startsWith(basmala)) verses.set(ref, text.slice(basmala.length).trim());
-  }
-  return verses;
 }
+
+/* --- the texts ------------------------------------------------------------ */
 
 const lettersOnly = (text) => htmlText(text).replace(/[\u0610-\u061a\u0640\u064b-\u065f\u0670\u06d6-\u06ed\u08d3-\u08ff]/g, '')
   .replace(/[أإآٱ]/g, 'ا').replace(/[ىئ]/g, 'ي').replace(/ؤ/g, 'و').replace(/ء/g, '').replace(/ة/g, 'ه').replace(/[^\u0621-\u064a]+/g, '');
@@ -161,6 +175,7 @@ function printedReading(readings, base) {
 function buildWord(at, entries, simple, nashr) {
   const resolved = resolveWitnesses(entries);
   const readings = entries.map((entry) => {
+    if (entry.supplied && entry.quote && !isVerbatim(entry.quote, nashr)) throw new Error(`Qira'at ${entry.id}: the quotation is not al-Nashr's wording.`);
     const { wording, witnesses, outside } = resolved.get(entry.id);
     const form = FORM_FIXES[entry.id] ?? FORM_FIXES[entry.form] ?? entry.form;
     const note = NOTE_FIXES[entry.note] ?? (/^(Variant inserted|Recorded form)/.test(entry.note) ? '' : entry.note);
@@ -168,7 +183,7 @@ function buildWord(at, entries, simple, nashr) {
       id: entry.id,
       tier: tierOf(witnesses),
       form,
-      latin: form.split(' ').map((word) => transliterate(word)).join(' '),
+      latin: entry.latin ?? form.split(' ').map((word) => transliterate(word)).join(' '),
       who: encode(witnesses),
       ...(outside.length ? { outside } : {}),
       by: tidyWording(wording),
@@ -178,7 +193,8 @@ function buildWord(at, entries, simple, nashr) {
     };
   });
   const base = simple.slice(at[0] - 1, at[1]).join(' ');
-  const note = wordNote(`${entries[0].surah}:${entries[0].verse}`, readings);
+  const ref = `${entries[0].surah}:${entries[0].verse}`;
+  const note = entries[0].wordNote ?? supplement.notes[`${ref}:${at[0]}`] ?? wordNote(ref, readings);
   return { at, printed: printedReading(readings, base), ...(note ? { note } : {}), readings };
 }
 
@@ -191,8 +207,8 @@ function print(surah, verses) {
 
 /* --- the build ------------------------------------------------------------ */
 
-const entries = readCatalog();
-const simpleText = readSimpleText();
+const entries = [...readCatalog(), ...readSupplement()];
+const simpleText = readSimpleText(catalogDir);
 const uthmaniText = JSON.parse(readFileSync(join(ROOT, 'src/data/quran/quran-verses.json'), 'utf8'));
 const nashr = readNashr();
 
@@ -200,10 +216,11 @@ const surahs = new Map();
 for (const entry of entries) {
   const ref = `${entry.surah}:${entry.verse}`;
   const simple = words(simpleText.get(ref));
-  const placed = { ...entry, ...place(entry, simple, words(uthmaniText[ref]?.ar ?? '')) };
+  const placed = entry.supplied ? entry : { ...entry, ...place(entry, simple, words(uthmaniText[ref]?.ar ?? '')) };
   const verses = surahs.get(entry.surah) ?? surahs.set(entry.surah, new Map()).get(entry.surah);
   const verse = verses.get(entry.verse) ?? verses.set(entry.verse, { simple, words: new Map() }).get(entry.verse);
   const key = placed.at.join('-');
+  if (entry.supplied && verse.words.has(key) && !verse.words.get(key)[0].supplied) throw new Error(`Qira'at ${entry.id}: the catalog already has this word.`);
   verse.words.set(key, [...(verse.words.get(key) ?? []), placed]);
 }
 

@@ -45,11 +45,14 @@ export const NOTE_FIXES = {
 /* Verses where a transmitter's remaining routes blend one vowel into another
    (ishmām); in every other such case they shorten the vowel (ikhtilās). */
 const VOWEL_BLEND = new Set(['2:34', '7:11', '17:61', '18:50', '20:116']);
+/* Khalaf is also the tenth reader, and al-Dūrī transmits from two readers. */
+const SHARED_NAMES = new Set(['khalaf-hamza', 'duri-amr', 'duri-kisai']);
+const nameOf = (slot) => (SHARED_NAMES.has(slot.id) ? `${slot.name} from ${slot.reader.name}` : slot.name);
 const names = (slots) => {
   const byReader = new Map();
   for (const slot of slots) byReader.set(slot.reader, [...(byReader.get(slot.reader) ?? []), slot]);
   /* The shortened vowel is reported from both of Abū ʿAmr's transmitters, even where one of them also reads the full vowel. */
-  const list = [...byReader].flatMap(([reader, own]) => (reader.id === 'abu-amr' || own.length === reader.transmitters.length ? [reader.name] : own.map((slot) => slot.name)));
+  const list = [...byReader].flatMap(([reader, own]) => (reader.id === 'abu-amr' || own.length === reader.transmitters.length ? [reader.name] : own.map(nameOf)));
   return list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list.at(-1)}` : list[0];
 };
 

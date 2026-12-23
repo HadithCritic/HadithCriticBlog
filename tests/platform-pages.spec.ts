@@ -44,6 +44,8 @@ test('homepage atlas section shows one word at a time and links to its verse', a
   await page.locator('#qiraat .qw__tab').nth(1).click();
   await expect(sheet).toHaveCount(1);
   await expect(sheet.locator('.qw__more')).toHaveAttribute('href', '/projects/qiraat/2/#v259');
+  await expect(sheet.locator('.qw__says mark')).toHaveText(['construct the bones', 'bring the bones to life']);
+  await expect(sheet.locator('.qw__english')).toHaveText('Now, note how we construct the bones, then cover them with flesh.');
 });
 
 test('the Tafsīr library is linked from the projects page and reads verse by verse', async ({ page }) => {

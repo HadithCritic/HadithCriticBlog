@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { describeMatches, EVERYTHING, formHeldBy, holdersOf, matchWord, pickedSlots, readPlace, readQuery, writeQuery } from '../qiraat.ts';
+import { changeQuery, describeMatches, describeRules, EVERYTHING, formHeldBy, holdersOf, matchWord, pickedSlots, readPlace, readQuery, saysMore, writeQuery } from '../qiraat.ts';
 import { CENTERS, READERS, SLOTS, TIERS } from '../../data/quran/qiraat-readers.ts';
 import { placeInVerse, words as split } from '../../../scripts/quran/lib/qiraat-align.mjs';
 import { transliterate } from '../../../scripts/quran/lib/qiraat-translit.mjs';
@@ -129,11 +129,31 @@ test('a chosen reading sets a form into the verse only where it has just one', (
 });
 
 test('an address restores the filter and drops what it does not know', () => {
-  const chosen = query({ region: 'medina', who: 'warsh', tier: 'seven', from: 'qalun', alone: true });
+  const chosen = query({ region: 'medina', who: 'warsh', tier: 'seven', type: 'meaning', rasm: 'codices', from: 'qalun', alone: true });
   assert.deepEqual(readQuery(writeQuery(new URLSearchParams(), chosen)), chosen);
   assert.equal(writeQuery(new URLSearchParams('at=2'), EVERYTHING).toString(), 'at=2');
-  assert.deepEqual(readQuery(new URLSearchParams('region=mars&reader=x&tier=y&from=z&alone=no')), EVERYTHING);
+  assert.deepEqual(readQuery(new URLSearchParams('region=mars&reader=x&tier=y&type=v&rasm=w&from=z&alone=no')), EVERYTHING);
   assert.equal(readQuery(new URLSearchParams('region=kufa&reader=warsh')).who, '', 'a reader outside the center is dropped');
+  const oneRule = query({ who: 'warsh', view: 'rules', rule: 'mim' });
+  assert.equal(writeQuery(new URLSearchParams(), oneRule).toString(), 'reader=warsh&rule=mim');
+  assert.deepEqual(readQuery(new URLSearchParams('reader=warsh&rule=mim')), oneRule);
+  assert.deepEqual(readQuery(new URLSearchParams('view=both')), query({ view: 'both' }));
+  assert.deepEqual(readQuery(new URLSearchParams('view=all&rule=%3Cb%3E')), EVERYTHING);
+});
+
+test('choices that exclude each other are not kept together', () => {
+  const meaning = query({ type: 'meaning', rasm: 'any' });
+  assert.deepEqual(changeQuery(meaning, { view: 'rules' }), query({ view: 'rules' }), 'the rules have no type and no skeletal text');
+  assert.deepEqual(changeQuery(meaning, { view: 'both' }), query({ type: 'meaning', rasm: 'any', view: 'both' }));
+  assert.deepEqual(changeQuery(EVERYTHING, { rule: 'mim' }), query({ view: 'rules', rule: 'mim' }), 'a rule is looked for among the rules');
+  assert.deepEqual(changeQuery(query({ view: 'rules', rule: 'mim' }), { view: '' }), EVERYTHING, 'leaving the rules drops the rule');
+});
+
+test('an attribution is repeated only where it says more than the names', () => {
+  assert.equal(saysMore('Yaʿqūb'), false);
+  assert.equal(saysMore('Nāfiʿ, Ibn Kathīr and Abū ʿAmr'), false);
+  assert.equal(saysMore('Remaining readers'), false);
+  assert.equal(saysMore('Ruways from the route of al-Tammār'), true);
 });
 
 test('a place is read from a verse, a number or a name', () => {
@@ -150,7 +170,10 @@ test('the summary says what was compared', () => {
   assert.equal(describeMatches(query({ who: 'warsh' }), 1, 1, ''), '1 word in 1 verse where Warsh from Nāfiʿ differs from Ḥafṣ.');
   assert.equal(describeMatches(query({ who: 'warsh', alone: true }), 0, 0, ' of al-Fātiḥa'), 'No word of al-Fātiḥa where Warsh from Nāfiʿ differs from Ḥafṣ, in a form no one else holds.');
   assert.match(describeMatches(query({ who: 'hafs' }), 0, 0, ''), /being compared with/);
-  assert.equal(describeMatches(EVERYTHING, 1887, 1480, ''), '1,887 words in 1,480 verses where the ten readings differ.');
+  assert.equal(describeMatches(EVERYTHING, 2452, 1823, ''), '2,452 words in 1,823 verses where the ten readings differ.');
+  assert.equal(describeRules(query({ who: 'warsh' }), 1034, 261), 'General rules: 1,034 places in 261 verses where Warsh from Nāfiʿ differs from Ḥafṣ.');
+  assert.equal(describeRules(EVERYTHING, 0, 0, 'The plural mīm'), 'The plural mīm: no place where the ten readers divide.');
+  assert.match(describeRules(query({ view: 'both', type: 'meaning' }), 0, 0), /change only the sound/);
 });
 
 test('the import places a word by the text around it and transliterates its form', () => {
@@ -158,6 +181,75 @@ test('the import places a word by the text around it and transliterates its form
   assert.deepEqual(placeInVerse({ before: '', after: 'يَوْمِ الدِّينِ' }, verse), [1, 1]);
   assert.equal(transliterate('مَالِكِ'), 'māliki');
   assert.equal(transliterate('بِالْحَقِّ'), 'bi-l-ḥaqqi');
+});
+
+/* ── Words the catalogs leave out ─────────────────────────────── */
+
+const supplement = JSON.parse(readFileSync(new URL('../../../scripts/quran/lib/qiraat-supplement.json', import.meta.url), 'utf8'));
+const at = (ref) => words.find((word) => `${word.ref}:${word.at[0]}` === ref);
+const holds = (ref, form, ...ids) => {
+  const reading = at(ref).readings.find((entry) => entry.latin === form);
+  for (const id of ids) assert.equal(reading?.who[slot(id)], '#', `${ref} ${form}: ${id}`);
+};
+
+test('every word of the supplement is in the Atlas, in the forms and from the page written for it', () => {
+  for (const { cite, readings, words: places } of supplement.groups) {
+    assert.ok(cite.page > 0 && cite.d && 'j' in cite, JSON.stringify(cite));
+    for (const [ref, place] of Object.entries(places)) {
+      const word = at(ref);
+      assert.deepEqual(word?.readings.map((reading) => reading.form), place.forms, ref);
+      assert.ok(word.readings.every((reading) => reading.id.startsWith('NS-') && reading.cite.page === cite.page), ref);
+      assert.equal(word.readings.length, readings.length, ref);
+    }
+  }
+  for (const [ref, note] of Object.entries(supplement.notes)) assert.equal(at(ref)?.note, note, ref);
+});
+
+test('a word that recurs is listed at every verse where it occurs', () => {
+  const quran = Object.entries(JSON.parse(readFileSync(new URL('../../data/quran/quran-verses.json', import.meta.url), 'utf8')));
+  const bare = (word) => word.normalize('NFC').replace(/[^\u0621-\u064a\u0671]/g, '');
+  const families = [
+    ['buyūt', /بيوت/, /b[iu]yūt/],
+    ['ʿuyūn', /^و?(ٱل)?عيون/, /ʿuyūn/],
+    ['ṣirāṭ', /صرط/, /ṣirāṭ/],
+    ['riḍwān', /^و?رضون$/, /riḍwān/],
+    ['huzuwan', /هزوا/, /huzuwan/],
+    ['nabī', /^[وفبلك]?(ٱل|ل)?نبي?ى?(ا|هم|ون|ۦن)?$/, /nabiyy/],
+    ['nabiyyūn', /^[وب]?ٱلنبي(ن|ون)$/, /nabiyy[īū]n/],
+    ['anbiyāʾ', /أنبيآء/, /anbiyāʾ/],
+    ['nubuwwa', /ٱلنبوة/, /nubuwwa/],
+  ];
+  for (const [name, spelled, form] of families) {
+    const verses = quran.filter(([, verse]) => verse.ar.split(' ').some((word) => spelled.test(bare(word)))).map(([ref]) => ref);
+    const listed = new Set(words.filter((word) => word.readings.some((reading) => form.test(reading.latin))).map((word) => word.ref));
+    assert.ok(verses.length > 4, name);
+    assert.deepEqual(verses.filter((ref) => !listed.has(ref)), [], name);
+  }
+});
+
+test('the added words come out as al-Nashr has them', () => {
+  holds('7:123:3', 'āmantum', 'hafs', 'ruways');
+  holds('7:123:3', 'a-āmantum', 'qalun', 'bazzi', 'khallad', 'shuba');
+  holds('13:5:8', 'innā', 'warsh', 'duri-kisai', 'rawh');
+  holds('27:67:8', 'innanā', 'hisham', 'ibn-dhakwan', 'abu-al-harith');
+  holds('18:95:3', 'makkananī', 'bazzi', 'qunbul');
+  holds('36:24:1', 'inniya', 'qalun', 'susi', 'ibn-wardan');
+  holds('36:24:1', 'innī', 'bazzi', 'hafs', 'hisham');
+  holds('2:173:13', 'fa-mani', 'shuba', 'khallad', 'duri-amr', 'ruways');
+  holds('34:22:1', 'qulu', 'susi', 'warsh', 'idris');
+  holds('11:27:19', 'bādiʾa', 'duri-amr', 'susi');
+  assert.equal(at('33:53:8').readings[0].who[slot('qalun')], '|', 'Qālūn has the hamza of nabīʾ here in pause alone');
+  assert.equal(at('3:143:3').readings[0].tier, 'isolated', 'the doubled tāʾ that only al-Dānī reports');
+});
+
+test('a reading from the supplement carries its witnesses in notation', () => {
+  const resolved = resolveWitnesses([
+    { id: 'a', attribution: 'Nāfiʿ, by any wording', notation: 'nafi hisham~' },
+    { id: 'b', attribution: 'The others', notation: 'rest' },
+  ]);
+  const extent = (id, name) => resolved.get(id).witnesses.find((w) => w.slot === name)?.extent;
+  assert.deepEqual([extent('a', 'warsh'), extent('a', 'hisham'), extent('b', 'hisham'), extent('b', 'warsh')], ['all', 'some', 'some', undefined]);
+  assert.equal(resolved.get('a').wording, 'Nāfiʿ, by any wording');
 });
 
 test('"remaining readers" are those no other form names', () => {

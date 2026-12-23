@@ -1,0 +1,1027 @@
+/* The walkthrough on the Atlas front page (AtlasTour.astro): the steps beside a
+   window that holds one verse. data-step on .qa-tour is the step it is on, and
+   the first section here says what each step shows. Everything is in the window
+   from the start, so nothing in it or around it moves the page. Only opacity,
+   transforms and small clips are animated, once for each step, and
+   qiraat-tour.ts holds them while the window is off screen or paused. */
+
+/* ── The state at each step ─────────────────────────────────── */
+
+/* 1 where a part is in, 0 where it is out. As set here: the whole verse, with no filter. */
+.qa-tour {
+  --forms: 1;
+  --who: 1;
+  --read: 0;
+  --filters: 0;
+  --rules: 0;
+  /* How long a menu takes, before what it changes follows. */
+  --menu: 2.1s;
+}
+
+.qa-tour[data-step="1"] { --forms: 0; }
+.qa-tour:is([data-step="1"], [data-step="2"]) { --who: 0; }
+.qa-tour[data-step="4"] { --read: 1; --read-wait: var(--menu); }
+.qa-tour:is([data-step="5"], [data-step="6"], [data-step="7"]) { --filters: 1; }
+.qa-tour[data-step="8"] { --rules: 1; --rules-wait: 1.4s; }
+
+/* What belongs to certain steps only: the sentence over the verse, and a filter's field. */
+.qa-tour [data-at] {
+  --at: 0;
+  --at-wait: 0s;
+}
+
+.qa-tour:not([data-step]) [data-at~="1"],
+.qa-tour[data-step="1"] [data-at~="1"],
+.qa-tour[data-step="2"] [data-at~="2"],
+.qa-tour[data-step="3"] [data-at~="3"],
+.qa-tour[data-step="4"] [data-at~="4"],
+.qa-tour[data-step="5"] [data-at~="5"],
+.qa-tour[data-step="6"] [data-at~="6"],
+.qa-tour[data-step="7"] [data-at~="7"],
+.qa-tour[data-step="8"] [data-at~="8"] {
+  --at: 1;
+}
+
+.qa-tour:is([data-step="1"], [data-step="4"], [data-step="5"], [data-step="6"], [data-step="7"]) [data-at] {
+  --at-wait: calc(var(--menu) * var(--at));
+}
+
+.qa-tour[data-step="8"] [data-at] {
+  --at-wait: calc(1.4s * var(--at));
+}
+
+/* A word the filter of the step leaves out, and a form it asks for. */
+.qa-tour[data-step="4"] [data-lost~="4"],
+.qa-tour[data-step="5"] [data-lost~="5"],
+.qa-tour[data-step="6"] [data-lost~="6"],
+.qa-tour[data-step="7"] [data-lost~="7"] {
+  --lost: 1;
+  --lost-wait: var(--menu);
+}
+
+.qa-tour[data-step="4"] [data-hit~="4"],
+.qa-tour[data-step="5"] [data-hit~="5"],
+.qa-tour[data-step="6"] [data-hit~="6"],
+.qa-tour[data-step="7"] [data-hit~="7"] {
+  --hit: 1;
+  --hit-wait: var(--menu);
+}
+
+/* The script goes to the first step on load, which is not to be seen as a change. */
+.qa-tour:not([data-live]) *,
+.qa-tour:not([data-live]) *::before {
+  transition: none !important;
+}
+
+.qa-tour[data-motion-paused] *::before,
+.qa-tour[data-motion-paused] *::after {
+  animation-play-state: paused !important;
+}
+
+/* ── The steps ──────────────────────────────────────────────── */
+
+.qa-tour {
+  display: grid;
+  grid-template-columns: minmax(0, 18.5rem) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  align-items: start;
+  gap: 1rem clamp(2rem, 3.2vw, 2.75rem);
+}
+
+#how .pl-head {
+  margin-bottom: clamp(1.5rem, 2.5vw, 2rem);
+}
+
+.qa-tour__steps {
+  display: grid;
+  grid-row: 1 / span 2;
+  gap: 0.15rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.qa-tour__steps li {
+  position: relative;
+  padding: 0.45rem 0 0.45rem 1.25rem;
+}
+
+.qa-tour__steps button {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--hc-text-secondary);
+  font: 600 var(--fs-md) / 1.3 var(--font-display);
+  text-align: left;
+  cursor: pointer;
+  transition: color var(--motion-base) ease;
+}
+
+/* The whole step can be pressed. */
+.qa-tour__steps button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.qa-tour__steps b {
+  font-weight: inherit;
+}
+
+.qa-tour__n {
+  color: var(--pl-light);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.qa-tour__steps p {
+  margin: 0.1rem 0 0;
+  color: var(--hc-text-secondary);
+  font: 400 var(--fs-sm) / 1.45 var(--font-body);
+}
+
+.qa-tour__steps button:hover,
+.qa-tour__steps [aria-current="step"] {
+  color: var(--hc-text-primary);
+}
+
+.qa-tour__steps li:has([aria-current="step"]) p {
+  color: var(--hc-text-primary);
+}
+
+.qa-tour__bar {
+  position: absolute;
+  inset: 0.45rem auto 0.45rem 0;
+  width: 3px;
+  background: rgba(244, 238, 227, 0.16);
+}
+
+.qa-tour__bar i {
+  display: block;
+  height: 100%;
+  background: var(--pl-light);
+  opacity: 0;
+  transform-origin: top left;
+}
+
+[aria-current="step"] .qa-tour__bar i {
+  opacity: 1;
+}
+
+.qa-tour[data-auto] [aria-current="step"] .qa-tour__bar i {
+  animation: qa-tour-fill var(--stay) linear both;
+}
+
+/* Under the window. */
+.qa-tour__foot {
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: 2 / 2;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  font: 600 var(--fs-sm) / 1.4 var(--font-ui);
+}
+
+.qa-tour__foot a {
+  color: var(--pl-light);
+  text-underline-offset: 0.22em;
+}
+
+.qa-tour__controls {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.qa-tour__controls[hidden] {
+  display: none;
+}
+
+.qa-tour__play {
+  min-width: 5.5rem;
+  min-height: 2.5rem;
+  padding: 0.4rem 1rem;
+  border: 1px solid rgba(244, 238, 227, 0.4);
+  border-radius: 999px;
+  background: none;
+  color: var(--hc-text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.qa-tour__play:hover {
+  border-color: var(--pl-light);
+}
+
+.qa-tour__speed {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--hc-text-primary);
+}
+
+.qa-tour__speed input {
+  width: 6.5rem;
+  height: 2.5rem;
+  margin: 0;
+  accent-color: var(--pl-light);
+  cursor: pointer;
+}
+
+.qa-tour__speed output {
+  min-width: 2.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── The window and its bar ─────────────────────────────────── */
+
+.qa-tour__window {
+  container: qa-tour / inline-size;
+  border: 1px solid rgba(244, 238, 227, 0.2);
+  border-radius: 16px;
+  background: var(--hc-surface-1);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  user-select: none;
+}
+
+.qa-tour__window p {
+  margin: 0;
+}
+
+.qa-tour__top {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid rgba(244, 238, 227, 0.16);
+}
+
+.qa-tour__field {
+  position: relative;
+  display: grid;
+  flex: 0 1 auto;
+  align-items: center;
+  min-width: 0;
+  min-height: 2.4rem;
+  padding: 0.3rem 1.7rem 0.3rem 0.7rem;
+  border: 1px solid rgba(244, 238, 227, 0.26);
+  border-radius: 8px;
+  background: var(--hc-surface-2);
+  color: var(--hc-text-primary);
+  font: 500 var(--fs-sm) / 1.3 var(--font-ui);
+}
+
+.qa-tour__field::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 5px);
+  right: 0.8rem;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+}
+
+.qa-tour__field > span:not(.qa-tour__menu) {
+  grid-area: 1 / 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qa-tour__field--verse {
+  z-index: 1;
+}
+
+.qa-tour__field--verse .qa-tour__was {
+  opacity: 0;
+}
+
+.qa-tour__field--reader .qa-tour__was {
+  opacity: calc(1 - var(--read));
+  transition: opacity 120ms ease var(--read-wait, 0s);
+}
+
+.qa-tour__field--reader .qa-tour__now {
+  opacity: var(--read);
+  transition: opacity 120ms ease var(--read-wait, 0s);
+}
+
+.qa-tour__field--filters {
+  flex: none;
+}
+
+.qa-tour__field--filters b {
+  display: inline-grid;
+  place-items: center;
+  width: 1.2rem;
+  height: 1.2rem;
+  margin-left: 0.2rem;
+  border-radius: 999px;
+  background: var(--pl-light);
+  color: var(--pj-ink);
+  font-size: var(--fs-xs);
+  opacity: var(--filters);
+  transition: opacity 150ms ease calc(var(--filters) * 1.3s);
+}
+
+.qa-tour__switch {
+  display: flex;
+  flex: none;
+  margin-left: auto;
+  border: 1px solid rgba(244, 238, 227, 0.26);
+  border-radius: 8px;
+  color: var(--hc-text-primary);
+  font: 600 var(--fs-sm) / 1.2 var(--font-ui);
+}
+
+.qa-tour__switch span {
+  --lit: 0;
+  position: relative;
+  z-index: 0;
+  display: grid;
+  align-items: center;
+  padding: 0.3rem 0.7rem;
+  color: color-mix(in srgb, var(--pj-ink) calc(var(--lit) * 100%), currentColor);
+  white-space: nowrap;
+  transition: color 150ms ease var(--rules-wait, 0s);
+}
+
+.qa-tour__switch span:first-child { --lit: calc(1 - var(--rules)); }
+.qa-tour__switch span:nth-child(2) { --lit: var(--rules); }
+
+.qa-tour__switch span::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: 6px;
+  background: var(--pl-cream);
+  opacity: var(--lit);
+  transition: opacity 150ms ease var(--rules-wait, 0s);
+}
+
+/* What opens from the bar: a menu of names, and the panel of filters. */
+.qa-tour :is(.qa-tour__menu, .qa-tour__panel) {
+  position: absolute;
+  top: calc(100% + 5px);
+  display: grid;
+  border: 1px solid rgba(244, 238, 227, 0.26);
+  border-radius: 10px;
+  background: var(--hc-surface-2);
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  visibility: hidden;
+}
+
+.qa-tour__menu {
+  left: -1px;
+  width: max(100% + 2px, 11rem);
+  padding: 0.3rem;
+}
+
+.qa-tour__field--reader .qa-tour__menu {
+  right: -1px;
+  left: auto;
+}
+
+.qa-tour__menu span {
+  position: relative;
+  padding: 0.38rem 0.6rem;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+.qa-tour__menu .is-picked::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: rgba(244, 238, 227, 0.16);
+  opacity: 0;
+}
+
+.qa-tour .qa-tour__panel {
+  top: calc(100% - 0.4rem);
+  right: 1rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  width: min(100% - 2rem, 28rem);
+  padding: 0.9rem 1rem 1rem;
+  background: var(--hc-surface-1);
+}
+
+.qa-tour__panel p {
+  position: relative;
+  color: var(--hc-text-secondary);
+  font: 500 var(--fs-xs) / 1.6 var(--font-ui);
+}
+
+.qa-tour__panel p[data-at] .qa-tour__was {
+  opacity: calc(1 - var(--at));
+  transition: opacity 100ms ease calc(1.3s * var(--at));
+}
+
+.qa-tour__panel .qa-tour__now {
+  opacity: var(--at);
+  transition: opacity 100ms ease calc(1.3s * var(--at));
+}
+
+/* The pointer. */
+.qa-tour :is(.qa-tour__menu .is-picked, .qa-tour__switch .is-picked, .qa-tour__panel [data-at])::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 60%;
+  left: 5.25rem;
+  width: 15px;
+  height: 21px;
+  background: var(--pl-light);
+  clip-path: polygon(0 0, 100% 68%, 58% 70%, 80% 95%, 58% 100%, 38% 76%, 0 100%);
+  opacity: 0;
+}
+
+/* ── The verse in the window ────────────────────────────────── */
+
+.qa-tour__page {
+  padding: 0.7rem 1rem 1rem;
+}
+
+.qa-tour__said {
+  display: grid;
+  padding: 0 0.25rem 0.6rem;
+  color: var(--hc-text-primary);
+  font: 500 var(--fs-sm) / 1.4 var(--font-ui);
+}
+
+.qa-tour__said span {
+  grid-area: 1 / 1;
+  opacity: var(--at);
+  transition: opacity 250ms ease var(--at-wait);
+}
+
+/* The place of the verse's box, faint until its parts are in. */
+.qa-tour__card {
+  border-radius: 12px;
+  background: rgba(244, 238, 227, 0.05);
+}
+
+.qa-tour .qa-sheet {
+  background: var(--pj-paper);
+  color: var(--pj-ink);
+}
+
+.qa-tour .qa-tour__head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0 1.5rem;
+  padding: 0.55rem 1.5rem 0.75rem;
+  border-radius: 12px 12px 0 0;
+  background: color-mix(in srgb, var(--pl-tint) 62%, var(--pj-paper));
+}
+
+.qa-tour[data-step="1"] .qa-tour__head {
+  border-radius: 12px;
+}
+
+.qa-tour__no {
+  color: var(--pj-accent);
+  font: 600 var(--fs-xl) / 1.2 var(--font-display);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.qa-tour__ar {
+  font: 400 1.6rem / 1.9 var(--font-arabic);
+  text-align: right;
+}
+
+.qa-tour__en {
+  grid-column: 1 / -1;
+  font: 400 1.2rem / 1.4 var(--font-display);
+}
+
+/* A word is drawn twice, as printed and as the chosen reader has it. */
+.qa-tour__word {
+  display: inline-grid;
+  justify-items: start;
+}
+
+.qa-tour__word span {
+  position: relative;
+  z-index: 0;
+  grid-area: 1 / 1;
+  padding: 0 0.12em;
+}
+
+.qa-tour__word span::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0.18em 0;
+  border-radius: 4px;
+  background: var(--pj-mark);
+  opacity: calc(1 - var(--lost, 0));
+  transform-origin: right;
+  transition: opacity 300ms ease var(--lost-wait, 0s);
+}
+
+.qa-tour__word span:first-child {
+  opacity: calc(1 - var(--read));
+  transition: opacity 200ms ease var(--read-wait, 0s);
+}
+
+.qa-tour__word span:last-child {
+  color: #fff;
+  opacity: var(--read);
+  transition: opacity 200ms ease var(--read-wait, 0s);
+}
+
+.qa-tour__word span:last-child::before {
+  background: var(--center);
+}
+
+/* The words and the general rules are in one place, and one of them shows. */
+.qa-tour .qa-tour__body {
+  --qa-row: minmax(0, 9rem) auto minmax(0, 1fr);
+  --qa-cell: 12px;
+  --qa-cell-h: 16px;
+  --qa-gap: 15px;
+  display: grid;
+  padding: 0.6rem 1.5rem 0.7rem;
+  border-radius: 0 0 12px 12px;
+  opacity: var(--forms);
+  transform: translateY(calc((1 - var(--forms)) * 10px));
+  transition: opacity 420ms ease, transform 520ms var(--ease-emphasis);
+}
+
+.qa-tour__body > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.qa-tour__view {
+  opacity: calc(1 - var(--rules));
+  transition: opacity 250ms ease var(--rules-wait, 0s);
+}
+
+.qa-tour__who {
+  opacity: var(--who);
+  transition: opacity 420ms ease;
+}
+
+.qa-tour__body :is(.qa-head, .qa-form) {
+  column-gap: 1.25rem;
+}
+
+.qa-tour__entry {
+  padding: 0.1rem 0 0.45rem;
+  opacity: calc(1 - 0.84 * var(--lost, 0));
+  transition: opacity 350ms ease var(--lost-wait, 0s);
+}
+
+.qa-tour__entry + .qa-tour__entry {
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--pj-rule);
+}
+
+.qa-tour .qa-form {
+  row-gap: 0;
+  padding: 0.15rem 0;
+}
+
+.qa-tour .qa-form__ar {
+  font-size: 1.4rem;
+  line-height: 1.7;
+}
+
+.qa-tour .qa-form .qa-form__says {
+  margin: 0;
+  font-size: 1.12rem;
+}
+
+.qa-tour .qa-form.is-match::before {
+  inset-block: 0.3rem;
+  background: var(--pj-accent);
+  opacity: var(--hit, 0);
+  transition: opacity 300ms ease var(--hit-wait, 0s);
+}
+
+.qa-tour[data-step="4"] .qa-form.is-match::before {
+  background: var(--center, var(--pj-accent));
+}
+
+/* Three strips in one place: the empty cells, the filled ones, drawn over them from
+   Medina to Kufa, and the chosen reader's own, which stay when the rest fade. */
+.qa-tour__strip {
+  display: grid;
+}
+
+.qa-tour__strip .qa-strip {
+  grid-area: 1 / 1;
+}
+
+.qa-tour__strip .qa-strip:nth-child(2) {
+  clip-path: inset(0 calc(100% * (1 - var(--who))) 0 0);
+  opacity: calc(1 - 0.74 * var(--read));
+  transition: clip-path 1100ms var(--ease-in-out-soft) 300ms, opacity 300ms ease var(--read-wait, 0s);
+}
+
+.qa-tour__strip .qa-strip:nth-child(3) {
+  opacity: var(--read);
+  transition: opacity 300ms ease var(--read-wait, 0s);
+}
+
+.qa-tour__strip .qa-strip:nth-child(3) i:not([class]) {
+  visibility: hidden;
+}
+
+.qa-tour__notes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.1rem;
+  color: var(--pj-ink-soft);
+  font: 400 var(--fs-xs) / 1.7 var(--font-body);
+}
+
+.qa-tour__notes b {
+  color: var(--pj-accent);
+  font-weight: 600;
+}
+
+.qa-tour__notes strong {
+  color: var(--pj-ink);
+  font-weight: 600;
+}
+
+.qa-tour__rasm {
+  position: relative;
+  z-index: 0;
+}
+
+.qa-tour__rasm::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 -0.35rem;
+  border-radius: 4px;
+  background: var(--pj-mark);
+  opacity: 0;
+  transition: opacity 300ms ease;
+}
+
+.qa-tour[data-step="6"] .qa-tour__rasm::before {
+  opacity: 1;
+  transition-delay: var(--menu);
+}
+
+.qa-tour__rules {
+  opacity: var(--rules);
+  transition: opacity 350ms ease var(--rules-wait, 0s);
+  font: 400 var(--fs-sm) / 1.5 var(--font-body);
+  color: var(--pj-ink-soft);
+}
+
+.qa-tour__rules > * {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 2.2fr);
+  align-items: baseline;
+  gap: 0 1.25rem;
+  padding: 0.5rem 0;
+}
+
+.qa-tour__rules > * + * {
+  border-top: 1px solid var(--pj-rule);
+}
+
+.qa-tour__rules > p {
+  padding-top: 0.1rem;
+  font: 600 var(--fs-xs) / 1.5 var(--font-ui);
+}
+
+.qa-tour__rules > p b {
+  font-weight: inherit;
+}
+
+.qa-tour__rules > div > b {
+  color: var(--pj-accent);
+  font: 600 var(--fs-sm) / 1.4 var(--font-ui);
+}
+
+.qa-tour__rules strong {
+  color: var(--pj-ink);
+  font-weight: 600;
+}
+
+.qa-tour__rules [lang="ar"] {
+  display: block;
+  color: var(--pj-ink);
+  font: 400 1.3rem / 1.9 var(--font-arabic);
+  text-align: left;
+}
+
+/* ── What plays when a step comes on ────────────────────────── */
+
+.qa-tour[data-step="1"] .qa-tour__field--verse .qa-tour__menu,
+.qa-tour[data-step="4"] .qa-tour__field--reader .qa-tour__menu,
+.qa-tour:is([data-step="5"], [data-step="6"], [data-step="7"]) .qa-tour__panel {
+  animation: qa-tour-menu 2.2s linear both;
+}
+
+.qa-tour[data-step="1"] .qa-tour__field--verse .is-picked::before,
+.qa-tour[data-step="4"] .qa-tour__field--reader .is-picked::before {
+  animation: qa-tour-in 150ms ease 1.25s both;
+}
+
+.qa-tour[data-step="1"] .qa-tour__field--verse .is-picked::after,
+.qa-tour[data-step="4"] .qa-tour__field--reader .is-picked::after,
+.qa-tour[data-step="5"] .qa-tour__panel [data-at="5"]::after,
+.qa-tour[data-step="6"] .qa-tour__panel [data-at="6"]::after,
+.qa-tour[data-step="7"] .qa-tour__panel [data-at="7"]::after,
+.qa-tour[data-step="8"] .qa-tour__switch .is-picked::after {
+  animation: qa-tour-point 1.7s var(--ease-emphasis) 300ms both;
+}
+
+.qa-tour[data-step="1"] .qa-tour__field--verse .qa-tour__was {
+  animation: qa-tour-in 120ms ease var(--menu) reverse both;
+}
+
+.qa-tour[data-step="1"] .qa-tour__field--verse .qa-tour__now,
+.qa-tour[data-step="1"] .qa-tour__said {
+  animation: qa-tour-in 120ms ease var(--menu) both;
+}
+
+.qa-tour[data-step="1"] .qa-tour__head {
+  animation: qa-tour-rise 520ms var(--ease-emphasis) var(--menu) both;
+}
+
+/* The marks are drawn on after the verse is in, from the right as it is read. */
+.qa-tour[data-step="1"] .qa-tour__word span:first-child::before {
+  animation: qa-tour-mark 600ms var(--ease-emphasis) 2.9s both;
+}
+
+@keyframes qa-tour-fill {
+  from { transform: scaleY(0); }
+}
+
+@keyframes qa-tour-fill-across {
+  from { transform: scaleX(0); }
+}
+
+@keyframes qa-tour-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes qa-tour-rise {
+  from { opacity: 0; transform: translateY(12px); }
+}
+
+@keyframes qa-tour-mark {
+  from { transform: scaleX(0); }
+}
+
+@keyframes qa-tour-menu {
+  0% { opacity: 0; visibility: visible; transform: translateY(-6px); }
+  8%, 88% { opacity: 1; transform: none; }
+  100% { opacity: 0; visibility: hidden; }
+}
+
+@keyframes qa-tour-point {
+  0% { opacity: 0; transform: translate(70px, 90px); }
+  12% { opacity: 1; }
+  55% { transform: none; }
+  68% { transform: scale(0.8); }
+  80%, 90% { opacity: 1; transform: none; }
+  100% { opacity: 0; }
+}
+
+/* ── Narrower screens ───────────────────────────────────────── */
+
+@media (max-width: 1200px) {
+  .qa-tour {
+    grid-template-rows: none;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+  }
+
+  .qa-tour__steps {
+    grid-row: auto;
+  }
+
+  .qa-tour__foot {
+    grid-area: auto;
+    order: 1;
+  }
+}
+
+/* A bar for each step stands over the words of the one it is on, and the window is under them.
+   Without script the steps stay a list. */
+@media (max-width: 1200px) and (scripting: enabled) {
+  .qa-tour__steps {
+    position: relative;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 0 0.5rem;
+  }
+
+  .qa-tour__steps li {
+    display: contents;
+  }
+
+  .qa-tour__steps button {
+    flex-direction: column;
+    grid-row: 1;
+    gap: 0.4rem;
+    height: 3.25rem;
+    padding: 0.75rem 0 0.4rem;
+  }
+
+  .qa-tour__steps button::after {
+    display: none;
+  }
+
+  .qa-tour__bar {
+    position: static;
+    width: 100%;
+    height: 3px;
+  }
+
+  .qa-tour__bar i {
+    width: 100%;
+  }
+
+  .qa-tour[data-auto] [aria-current="step"] .qa-tour__bar i {
+    animation-name: qa-tour-fill-across;
+  }
+
+  .qa-tour__steps b {
+    position: absolute;
+    top: 3.5rem;
+    left: 0;
+    color: var(--hc-text-primary);
+    font-size: var(--fs-lg);
+    white-space: nowrap;
+  }
+
+  .qa-tour__steps p {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    padding-top: 2.4rem;
+    font-size: var(--fs-base);
+  }
+
+  .qa-tour__steps button:not([aria-current="step"]) b,
+  .qa-tour__steps li:not(:has([aria-current="step"])) p {
+    visibility: hidden;
+  }
+}
+
+/* The window folds by its own width, as the Atlas's pages do by the screen's. */
+@container qa-tour (max-width: 860px) {
+  .qa-tour__top {
+    flex-wrap: wrap;
+  }
+
+  .qa-tour__field--reader {
+    margin-left: auto;
+  }
+
+  .qa-tour__switch {
+    order: 1;
+    margin-left: 0;
+  }
+}
+
+@container qa-tour (max-width: 720px) {
+  .qa-tour .qa-tour__body {
+    --qa-row: minmax(0, 1fr) auto;
+  }
+
+  .qa-tour .qa-form__held {
+    grid-column: 1 / -1;
+  }
+}
+
+@container qa-tour (max-width: 540px) {
+  .qa-tour__top {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 0.65rem;
+  }
+
+  /* The switch is needed only at the last step, where it takes the place of the filters. */
+  .qa-tour :is(.qa-tour__field--reader, .qa-tour__field--filters) {
+    grid-row: 2;
+    margin: 0;
+    opacity: calc(1 - var(--rules));
+  }
+
+  .qa-tour .qa-tour__field--reader {
+    grid-column: 1;
+  }
+
+  .qa-tour .qa-tour__field--filters {
+    grid-column: 2;
+  }
+
+  .qa-tour__switch {
+    grid-area: 2 / 1 / auto / -1;
+    opacity: var(--rules);
+  }
+
+  .qa-tour__switch span {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .qa-tour .qa-tour__panel {
+    right: 0.65rem;
+    width: calc(100% - 1.3rem);
+  }
+
+  .qa-tour__page {
+    padding: 0.6rem 0.65rem 0.65rem;
+  }
+
+  .qa-tour__said {
+    min-height: 3.4em;
+  }
+
+  .qa-tour .qa-tour__head {
+    column-gap: 0.75rem;
+    padding-inline: 1rem;
+  }
+
+  .qa-tour__ar {
+    font-size: 1.35rem;
+  }
+
+  .qa-tour .qa-tour__body {
+    --qa-row: minmax(0, 1fr);
+    --qa-cell: clamp(7px, 3.1cqi, 12px);
+    --qa-gap: clamp(7px, 3.2cqi, 12px);
+    padding-inline: 1rem;
+  }
+
+  .qa-tour__rules > p {
+    display: none;
+  }
+
+  .qa-tour__rules > div {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+    padding: 0.35rem 0;
+  }
+
+  .qa-tour__rules > p + div {
+    border-top: 0;
+  }
+
+  .qa-tour__rules > div > b {
+    grid-column: 1 / -1;
+  }
+
+  .qa-tour__rules [lang="ar"] {
+    font-size: 1.2rem;
+    line-height: 1.7;
+  }
+}
+
+/* On a phone the words are seen through an opening as high as the general rules, which moves to
+   the word a step is about. */
+@media (scripting: enabled) {
+  @container qa-tour (max-width: 540px) {
+    .qa-tour__view {
+      container-type: size;
+      min-height: 19.5rem;
+      margin-left: -0.6rem;
+      padding-left: 0.6rem;
+      overflow: clip;
+    }
+
+    .qa-tour__words {
+      transition: transform 600ms var(--ease-emphasis);
+    }
+
+    .qa-tour:is([data-step="5"], [data-step="7"]) .qa-tour__words {
+      transform: translateY(calc(100cqh - 100%));
+      transition-delay: var(--menu);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qa-tour,
+  .qa-tour *,
+  .qa-tour *::before,
+  .qa-tour *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

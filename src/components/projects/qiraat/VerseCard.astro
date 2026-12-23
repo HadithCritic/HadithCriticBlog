@@ -1,0 +1,48 @@
+---
+/* One verse in a box of its own: its number and Arabic across the top with the
+   English under them, then each word in which the readings differ. The general rules that divide the
+   readers in it are drawn by script into data-qa-places, from the button or for
+   the whole page at once (qiraat-rules-page.ts). A verse with no such word is
+   hidden until the rules are asked for. */
+import CenterAxis from './CenterAxis.astro';
+import VariantEntry from './VariantEntry.astro';
+import { plural, versePieces } from '../../../lib/qiraat';
+import type { AtlasWord } from '../../../lib/qiraat-data';
+
+interface Props {
+  surah: number;
+  v: number;
+  text: string;
+  english?: string;
+  words: AtlasWord[];
+  /** How many places the general rules have in it. */
+  places: number;
+  hidden: boolean;
+}
+
+const { surah, v, text, english, words, places, hidden } = Astro.props;
+---
+
+<li class="pl-sheet qa-sheet qa-card" id={`v${v}`} data-verse={v} hidden={hidden}>
+  <div class="qa-verse">
+    <h2 class="qa-verse__no"><a href={`#v${v}`} aria-label={`Verse ${surah}:${v}`}>{surah}:{v}</a></h2>
+    <p class="qa-verse__ar" lang="ar" dir="rtl">
+      {versePieces(text, words).map((piece, i) => (
+        <Fragment>{i > 0 && ' '}{piece.word === undefined ? piece.text : <a href={`#v${v}-${piece.word + 1}`} data-word-link={piece.word}>{piece.text}</a>}</Fragment>
+      ))}
+    </p>
+    {english && <p class="qa-verse__en">{english}</p>}
+  </div>
+  {words.length > 0 && (
+    <div class="qa-card__words">
+      <div class="qa-head"><CenterAxis /></div>
+      <ol class="qa-words">{words.map((word, i) => <VariantEntry id={`v${v}-${i + 1}`} word={word} verse={english} />)}</ol>
+    </div>
+  )}
+  {places > 0 && (
+    <div class="qa-card__rules">
+      <button type="button" class="qa-toggle" data-qa-toggle data-js-only aria-expanded="false" aria-controls={`rules-${v}`} hidden>General rules in this verse <span>{plural(places, 'place')}</span></button>
+      <div id={`rules-${v}`} data-qa-places={v} hidden></div>
+    </div>
+  )}
+</li>

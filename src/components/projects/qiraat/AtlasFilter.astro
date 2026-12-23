@@ -1,27 +1,42 @@
 ---
-/* The Atlas filter, the same on the front page and on every surah: center,
-   reader or transmitter, tier, the transmitter the others are compared with,
-   and whether to keep only forms no one else holds. The front page adds a
-   surah or verse field in the slot. Hidden until the script runs, because the
+/* The Atlas filter, the same on the front page and on every surah. The place
+   goes in the slot, the reader stands beside it, and everything else is one
+   panel behind "Filters". On a surah page the reader chooses between the words,
+   the general rules and both. There, on a narrow screen, that choice and the
+   reader move into the panel as well. Hidden until the script runs, because the
    pages list everything without it (qiraat-controls.ts). */
 import { CENTERS, READERS, SLOTS } from '../../../data/quran/qiraat-readers';
+import { RULE_CHAPTERS } from '../../../data/quran/qiraat-rule-texts';
 import { atlasTiers } from '../../../lib/qiraat-data';
+import { TYPE_FILTERS } from '../../../lib/qiraat-english';
+import { RASM_FILTERS } from '../../../lib/qiraat-rasm';
+
+interface Props {
+  /** Whether words are listed here. Where none are, only the rules can be filtered. */
+  words?: boolean;
+  /** The general rules with a place here. None on the front page, which searches words. */
+  rules?: Set<string>;
+}
+
+const { words = true, rules } = Astro.props;
+const VIEWS = [{ id: '', name: 'Words' }, { id: 'rules', name: 'General rules' }, { id: 'both', name: 'Both' }];
 ---
 
-<form class="qa-filter" data-qa-filter data-js-only hidden aria-label="Filter the readings">
-  <fieldset class="qa-filter__regions">
-    <legend class="sr-only">Regional center</legend>
-    <button type="button" data-qa-region="" aria-pressed="true">All centers</button>
-    {CENTERS.map((center) => <button type="button" data-qa-region={center.id} data-center={center.id} aria-pressed="false">{center.name}</button>)}
-  </fieldset>
-  <div class="qa-filter__fields">
-    <slot />
-    <label>
+<form class:list={['qa-filter', rules && 'qa-filter--bar']} data-qa-filter data-js-only hidden aria-label="Place and filters">
+  <slot />
+  <div class="qa-filter__main" data-qa-main>
+    {rules && words && (
+      <div class="qa-switch" role="group" aria-label="Show">
+        {VIEWS.map((view) => <button type="button" data-qa-view={view.id} aria-pressed={view.id === '' ? 'true' : 'false'}>{view.name}</button>)}
+      </div>
+    )}
+    <label class="qa-field qa-field--reader">
       <span>Reader or transmitter</span>
       <select data-qa-reader>
-        <option value="">Anyone</option>
+        <option value="">Every reader</option>
         {CENTERS.map((center) => (
-          <optgroup label={center.name} data-qa-group={center.id}>
+          <optgroup label={center.name}>
+            <option value={center.id}>All of {center.name}</option>
             {READERS.filter((reader) => reader.center === center.id).map((reader) => (
               <Fragment>
                 <option value={reader.id}>{reader.name}</option>
@@ -32,22 +47,54 @@ import { atlasTiers } from '../../../lib/qiraat-data';
         ))}
       </select>
     </label>
-    <label>
-      <span>Tier</span>
-      <select data-qa-tier>
-        <option value="">All tiers</option>
-        {atlasTiers.map((tier) => <option value={tier.id}>{tier.name}</option>)}
-      </select>
-    </label>
-    <label>
-      <span>Compared with</span>
-      <select data-qa-from>
-        {SLOTS.map((slot) => <option value={slot.id} selected={slot.id === 'hafs'}>{slot.name} from {slot.reader.name}{slot.id === 'hafs' ? ' (printed)' : ''}</option>)}
-      </select>
-    </label>
-    <label class="qa-filter__check">
-      <input type="checkbox" data-qa-alone />
-      <span>Only forms no one else holds</span>
-    </label>
   </div>
+  <details class="qa-filter__more" data-qa-more-filters>
+    <summary>Filters <b data-qa-count hidden></b></summary>
+    <div class="qa-panel" data-qa-panel>
+      <label class="qa-field">
+        <span>Compare with</span>
+        <select data-qa-from>
+          {SLOTS.map((slot) => <option value={slot.id} selected={slot.id === 'hafs'}>{slot.name} from {slot.reader.name}{slot.id === 'hafs' ? ' (printed)' : ''}</option>)}
+        </select>
+      </label>
+      {words && (
+        <Fragment>
+          <label class="qa-field">
+            <span>Type of variant</span>
+            <select data-qa-type>{TYPE_FILTERS.map((filter) => <option value={filter.id}>{filter.name}</option>)}</select>
+          </label>
+          <label class="qa-field">
+            <span>Skeletal text (rasm)</span>
+            <select data-qa-rasm>{RASM_FILTERS.map((filter) => <option value={filter.id}>{filter.name}</option>)}</select>
+          </label>
+        </Fragment>
+      )}
+      <label class="qa-field">
+        <span>Tier</span>
+        <select data-qa-tier>
+          <option value="">All tiers</option>
+          {atlasTiers.map((tier) => <option value={tier.id}>{tier.name}</option>)}
+        </select>
+      </label>
+      {rules && (
+        <label class="qa-field">
+          <span>General rule</span>
+          <select data-qa-rule>
+            <option value="">Every rule</option>
+            {RULE_CHAPTERS.map((chapter) => (
+              <optgroup label={chapter.name}>
+                {chapter.rules.length > 1 && <option value={`chapter-${chapter.id}`} disabled={!chapter.rules.some((rule) => rules.has(rule.id))}>All: {chapter.name}</option>}
+                {chapter.rules.map((rule) => <option value={rule.id} disabled={!rules.has(rule.id)}>{rule.name}</option>)}
+              </optgroup>
+            ))}
+          </select>
+        </label>
+      )}
+      <label class="qa-check">
+        <input type="checkbox" data-qa-alone />
+        <span>Only forms no one else holds</span>
+      </label>
+      <button type="button" class="qa-reset" data-qa-reset hidden>Clear the filters</button>
+    </div>
+  </details>
 </form>

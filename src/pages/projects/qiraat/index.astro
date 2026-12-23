@@ -1,23 +1,28 @@
 ---
 /* The Qira'at Atlas's front page, in the plate language of its card on
-   /projects/: one word in both its forms on the paper card, the five centers
-   with their readers as the color key, the search over the whole Qur'an, every
-   surah shaded by how many of its words differ, then how the Atlas is read and
-   what it leaves out. */
+   /projects/: one word in both its forms on the paper card, a walkthrough of
+   one verse, the five centers with their readers as the color key, the search
+   over the whole Qur'an, every surah shaded by how many of its words differ,
+   then how the Atlas is read and what it covers. */
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import PlateHero from '../../../components/projects/PlateHero.astro';
 import CollationFigure from '../../../components/projects/CollationFigure.astro';
 import AtlasFilter from '../../../components/projects/qiraat/AtlasFilter.astro';
+import AtlasTour from '../../../components/projects/qiraat/AtlasTour.astro';
 import CollationKey from '../../../components/projects/qiraat/CollationKey.astro';
+import PlacePicker from '../../../components/projects/qiraat/PlacePicker.astro';
 import { READERS } from '../../../data/quran/qiraat-readers';
-import { atlasCenters, atlasSurahs, atlasTiers, atlasTotals, surahHref } from '../../../lib/qiraat-data';
+import { atlasCenters, atlasSurahs, atlasTiers, atlasTotals, closerCount, rasmCount, surahHref, typeCount } from '../../../lib/qiraat-data';
 import { collationPlate } from '../../../lib/project-plates';
+import { ruleTotals } from '../../../lib/qiraat-rules-data';
 import { plural } from '../../../lib/qiraat';
 import { OG } from '../../../lib/seo';
 import '../../../styles/home.css';
 import '../../../styles/plates.css';
 import '../../../styles/qiraat-collation.css';
+import '../../../styles/qiraat-apparatus.css';
 import '../../../styles/project-qiraat.css';
+import '../../../styles/qiraat-tour.css';
 
 const plate = collationPlate();
 const n = (value: number) => value.toLocaleString('en-US');
@@ -59,6 +64,16 @@ const LEVELS = [1, 2, 3, 4];
       <CollationFigure slot="figure" plate={plate} />
     </PlateHero>
 
+    <section id="how" class="pl-section" aria-labelledby="how-title">
+      <div class="pl-wrap">
+        <header class="pl-head reveal">
+          <p class="pl-eyebrow">How it works</p>
+          <h2 id="how-title" class="pl-heading">One verse, step by step.</h2>
+        </header>
+        <AtlasTour />
+      </div>
+    </section>
+
     <section id="centers" class="pl-section" aria-labelledby="centers-title">
       <div class="pl-wrap">
         <div class="pl-exhibit">
@@ -73,7 +88,7 @@ const LEVELS = [1, 2, 3, 4];
                 <h3 id={`center-${center.id}`}><span lang="ar" dir="rtl">{center.ar}</span>{center.name}</h3>
                 <ul>
                   {center.readers.map((reader) => (
-                    <li>
+                    <li data-tier={reader.tier}>
                       <p class="qa-center__name">
                         <a href={`/projects/qiraat/?reader=${reader.id}#inspect`} data-qa-pick={reader.id}>{reader.name}</a>
                         <span lang="ar" dir="rtl">{reader.ar}</span>
@@ -100,21 +115,15 @@ const LEVELS = [1, 2, 3, 4];
         <header class="pl-head reveal">
           <p class="pl-eyebrow">Compare</p>
           <h2 id="inspect-title" class="pl-heading">Who reads what, and where.</h2>
-          <p class="pl-lede">Choose a center, a reader or one transmitter to see every word where they differ from the printed text, or from any other transmitter.</p>
+          <p class="pl-lede">Choose a reader or one transmitter to see every word where they differ from the printed text. Under Filters you can compare them with any other transmitter, and separate differences in meaning, grammar, pronunciation and the letters themselves.</p>
         </header>
         <noscript><p class="qa-plain">This comparison needs JavaScript. Every surah below lists all of its readings without it.</p></noscript>
-        <AtlasFilter>
-          <label>
-            <span>Surah or verse</span>
-            <input type="text" placeholder="All, or 2:125, al-Kahf" autocomplete="off" spellcheck="false" list="qa-surah-names" data-qa-place />
-          </label>
-        </AtlasFilter>
-        <datalist id="qa-surah-names">{atlasSurahs.filter((surah) => surah.words).map((surah) => <option value={surah.latin}></option>)}</datalist>
+        <AtlasFilter><PlacePicker /></AtlasFilter>
 
-        <div class="pl-sheet qa-sheet" data-js-only hidden>
+        <div class="pl-sheet qa-sheet qa-found" data-js-only hidden>
           <div class="qa-sheet__top">
             <p class="qa-status" role="status" data-qa-status>Loading the readings.</p>
-            <button type="button" class="qa-reset" data-qa-reset hidden>Clear the filter</button>
+            <button type="button" class="qa-reset" data-qa-reset hidden>Clear the filters</button>
           </div>
           <div class="qa-spread" data-qa-spread hidden>
             <div class="qa-spread__bars" aria-hidden="true">
@@ -123,10 +132,10 @@ const LEVELS = [1, 2, 3, 4];
             <p><span>Surah 1</span><span data-qa-peak></span><span>114</span></p>
           </div>
           <CollationKey />
-          <ol class="qa-results" data-qa-results></ol>
-          <div class="qa-empty" data-qa-empty hidden><p><b>No word matches.</b> Try another transmitter to compare with, or widen the tier.</p></div>
-          <button type="button" class="pl-btn pl-btn--ghost qa-more" data-qa-more hidden>Show more</button>
+          <p class="qa-text" data-qa-empty hidden><b>No word matches.</b> Try another transmitter to compare with, or widen the tier.</p>
         </div>
+        <ol class="qa-cards" data-qa-results></ol>
+        <button type="button" class="pl-btn pl-btn--ghost qa-more" data-qa-more hidden>Show more</button>
       </div>
     </section>
 
@@ -136,26 +145,18 @@ const LEVELS = [1, 2, 3, 4];
           <header class="pl-head reveal">
             <p class="pl-eyebrow">Contents</p>
             <h2 id="surahs-title" class="pl-heading">Read by surah.</h2>
-            <p class="pl-lede">Each surah opens on the verses in which the readings differ. {plural(without, 'surah')} have no recorded difference and are not linked.</p>
+            <p class="pl-lede">Each surah opens on the verses in which the words differ, and can be turned to the general rules of recitation. In {without} short surahs the words are the same for all ten, and only the rules divide them.</p>
           </header>
           <div class="pl-sheet qa-index">
             <p class="qa-index__legend"><span>Fewer words differ</span>{LEVELS.map((level) => <i data-level={level}></i>)}<span>More</span></p>
             <ol>
               {atlasSurahs.map((surah) => (
                 <li>
-                  {surah.words ? (
-                    <a href={surahHref(surah.n)} data-level={surah.level}>
-                      <span class="qa-index__n">{surah.n}</span>
-                      <span class="qa-index__name">{surah.latin}<small>{plural(surah.words, 'word')}</small></span>
-                      <span class="qa-index__ar" lang="ar" dir="rtl">{surah.ar}</span>
-                    </a>
-                  ) : (
-                    <div>
-                      <span class="qa-index__n">{surah.n}</span>
-                      <span class="qa-index__name">{surah.latin}<small>No difference</small></span>
-                      <span class="qa-index__ar" lang="ar" dir="rtl">{surah.ar}</span>
-                    </div>
-                  )}
+                  <a href={surahHref(surah.n)} data-level={surah.level}>
+                    <span class="qa-index__n">{surah.n}</span>
+                    <span class="qa-index__name">{surah.latin}<small>{surah.words ? plural(surah.words, 'word') : 'General rules only'}</small></span>
+                    <span class="qa-index__ar" lang="ar" dir="rtl">{surah.ar}</span>
+                  </a>
                 </li>
               ))}
             </ol>
@@ -172,10 +173,44 @@ const LEVELS = [1, 2, 3, 4];
         </header>
         <dl class="pl-sheet qa-method">
           <div>
+            <dt>The verse</dt>
+            <dd>
+              <p>Every verse has a box of its own. The Arabic is at the top, with the words that differ marked, and the translation is under it. Each word then has a line for every form: the form in Arabic and in Latin letters, the strip, what it says in English, and its readers under their cities. The form Ḥafṣ reads is labeled “Printed text.”</p>
+              <p>When you choose a reader on a surah’s page, the verse is set in that reading. The words that change take the color of the reader’s city, and a dotted line marks a word on which the two transmitters are divided.</p>
+            </dd>
+          </div>
+          <div>
             <dt>The strip</dt>
             <dd>
-              <p>Every form has a strip of twenty cells, one for each transmitter, always in the same order. Reading two strips together shows where the ten divide.</p>
+              <p>Every form has a strip of twenty cells, one for each transmitter, always in the same order and in the colors of the five cities. Reading two strips together shows where the ten divide.</p>
               <CollationKey />
+            </dd>
+          </div>
+          <div>
+            <dt>The English</dt>
+            <dd>
+              <p>The verses are in Rashad Khalifa’s translation, which follows the printed text. Each form takes its wording from the same translation, and the highlighted words are what the form changes. The rest of the line is the same for every form of the word.</p>
+              <p>In {n(closerCount)} words the translation is too free to show what separates the forms. There the line is closer to the Arabic, and a note says so. At 18:86, for example, the translation has “a vast ocean,” where the forms are a muddy spring and a hot one. The translation does not have 9:128 and 9:129, so the one word that differs there is in the Atlas’s own English.</p>
+              <p>Where the forms differ only in sound, the word is marked “Pronunciation only.” Where they differ in grammar that English does not show, a note says how.</p>
+            </dd>
+          </div>
+          <div>
+            <dt>Types of variant</dt>
+            <dd>
+              <ul class="qa-method__tiers">
+                <li><b>Meaning</b> The form changes the English, from a different word to a different speaker or person addressed. <span>{plural(typeCount('meaning'), 'word')}</span></li>
+                <li><b>Grammar or word form</b> The English stays the same, but the gender, number, case or verb ending differs, or the word follows another pattern. <span>{plural(typeCount('form'), 'word')}</span></li>
+                <li><b>Pronunciation only</b> The same word in the same grammatical form, with a different vowel, a softened hamza or a letter merged into the next. <span>{plural(typeCount('sound'), 'word')}</span></li>
+              </ul>
+              <p>A word is filed once, under the most that any of its forms changes. When you choose a reader, the filter looks only at how that reader’s form differs from the one it is compared with.</p>
+            </dd>
+          </div>
+          <div>
+            <dt>The skeletal text</dt>
+            <dd>
+              <p>The <i>rasm</i> is the text in its letters alone, without dots, vowels or hamza. Most differences leave it as it is. The filter keeps the {n(rasmCount('any'))} words in which it changes. In {n(rasmCount('codices'))} of them the early codices of the five centers are reported to differ among themselves. In the other {n(rasmCount('any') - rasmCount('codices'))} the codices agree, and one form sounds a letter they do not have or leaves out one they do.</p>
+              <p>A further {n(rasmCount('yaa'))} words differ only in a final yāʾ, which some readers sound and others drop. They have a choice of their own. An alif that is sounded but not written is a habit of the early spelling and is not counted, unless the sources below record a difference over it.</p>
+              <p>What the codices have is taken from al-Dānī (d. 444 AH), <cite>al-Muqniʿ fī rasm maṣāḥif al-amṣār</cite>, Abū Dāwūd (d. 496 AH), <cite>Mukhtaṣar al-tabyīn li-hijāʾ al-tanzīl</cite>, and al-Nashr. Each word gives the page when its source is opened.</p>
             </dd>
           </div>
           <div>
@@ -188,13 +223,25 @@ const LEVELS = [1, 2, 3, 4];
           </div>
           <div>
             <dt>What is included</dt>
-            <dd><p>Differences in the wording of particular verses, which the tradition calls <i>farsh al-ḥurūf</i>, with the yāʾs of the first person and the dropped yāʾs that al-Nashr lists at the end of each surah. General rules of recitation, such as how a reader lengthens vowels, softens the hamza or inclines an alif, apply throughout the Qur’an and are not listed word by word.</p></dd>
+            <dd>
+              <p>Differences in the wording of particular verses, which the tradition calls <i>farsh al-ḥurūf</i>, with the yāʾs of the first person and the dropped yāʾs that al-Nashr lists at the end of each surah. A word that recurs, such as <i>buyūt</i> or <i>nabī</i>, is listed at every verse where its forms differ.</p>
+              <p>The words that al-Nashr settles one by one in its opening chapters are listed too. Some are read as a statement or as a question. In others the difference is the vowel between two words, the pronoun at the end of a verb, or al-Bazzī’s doubled tāʾ.</p>
+            </dd>
+          </div>
+          <div>
+            <dt>The general rules</dt>
+            <dd>
+              <p>Some differences run through the whole Qur’an: how a reader lengthens a vowel, softens or drops a hamza, merges one letter into the next, inclines an alif or stops on a word. The tradition calls these <i>uṣūl</i>. They change the sound and not the meaning. The Atlas has {ruleTotals.rules} of them, in {n(ruleTotals.places)} places. <a href="/projects/qiraat/rules/">Each rule is explained with its readers</a>, and every surah lists the places under their verses.</p>
+              <p>The places are worked out from what al-Nashr says of each rule, letter by letter, in the text each transmitter reads. Where the King Fahd Complex prints a reading, in the transmissions of Qālūn, Warsh, al-Bazzī, al-Dūrī and al-Sūsī, Shuʿba and Ḥafṣ, the rules its spelling shows were compared with it. The rest are on al-Nashr’s word alone, such as the light rāʾ, the nasal sound of the nūn and how a reader stops.</p>
+              <p>These places are counted apart from the {n(atlasTotals.words)} words. On a surah’s page you can switch between the words, the general rules and both. The rules of a verse are in one table under it, the filters cover them too, and one rule can be followed through the surah. A few of these places are among the words too, as examples, such as 1:7 and 2:29.</p>
+            </dd>
           </div>
           <div>
             <dt>The source</dt>
             <dd>
-              <p>Ibn al-Jazarī (d. 833 AH), <cite>al-Nashr fī al-qirāʾāt al-ʿashr</cite>. Every word cites two editions: al-Jakanī (King Fahd Qurʾān Printing Complex, 2014) and al-Ḍabbāʿ, with a link to the passage at Shamela. The Arabic of al-Nashr is quoted only where it matches the electronic text word for word.</p>
-              <p>The transliterations and glosses are editorial. The verse text is the <a href="https://tanzil.net" target="_blank" rel="noopener noreferrer">Tanzil Project’s</a>, under CC BY 3.0.</p>
+              <p>Ibn al-Jazarī (d. 833 AH), <cite>al-Nashr fī al-qirāʾāt al-ʿashr</cite>. Words are cited from two editions, al-Jakanī (King Fahd Qurʾān Printing Complex, 2014) and al-Ḍabbāʿ, with a link to the passage at Shamela. Most of the words from its opening chapters cite al-Ḍabbāʿ alone. The Arabic of al-Nashr is quoted only where it matches the electronic text word for word.</p>
+              <p>On a surah’s page each word has its source on one line. It opens on the Arabic of the passage, the routes behind a form where the names alone do not say everything, and the link.</p>
+              <p>The transliterations are editorial, and so is the English wherever a form departs from the translation. The translation is Rashad Khalifa’s <cite>Quran: The Final Testament</cite>. The Arabic verse text is the <a href="https://tanzil.net" target="_blank" rel="noopener noreferrer">Tanzil Project’s</a>, under CC BY 3.0.</p>
             </dd>
           </div>
           <div>
@@ -226,6 +273,8 @@ const LEVELS = [1, 2, 3, 4];
 <script>
   import { initHomeMotion } from '../../../lib/home-motion';
   import { initInspect } from '../../../lib/qiraat-inspect';
+  import { initTour } from '../../../lib/qiraat-tour';
   initHomeMotion(document);
   initInspect(document);
+  initTour(document);
 </script>

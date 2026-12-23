@@ -1,27 +1,29 @@
 ---
 /* One word of a verse with every form recorded for it: the form in Arabic and
-   in letters, its collation strip and who holds it, then the notes and where
-   al-Nashr has it. The page script reads data-who, data-tier and data-outside
-   from each form to filter (qiraat-page.ts). */
+   in letters, its collation strip, what it says in English and who holds it,
+   then the notes and where al-Nashr has it. The page script reads data-who,
+   data-tier and data-outside from each form, and data-says, data-same,
+   data-rasm and data-spelling from the word, to filter (qiraat-words-page.ts). */
 import Collation from './Collation.astro';
 import Holders from './Holders.astro';
-import type { VariantWord } from '../../../lib/qiraat';
+import ReadingEnglish from './ReadingEnglish.astro';
+import WordSource from './WordSource.astro';
+import type { AtlasWord } from '../../../lib/qiraat-data';
+import { APART_NOTE, followsVerse } from '../../../lib/qiraat-english';
+import { rasmNote } from '../../../lib/qiraat-rasm';
 
 interface Props {
   id: string;
-  word: VariantWord;
+  word: AtlasWord;
+  /** The translation of the verse, where there is one. */
+  verse?: string;
 }
 
-const { id, word } = Astro.props;
-const SHAMELA = 'https://shamela.ws/book/22642/';
-
-/* Readings of one word mostly share a passage: each is cited once. */
-const passages = [...new Map(word.readings.map((reading) => [`${reading.cite.page}|${reading.cite.j}`, reading.cite])).values()];
-const quotes = [...new Set(word.readings.flatMap((reading) => (reading.quote ? [reading.quote] : [])))];
-const pages = (value: string) => value.replace(':', ', p. ').replace(/p\. (?=.*–)/, 'pp. ');
+const { id, word, verse } = Astro.props;
+const apart = verse && !followsVerse(word.english.en, word.printed, verse);
 ---
 
-<li class="qa-word" id={id} data-word data-printed={word.printed} data-noted={word.note ? '' : undefined}>
+<li class="qa-word" id={id} data-word data-printed={word.printed} data-noted={word.note ? '' : undefined} data-says={word.sense.says} data-same={word.sense.same} data-rasm={word.rasm?.kind} data-spelling={word.rasm?.spelling}>
   <ul class="qa-forms">
     {word.readings.map((reading, i) => (
       <li class="qa-form" data-form data-who={reading.who} data-tier={reading.tier} data-outside={reading.outside?.join(' ')}>
@@ -32,29 +34,20 @@ const pages = (value: string) => value.replace(':', ', p. ').replace(/p\. (?=.*�
           {reading.tier === 'isolated' && <span class="qa-form__tag">Isolated report</span>}
         </p>
         <Collation who={reading.who} />
-        <p class="qa-form__who">
+        <div class="qa-form__held">
+          <p class="qa-form__says"><ReadingEnglish en={word.english.en} form={i} /></p>
           <Holders reading={reading} />
-          {reading.note && <span class="qa-form__note">{reading.note}</span>}
-        </p>
+          {reading.note && <p class="qa-form__note">{reading.note}</p>}
+        </div>
       </li>
     ))}
   </ul>
-  {word.note && <p class="qa-word__note">{word.note}</p>}
-  <details class="qa-source">
-    <summary>Attribution and source</summary>
-    <div class="qa-source__body">
-      <dl>
-        {word.readings.map((reading) => (
-          <div><dt lang="ar" dir="rtl">{reading.form}</dt><dd>{reading.by}.</dd></div>
-        ))}
-      </dl>
-      {quotes.map((quote) => <blockquote lang="ar" dir="rtl">{quote}</blockquote>)}
-      {passages.map((cite) => (
-        <p class="qa-source__cite">
-          Ibn al-Jazarī, <cite>al-Nashr</cite>, ed. al-Jakanī, vol. {pages(cite.j)}; ed. al-Ḍabbāʿ, vol. {pages(cite.d)}.{' '}
-          <a href={`${SHAMELA}${cite.page}`} target="_blank" rel="noopener noreferrer">Read the passage at Shamela</a>
-        </p>
-      ))}
-    </div>
-  </details>
+  <div class="qa-word__foot">
+    {word.english.sound && <p class="qa-word__note qa-word__note--sound">Pronunciation only</p>}
+    {apart && <p class="qa-word__note">{APART_NOTE}</p>}
+    {word.english.note && <p class="qa-word__note">{word.english.note}</p>}
+    {word.note && <p class="qa-word__note">{word.note}</p>}
+    {word.rasm && <p class="qa-word__note"><b>Skeletal text</b> {rasmNote(word.rasm)}</p>}
+    <WordSource word={word} />
+  </div>
 </li>

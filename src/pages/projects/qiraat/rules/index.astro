@@ -1,0 +1,143 @@
+---
+/* The general rules of recitation: what each one is, how the ten readers divide
+   over it, how often it applies and where al-Nashr has it. A chapter to a box.
+   The places themselves are on the surah pages: each rule has a menu of the
+   surahs it is found in, which opens the surah on that rule
+   (qiraat-rulebook-page.ts). */
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+import CollationKey from '../../../../components/projects/qiraat/CollationKey.astro';
+import RuleWays from '../../../../components/projects/qiraat/RuleWays.astro';
+import { RULES_WITHOUT_PLACES } from '../../../../data/quran/qiraat-rule-texts';
+import { plural } from '../../../../lib/qiraat';
+import { atlasSurahs, surahHref } from '../../../../lib/qiraat-data';
+import { readCite } from '../../../../lib/qiraat-rules';
+import { ruleChapters, ruleTotals, type RuleDivision } from '../../../../lib/qiraat-rules-data';
+import { OG } from '../../../../lib/seo';
+import '../../../../styles/home.css';
+import '../../../../styles/plates.css';
+import '../../../../styles/qiraat-collation.css';
+import '../../../../styles/qiraat-apparatus.css';
+import '../../../../styles/qiraat-reader.css';
+
+const SHAMELA = 'https://shamela.ws/book/22642/';
+const refHref = (ref: string): string => {
+  const [surah, verse] = ref.split(':').map(Number);
+  return surahHref(surah, verse);
+};
+const noteOf = (rule: { notes?: Record<string, string> }, division: RuleDivision): string => (division.note && rule.notes?.[division.note]) || '';
+---
+
+<BaseLayout
+  image={OG.qiraat}
+  title="The general rules of recitation | Qira’at Atlas | HadithCritic"
+  description={`${ruleTotals.rules} general rules of recitation over which the ten readers of the Qur’an divide, each explained with its readers, its source in al-Nashr and the number of places it applies.`}
+>
+  <div class="home pl-page qa-page" data-plate="qiraat">
+    <header class="pl-hero qa-top" aria-labelledby="qa-title">
+      <div class="qa-top__inner">
+        <div>
+          <p class="pl-hero__kicker"><a href="/projects/qiraat/">Qira’at Atlas</a></p>
+          <h1 id="qa-title" class="pl-hero__title">The general rules</h1>
+          <p class="qa-top__sub">{ruleTotals.rules} rules of recitation over which the ten readers divide, in {plural(ruleTotals.places, 'place')}. They change how a word sounds and not what it means.</p>
+        </div>
+        <p class="qa-top__ar" lang="ar" dir="rtl" aria-hidden="true">الأصول</p>
+      </div>
+    </header>
+
+    <div class="qa-bar">
+      <div class="pl-wrap">
+        <form class="qa-filter qa-filter--bar" data-qa-rulebar hidden aria-label="Rules">
+          <label class="qa-field qa-field--rule">
+            <span>Rule</span>
+            <select data-qa-rule-jump>
+              <option value="">Go to a rule</option>
+              {ruleChapters.map((chapter) => (
+                <optgroup label={chapter.name}>{chapter.rules.map((rule) => <option value={rule.id}>{rule.name}</option>)}</optgroup>
+              ))}
+              <optgroup label="Rules for every reader">{RULES_WITHOUT_PLACES.map((rule) => <option value={rule.id}>{rule.name}</option>)}</optgroup>
+            </select>
+          </label>
+        </form>
+      </div>
+    </div>
+
+    <div class="pl-wrap qa-read" data-qa-rulebook data-src="/projects/qiraat/data/rule-places.json" data-surahs={JSON.stringify(atlasSurahs.map((surah) => surah.latin))}>
+      <div class="pl-sheet qa-sheet qa-intro">
+        <nav aria-label="Chapters">
+          <ul class="qa-contents">
+            {ruleChapters.map((chapter) => <li><a href={`#chapter-${chapter.id}`}>{chapter.name}</a></li>)}
+            <li><a href="#chapter-all-alike">Rules for every reader</a></li>
+          </ul>
+        </nav>
+        <p class="qa-text">Each rule shows how the readers divide over most of its places. A reader named in none of the ways has another word there, one the rule does not touch.</p>
+        <CollationKey />
+      </div>
+
+      <div class="qa-cards">
+        {ruleChapters.map((chapter) => (
+          <section class="pl-sheet qa-sheet qa-chapter" id={`chapter-${chapter.id}`} aria-labelledby={`chapter-${chapter.id}-title`}>
+            <header>
+              <h2 id={`chapter-${chapter.id}-title`}>{chapter.name} <span lang="ar" dir="rtl">{chapter.ar}</span></h2>
+              <p>{chapter.text}</p>
+            </header>
+            {chapter.rules.map((rule) => {
+              const [main, ...others] = rule.divisions;
+              return (
+                <article class="qa-entry" id={rule.id} aria-labelledby={`${rule.id}-title`}>
+                  <h3 id={`${rule.id}-title`}>{rule.name} <span lang="ar" dir="rtl">{rule.ar}</span></h3>
+                  <p>{rule.text}</p>
+                  <RuleWays rule={rule} division={main} />
+                  {noteOf(rule, main) && <p class="qa-entry__note">{noteOf(rule, main)}</p>}
+                  <p class="qa-entry__facts">
+                    {rule.when === 'stop' && <span class="qa-form__tag">When stopping</span>}
+                    <span>{plural(rule.places, 'place')} in {plural(rule.verses, 'verse')}</span>
+                    {readCite(rule.cite).map((cite) => <a href={`${SHAMELA}${cite.page}`} target="_blank" rel="noopener noreferrer">al-Nashr, {cite.text}</a>)}
+                  </p>
+                  <label class="qa-find" hidden data-qa-find={rule.id}>See every place in <select><option value="">Choose a surah</option></select></label>
+                  {others.length > 0 && (
+                    <details class="qa-source">
+                      <summary>{others.length === 1 ? 'One other way the readers divide' : `${others.length} other ways the readers divide`}</summary>
+                      <ol class="qa-divisions">
+                        {others.map((division) => (
+                          <li>
+                            <p class="qa-entry__refs">{division.refs ? division.refs.map((ref) => <Fragment><a href={refHref(ref)}>{ref}</a>{' '}</Fragment>) : plural(division.places, 'place')}</p>
+                            <RuleWays rule={rule} division={division} />
+                            {noteOf(rule, division) && <p class="qa-entry__note">{noteOf(rule, division)}</p>}
+                          </li>
+                        ))}
+                      </ol>
+                    </details>
+                  )}
+                </article>
+              );
+            })}
+          </section>
+        ))}
+
+        <section class="pl-sheet qa-sheet qa-chapter" id="chapter-all-alike" aria-labelledby="chapter-all-alike-title">
+          <header>
+            <h2 id="chapter-all-alike-title">Rules for every reader</h2>
+            <p>Al-Nashr treats these for all ten alike, or leaves them to the reciter. They have no places to list.</p>
+          </header>
+          {RULES_WITHOUT_PLACES.map((rule) => (
+            <article class="qa-entry" id={rule.id} aria-labelledby={`${rule.id}-title`}>
+              <h3 id={`${rule.id}-title`}>{rule.name} <span lang="ar" dir="rtl">{rule.ar}</span></h3>
+              <p>{rule.text}</p>
+              <p class="qa-entry__facts">{readCite(rule.cite).map((cite) => <a href={`${SHAMELA}${cite.page}`} target="_blank" rel="noopener noreferrer">al-Nashr, {cite.text}</a>)}</p>
+            </article>
+          ))}
+        </section>
+      </div>
+
+      <p class="qa-colophon">
+        From Ibn al-Jazarī, <cite>al-Nashr fī al-qirāʾāt al-ʿashr</cite>, ed. al-Ḍabbāʿ. The wording is the Atlas’s own.
+        Counts of a long vowel are the measure teachers use today. <a href="/projects/qiraat/#method">How the places were found</a>.
+      </p>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  import { initRulebook } from '../../../../lib/qiraat-rulebook-page';
+  initRulebook(document);
+</script>

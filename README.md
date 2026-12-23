@@ -20,7 +20,7 @@ The articles under `/blogs/` are written in MDX, with isnad diagrams and other f
 | :-- | :-- | :-- |
 | **Hadith Corpus** | `/projects/hadith/` | 46 early collections in facing Arabic and English, with chains and source references. No authenticity grades are stored or shown. |
 | **Tafsīr** | `/projects/tafsir/` | Four commentaries: Mujāhid, Sufyān al-Thawrī, al-Ṭabarī and al-Zamakhsharī. Al-Thawrī is read as a book, a surah to a page in the order of the manuscript; the others are read verse by verse. |
-| **Qira'at Atlas** | `/projects/qiraat/` | The ten canonical readings compared word by word, colored by regional school, with filters for surah, school, tier, reader and transmitter. |
+| **Qira'at Atlas** | `/projects/qiraat/` | The ten canonical readings compared word by word, colored by regional school, with the English of every form. Menus go to a surah and a verse. Filters narrow the words by reader, transmitter, school, tier, type of variant (meaning, grammar or word form, pronunciation) and skeletal text (rasm), and the places of the general rules of recitation by rule. A walkthrough on the front page shows the filters at work on one verse, and the rules are explained at `/projects/qiraat/rules/`. |
 | **History (Tārīkh)** | `/projects/history/` | Early Arabic histories in English, each with its own book page and reader. Eight of nine are open. |
 | **ICMA Register** | `/projects/icma/` | The isnād-cum-matn studies on the site: the tradition each one traces, its common link and its date. |
 
@@ -78,6 +78,11 @@ The articles under `/blogs/` are written in MDX, with isnad diagrams and other f
 | Tafsīr, verse by verse | `src/data/tafsir/pages/`, `src/data/tafsir/tabari/` | `scripts/tafsir/` |
 | Tafsīr al-Thawrī | `src/data/tafsir/commentaries/thawri.json` | `scripts/tafsir/build-tafsir-thawri.mjs` |
 | Qira'at | `src/data/quran/qiraat/`, one file for each surah with a difference | `npm run build:qiraat` |
+| Words the source catalogs of the Qira'at leave out | `scripts/quran/lib/qiraat-supplement.json`, with the forms, readers and page of each, read into `src/data/quran/qiraat/` by the build | edited by hand |
+| English of the Qira'at | `src/data/quran/qiraat-english/`, one sentence for each word in the wording of the verse translation, with a slot where its forms differ | edited by hand |
+| Skeletal text of the Qira'at | `src/data/quran/qiraat-rasm.json`, the words whose forms differ in the rasm, with what the early codices have | edited by hand |
+| General rules of recitation, in words | `src/data/quran/qiraat-rule-texts.ts`, what each rule is, what its ways are called and its pages in al-Nashr | edited by hand |
+| General rules of recitation, by verse | `src/data/quran/qiraat-rules/`, every place a rule divides the readers, one file for each surah, and `src/data/quran/qiraat-rules.json`, the totals | `npm run build:qiraat-rules`, from the rules in `scripts/quran/lib/rules/` |
 | Histories | `src/data/history/readers/` | `scripts/history/` |
 | ICMA studies and the scholarship atlas | `src/data/research/` | edited by hand |
 | Resources, project links, policy text | `src/data/site/` | edited by hand |
@@ -136,6 +141,7 @@ The site runs locally with no secrets. These are read when present. Both files a
 | `npm run test:e2e` | Playwright suite, against a built site |
 | `npm run build:og` | Redraw the social cards |
 | `npm run build:qiraat -- <catalog folder> <al-Nashr JSON>` | Rebuild the Qira'at Atlas data |
+| `npm run build:qiraat-rules -- <catalog folder>` | Rebuild the places of the general rules, after `build:qiraat` |
 | `npm run build:tafsir -- <source.json>` | Rebuild the al-Ṭabarī data |
 | `npm run sync:youtube` | Refresh video titles, lengths and view counts |
 

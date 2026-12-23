@@ -1,0 +1,215 @@
+---
+/* How the Atlas works, step by step on one verse. The window beside the steps is
+   built from the Atlas's own parts and its data for that verse, and what each
+   filter keeps is worked out here by the filter itself, so the window changes
+   with them and no picture is loaded. qiraat-tour.css shows the state of the
+   step the script is on. Without script the window shows the whole verse and
+   the steps are a plain list. The window repeats what the steps say, so it is
+   hidden from screen readers. */
+import CenterAxis from './CenterAxis.astro';
+import Collation from './Collation.astro';
+import Holders from './Holders.astro';
+import ReadingEnglish from './ReadingEnglish.astro';
+import quranVerses from '../../../data/quran/quran-verses.json';
+import { SLOTS } from '../../../data/quran/qiraat-readers';
+import { describeMatches, describeRules, EVERYTHING, formHeldBy, matchWord, plural, versePieces, type Query } from '../../../lib/qiraat';
+import { atlasSurahs, atlasTiers, surahHref, variantsOf } from '../../../lib/qiraat-data';
+import { TYPE_FILTERS } from '../../../lib/qiraat-english';
+import { RASM_FILTERS, rasmNote } from '../../../lib/qiraat-rasm';
+import { printedWay, readersOfWay } from '../../../lib/qiraat-rules';
+import { surahRules } from '../../../lib/qiraat-rules-data';
+
+/* Two words side by side: one said and spelled in two ways, one that changes the
+   meaning and is read so by one of the Three alone. */
+const SURAH = 15;
+const VERSE = 41;
+/** The transmitter who is followed: one who has both words differently from the printed text. */
+const FOLLOWED = 'ruways';
+
+const surah = atlasSurahs[SURAH - 1];
+const verses = variantsOf(SURAH).verses;
+const verse = verses.find((entry) => entry.v === VERSE);
+const slot = SLOTS.findIndex((entry) => entry.id === FOLLOWED);
+const { reader } = SLOTS[slot];
+const { rules, sets, verses: rulesOf } = surahRules(SURAH);
+const groups = rulesOf[VERSE] ?? [];
+if (!verse || !groups.length) throw new Error(`Qira'at tour: ${SURAH}:${VERSE} has no words or no general rules.`);
+
+const translation = (quranVerses as Record<string, { en: string }>)[`${SURAH}:${VERSE}`].en;
+const counted = (v: number): string => {
+  const words = verses.find((entry) => entry.v === v)?.words.length ?? 0;
+  return `Verse ${v}${words ? ` · ${plural(words, 'word')}` : ''}`;
+};
+const nameOf = (filters: ReadonlyArray<{ id: string; name: string }>, id: string): string => filters.find((filter) => filter.id === id)?.name ?? '';
+const ask = (query: Partial<Query>): Query => ({ ...EVERYTHING, ...query });
+
+/* How long each step stays, in seconds, is read by the bar that fills beside it. */
+const STEPS: Array<{ title: string; text: string; stay: number; query?: Query }> = [
+  { title: 'Choose a verse', text: 'Pick a surah and a verse. The words the ten read differently are marked.', stay: 5 },
+  { title: 'Compare the forms', text: 'Each form has its own line, with what it changes in the English highlighted.', stay: 5 },
+  { title: 'See who reads it', text: 'Each cell is one of the twenty transmitters, colored by city. A filled cell holds the form.', stay: 5.5 },
+  { title: 'Follow one reader', text: 'Choose a reader or transmitter, and the verse changes to that reading.', stay: 6, query: ask({ who: FOLLOWED }) },
+  { title: 'Filter by type', text: 'Keep the words that differ in meaning, in grammar or only in pronunciation.', stay: 6, query: ask({ type: 'meaning' }) },
+  { title: 'Filter by skeletal text', text: 'Keep the words whose bare letters, without dots or vowels, differ (the rasm).', stay: 6, query: ask({ rasm: 'any' }) },
+  { title: 'Filter by tier', text: 'Keep the forms held among the Seven, or those only the Three hold.', stay: 6, query: ask({ tier: 'ten' }) },
+  { title: 'Turn to the general rules', text: 'See the rules of recitation that divide the readers in the same verse.', stay: 6.5 },
+];
+
+/* The steps at which a word is kept, and at which each of its forms is the one asked for. */
+const words = verse.words.map((word) => {
+  const answers = STEPS.map(({ query }) => (query ? matchWord(word, query) : []));
+  const printed = word.readings[word.printed];
+  const held = formHeldBy(word, [slot]);
+  return {
+    ...word,
+    held: held === null ? printed : word.readings[held],
+    lost: answers.flatMap((hits, i) => (hits ? [] : [i + 1])).join(' ') || undefined,
+    hits: word.readings.map((_, form) => answers.flatMap((hits, i) => (hits?.includes(form) ? [i + 1] : [])).join(' ') || undefined),
+    page: printed.cite.d.replace(':', ', p. ').replace(/p\. (?=.*–)/, 'pp. '),
+  };
+});
+const kept = STEPS.map(({ query }) => (query ? verse.words.filter((word) => matchWord(word, query)).length : words.length));
+if (STEPS.some(({ query }, i) => query && (query.who ? !kept[i] : !kept[i] || kept[i] === words.length))) {
+  throw new Error(`Qira'at tour: a filter no longer changes ${SURAH}:${VERSE}. Choose another verse.`);
+}
+
+/* What the Atlas says it shows at each step, each sentence once. */
+const sentences = STEPS.map(({ query }, i) =>
+  (i === STEPS.length - 1 ? describeRules(EVERYTHING, groups.length, 1) : describeMatches(query ?? EVERYTHING, kept[i], 1, '')));
+const said = [...new Set(sentences)].map((text) => ({ text, at: sentences.flatMap((sentence, i) => (sentence === text ? [i + 1] : [])).join(' ') }));
+const PANEL = [
+  { name: 'Compare with', was: 'Ḥafṣ from ʿĀṣim (printed)' },
+  { name: 'Type of variant', was: nameOf(TYPE_FILTERS, ''), now: nameOf(TYPE_FILTERS, 'meaning'), step: 5 },
+  { name: 'Skeletal text (rasm)', was: nameOf(RASM_FILTERS, ''), now: nameOf(RASM_FILTERS, 'any'), step: 6 },
+  { name: 'Tier', was: 'All tiers', now: nameOf(atlasTiers, 'ten'), step: 7 },
+];
+const table = groups.map(([set, printedWords, forms]) => {
+  const [id, , ways] = sets[set];
+  const everyone = ways.map(([, who]) => who);
+  const printed = printedWay(ways);
+  return {
+    name: rules[id].name,
+    printed: { words: printedWords, name: rules[id].ways[ways[printed][0]] },
+    others: ways.flatMap(([way, who], i) => (i === printed ? [] : [{ words: forms[i].length ? forms[i] : [], name: rules[id].ways[way], who: readersOfWay(who, everyone) }])),
+  };
+});
+---
+
+<div class="qa-tour" data-qa-tour>
+  <ol class="qa-tour__steps">
+    {STEPS.map((step, i) => (
+      <li style={`--stay:${step.stay}s`}>
+        <button type="button" data-qa-tour-step={i + 1}>
+          <span class="qa-tour__bar" aria-hidden="true"><i></i></span>
+          <span class="qa-tour__n" aria-hidden="true">{i + 1}</span>
+          <b>{step.title}</b>
+        </button>
+        <p>{step.text}</p>
+      </li>
+    ))}
+  </ol>
+  <div class="qa-tour__foot">
+    <div class="qa-tour__controls" data-qa-tour-controls hidden>
+      <button type="button" class="qa-tour__play" data-qa-tour-play>Pause</button>
+      <label class="qa-tour__speed">
+        <span>Speed</span>
+        <input type="range" min="0.5" max="2" step="0.25" value="1" data-qa-tour-speed />
+        <output data-qa-tour-rate>1×</output>
+      </label>
+    </div>
+    <a href={surahHref(SURAH, VERSE)}>Open {SURAH}:{VERSE} in the Atlas</a>
+  </div>
+
+  <div class="qa-tour__window" data-qa-tour-window aria-hidden="true">
+    <div class="qa-tour__top">
+      <span class="qa-tour__field"><span>{surah.n}. {surah.latin}</span></span>
+      <span class="qa-tour__field qa-tour__field--verse">
+        <span class="qa-tour__was">Go to verse</span><span class="qa-tour__now">{counted(VERSE)}</span>
+        <span class="qa-tour__menu">
+          {[-2, -1, 0, 1, 2].map((step) => VERSE + step).map((v) => <span class:list={[v === VERSE && 'is-picked']}>{counted(v)}</span>)}
+        </span>
+      </span>
+      <span class="qa-tour__switch"><span>Words</span><span class="is-picked">General rules</span><span>Both</span></span>
+      <span class="qa-tour__field qa-tour__field--reader">
+        <span class="qa-tour__was">Every reader</span><span class="qa-tour__now">{SLOTS[slot].name} from {reader.name}</span>
+        <span class="qa-tour__menu">
+          <span>Every reader</span>
+          <span>{reader.name}</span>
+          {reader.transmitters.map((transmitter) => <span class:list={[transmitter.id === FOLLOWED && 'is-picked']}>{transmitter.name} from {reader.name}</span>)}
+        </span>
+      </span>
+      <span class="qa-tour__field qa-tour__field--filters"><span>Filters <b>1</b></span></span>
+      <div class="qa-tour__panel">
+        {PANEL.map((field) => (
+          <p data-at={field.step}>
+            {field.name}
+            <span class="qa-tour__field">
+              <span class="qa-tour__was">{field.was}</span>{field.now && <span class="qa-tour__now">{field.now}</span>}
+            </span>
+          </p>
+        ))}
+      </div>
+    </div>
+
+    <div class="qa-tour__page">
+      <p class="qa-tour__said">{said.map(({ text, at }) => <span data-at={at}>{text}</span>)}</p>
+      <div class="qa-tour__card">
+        <div class="qa-sheet qa-tour__head">
+          <p class="qa-tour__no">{SURAH}:{VERSE}</p>
+          <p class="qa-tour__ar" lang="ar" dir="rtl">
+            {versePieces(verse.text, words).map((piece, i) => (
+              <Fragment>{i > 0 && ' '}{piece.word === undefined ? piece.text : (
+                <span class="qa-tour__word" data-lost={words[piece.word].lost}><span>{piece.text}</span><span data-center={reader.center}>{words[piece.word].held.form}</span></span>
+              )}</Fragment>
+            ))}
+          </p>
+          <p class="qa-tour__en">{translation}</p>
+        </div>
+
+        <div class="qa-sheet qa-tour__body">
+          <div class="qa-tour__view">
+            <div class="qa-tour__words">
+              <div class="qa-head qa-tour__who"><CenterAxis /></div>
+              {words.map((word) => (
+                <div class="qa-tour__entry" data-lost={word.lost}>
+                  <ul class="qa-forms">
+                    {word.readings.map((reading, form) => (
+                      <li class="qa-form is-match" data-hit={word.hits[form]} data-center={word.hits[form]?.includes('4') ? reader.center : undefined}>
+                        <p class="qa-form__text">
+                          <span class="qa-form__ar" lang="ar" dir="rtl">{reading.form}</span>
+                          <span class="qa-form__latin">{reading.latin}</span>
+                          {form === word.printed && <span class="qa-form__tag">Printed text</span>}
+                        </p>
+                        <span class="qa-tour__strip"><Collation who={'.'.repeat(reading.who.length)} /><Collation who={reading.who} /><Collation who={[...reading.who].map((mark, i) => (i === slot ? mark : '.')).join('')} /></span>
+                        <div class="qa-form__held">
+                          <p class="qa-form__says"><ReadingEnglish en={word.english.en} form={form} /></p>
+                          {form !== word.printed && <div class="qa-tour__who"><Holders reading={reading} /></div>}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                  <p class="qa-tour__notes">
+                    {word.english.sound && <b>Pronunciation only</b>}
+                    {word.rasm && <span class="qa-tour__rasm"><strong>Skeletal text</strong> {rasmNote(word.rasm)}</span>}
+                    <span>Source: <cite>al-Nashr</cite>, vol. {word.page}</span>
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div class="qa-tour__rules">
+            <p><b>General rule</b><b>Printed text (Ḥafṣ)</b><b>Read otherwise</b></p>
+            {table.map((rule) => (
+              <div>
+                <b>{rule.name}</b>
+                <p><span lang="ar" dir="rtl">{rule.printed.words.join(' ')}</span> {rule.printed.name}</p>
+                <div>{rule.others.map((way) => <p>{way.words.length > 0 && <span lang="ar" dir="rtl">{way.words.join(' ')}</span>} <strong>{way.name}</strong> {way.who}</p>)}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

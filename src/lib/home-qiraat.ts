@@ -5,12 +5,14 @@
 import { FEATURED_WORDS, type FeaturedWord } from '../data/site/home-qiraat';
 import type { CenterId } from '../data/quran/qiraat-readers';
 import { holdersOf, type HolderGroup } from './qiraat';
+import { followsVerse } from './qiraat-english';
 import { atlasCenters, atlasSurahs, atlasTotals, surahHref, variantAt, variantsOf } from './qiraat-data';
 
 export interface WordForm {
   ar: string;
   latin: string;
-  says: string;
+  /** The form's place among the word's readings, for its English. */
+  form: number;
   /** One mark for each of the twenty transmitters. */
   who: string;
   holders: HolderGroup[];
@@ -24,7 +26,13 @@ export interface WordFigure {
   word: string;
   before: string;
   after: string;
+  /** The translation of the phrase. */
+  phraseEnglish: string;
+  /** The forms are worded closer to the Arabic than the phrase's translation. */
+  apart: boolean;
   turnsOn: string;
+  /** The English of all the forms, with a slot where they differ. */
+  english: string;
   forms: WordForm[];
   href: string;
 }
@@ -56,7 +64,7 @@ const fail = (message: string): never => {
 };
 
 function wordFigure(featured: FeaturedWord): WordFigure {
-  const { surah, verse, place, phrase, turnsOn, says } = featured;
+  const { surah, verse, place, phrase, turnsOn, english } = featured;
   const ref = `${surah}:${verse}`;
   const variant = variantAt(surah, verse, place);
   const text = variantsOf(surah).verses.find((entry) => entry.v === verse)?.text.split(' ') ?? [];
@@ -71,14 +79,17 @@ function wordFigure(featured: FeaturedWord): WordFigure {
     word: variant.readings[variant.printed].form,
     before: words(phrase[0], variant.at[0] - 1),
     after: words(variant.at[1] + 1, phrase[1]),
+    phraseEnglish: english,
+    apart: !followsVerse(variant.english.en, variant.printed, english),
     turnsOn,
+    english: variant.english.en,
     /* The printed form first, as the Atlas lists them. */
     forms: [variant.printed, ...variant.readings.keys().filter((index) => index !== variant.printed)].map((index) => {
       const reading = variant.readings[index];
       return {
         ar: reading.form,
         latin: reading.latin,
-        says: says[reading.latin] ?? fail(`no gloss for ${reading.latin} in ${ref}.`),
+        form: index,
         who: reading.who,
         holders: holdersOf(reading),
       };

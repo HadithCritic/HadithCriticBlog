@@ -1,0 +1,41 @@
+---
+/* Surah and verse menus. On a surah page a surah opens and a verse is gone to
+   (qiraat-page.ts), with buttons for the verse before and after. On the front
+   page they narrow the search (qiraat-inspect.ts). */
+import { atlasSurahs } from '../../../lib/qiraat-data';
+
+interface Props {
+  /** The surah on show, with how many of its words differ in each verse. */
+  here?: { n: number; words: Map<number, number> };
+}
+
+const { here } = Astro.props;
+const surah = here && atlasSurahs[here.n - 1];
+const counted = (v: number): string => {
+  const words = here?.words.get(v) ?? 0;
+  return words ? ` · ${words} ${words === 1 ? 'word' : 'words'}` : '';
+};
+---
+
+<div class="qa-place">
+  <label class="qa-field qa-field--surah">
+    <span>Surah</span>
+    <select data-qa-surah-pick>
+      {!here && <option value="">All surahs</option>}
+      {atlasSurahs.map((entry) => <option value={entry.n} data-verses={here ? undefined : entry.length} selected={entry.n === here?.n}>{entry.n}. {entry.latin}</option>)}
+    </select>
+  </label>
+  <label class="qa-field qa-field--verse">
+    <span>Verse</span>
+    <select data-qa-verse-pick disabled={!here}>
+      <option value="">{here ? 'Go to verse' : 'All verses'}</option>
+      {surah && Array.from({ length: surah.length }, (_, i) => <option value={i + 1}>Verse {i + 1}{counted(i + 1)}</option>)}
+    </select>
+  </label>
+  {here && (
+    <div class="qa-steps">
+      <button type="button" data-qa-step="-1" aria-label="Previous verse shown"></button>
+      <button type="button" data-qa-step="1" aria-label="Next verse shown"></button>
+    </div>
+  )}
+</div>

@@ -1,0 +1,35 @@
+---
+/* Where al-Nashr has a word, on one line. It opens on the Arabic of the
+   passage, the routes where the names above do not say everything, and the page
+   itself at Shamela. */
+import { saysMore } from '../../../lib/qiraat';
+import type { AtlasWord } from '../../../lib/qiraat-data';
+
+interface Props {
+  word: AtlasWord;
+}
+
+const { word } = Astro.props;
+const SHAMELA = 'https://shamela.ws/book/22642/';
+
+/* Readings of one word mostly share a passage: each is cited once. */
+const passages = [...new Map(word.readings.map((reading) => [`${reading.cite.page}|${reading.cite.j}`, reading.cite])).values()];
+const quotes = [...new Set(word.readings.flatMap((reading) => (reading.quote ? [reading.quote] : [])))];
+const routes = word.readings.filter((reading) => saysMore(reading.by));
+const pages = (value: string) => value.replace(':', ', p. ').replace(/p\. (?=.*–)/, 'pp. ');
+---
+
+<details class="qa-source">
+  <summary><span>Source:</span> <cite>al-Nashr</cite>, {passages.map((cite) => `vol. ${pages(cite.d)}`).join('; ')}</summary>
+  <div class="qa-source__body">
+    {quotes.map((quote) => <blockquote lang="ar" dir="rtl">{quote}</blockquote>)}
+    {routes.map((reading) => <p><span class="qa-source__form" lang="ar" dir="rtl">{reading.form}</span> {reading.by}.</p>)}
+    {passages.map((cite) => (
+      <p>
+        <a href={`${SHAMELA}${cite.page}`} target="_blank" rel="noopener noreferrer">Read vol. {pages(cite.d)} at Shamela</a>{' '}
+        <span>(ed. al-Ḍabbāʿ{cite.j && `; ed. al-Jakanī, vol. ${pages(cite.j)}`})</span>
+      </p>
+    ))}
+    {word.rasm?.cite && <p>On the skeletal text: {word.rasm.cite}.</p>}
+  </div>
+</details>

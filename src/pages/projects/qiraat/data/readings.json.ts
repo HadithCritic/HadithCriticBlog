@@ -1,6 +1,9 @@
 import type { APIRoute } from 'astro';
 import { openSurahs, variantsOf } from '../../../../lib/qiraat-data';
-import type { IndexedWord } from '../../../../lib/qiraat-inspect';
+import type { IndexedRasm, IndexedWord } from '../../../../lib/qiraat-inspect';
+import type { WordRasm } from '../../../../lib/qiraat-rasm';
+
+const indexedRasm = ({ kind, spelling, note }: WordRasm): IndexedRasm => (note ? [kind, spelling, note] : [kind, spelling]);
 
 /**
  * Every word of the Atlas without its sources, for the search on the Atlas
@@ -14,6 +17,8 @@ export const GET: APIRoute = () => {
       verse.words.map((word, i): IndexedWord => [
         n, verse.v, i + 1, word.printed, word.note ? 1 : 0,
         word.readings.map((reading) => [reading.form, reading.latin, reading.who, reading.tier, ...(reading.outside ?? [])]),
+        word.english.en, word.english.sound ? 1 : word.english.note ?? 0,
+        word.rasm ? indexedRasm(word.rasm) : 0, word.english.same ?? 0,
       ])));
   return new Response(JSON.stringify(words), { headers: { 'Content-Type': 'application/json; charset=utf-8' } });
 };

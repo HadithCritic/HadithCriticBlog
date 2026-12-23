@@ -1,114 +1,99 @@
 ---
-/* One surah of the Qira'at Atlas: every verse in which the ten readings differ,
-   with the forms of each word, who holds them and where al-Nashr has them.
-   Everything is on the page without script. With it, the reader can narrow the
-   page by center, reader, transmitter or tier, and read the verses in the
-   forms of the reader they choose (qiraat-page.ts). */
+/* One surah of the Qira'at Atlas, a card to a verse. Every word in which the ten
+   readings differ is on the page without script, with its forms, who holds them
+   and where al-Nashr has them. With script, a bar under the site header goes to
+   any surah or verse, and narrows the page by reader and the rest of the filter.
+   It also turns the page to the general rules of recitation, which come from the
+   surah's own file. A verse in which only those divide the readers is hidden
+   until they are asked for (qiraat-page.ts). */
 import type { GetStaticPaths } from 'astro';
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import AtlasFilter from '../../../components/projects/qiraat/AtlasFilter.astro';
-import CenterAxis from '../../../components/projects/qiraat/CenterAxis.astro';
 import CollationKey from '../../../components/projects/qiraat/CollationKey.astro';
-import VariantEntry from '../../../components/projects/qiraat/VariantEntry.astro';
+import PlacePicker from '../../../components/projects/qiraat/PlacePicker.astro';
+import VerseCard from '../../../components/projects/qiraat/VerseCard.astro';
 import quranVerses from '../../../data/quran/quran-verses.json';
-import { plural, type VariantVerse } from '../../../lib/qiraat';
-import { openSurahs, surahHref, variantsOf } from '../../../lib/qiraat-data';
+import { plural } from '../../../lib/qiraat';
+import { atlasSurahs, surahHref, variantsOf } from '../../../lib/qiraat-data';
+import { rulesIn, versesOf } from '../../../lib/qiraat-rules-data';
 import { OG } from '../../../lib/seo';
 import '../../../styles/home.css';
 import '../../../styles/plates.css';
 import '../../../styles/qiraat-collation.css';
-import '../../../styles/project-qiraat.css';
+import '../../../styles/qiraat-apparatus.css';
+import '../../../styles/qiraat-reader.css';
 
-export const getStaticPaths = (() => openSurahs.map((surah) => ({ params: { surah: String(surah.n) } }))) satisfies GetStaticPaths;
+export const getStaticPaths = (() => atlasSurahs.map((surah) => ({ params: { surah: String(surah.n) } }))) satisfies GetStaticPaths;
 
 const n = Number(Astro.params.surah);
-const at = openSurahs.findIndex((entry) => entry.n === n);
-const surah = openSurahs[at];
-const { verses } = variantsOf(n);
-const previous = openSurahs[at - 1];
-const next = openSurahs[at + 1];
+const surah = atlasSurahs[n - 1];
+const verses = surah.words ? variantsOf(n).verses : [];
+const previous = atlasSurahs[n - 2];
+const next = atlasSurahs[n];
 const english = quranVerses as Record<string, { en: string }>;
 
-/** The verse as its plain stretches and its variant words, in order. */
-function pieces(verse: VariantVerse): Array<{ text: string; word?: number }> {
-  const tokens = verse.text.split(' ');
-  let from = 0;
-  const parts = verse.words.flatMap((word, i) => {
-    const before = tokens.slice(from, word.at[0] - 1).join(' ');
-    from = word.at[1];
-    return [...(before ? [{ text: before }] : []), { text: tokens.slice(word.at[0] - 1, word.at[1]).join(' '), word: i }];
-  });
-  const rest = tokens.slice(from).join(' ');
-  return rest ? [...parts, { text: rest }] : parts;
-}
+const wordsOf = new Map(verses.map((verse) => [verse.v, verse.words]));
+const cards = versesOf(n).map((verse) => ({ ...verse, words: wordsOf.get(verse.v) ?? [] }));
+const placesInAll = cards.reduce((total, card) => total + card.places, 0);
 ---
 
 <BaseLayout
   image={OG.qiraat}
   title={`Surah ${n}, ${surah.latin} | Qira’at Atlas | HadithCritic`}
-  description={`The canonical readings of Surah ${n}, ${surah.latin}, compared: ${plural(surah.words, 'word')} in ${plural(surah.verses, 'verse')} where the ten readers differ, with the transmitters of each form.`}
+  description={surah.words
+    ? `The canonical readings of Surah ${n}, ${surah.latin}, compared: ${plural(surah.words, 'word')} in ${plural(surah.verses, 'verse')} where the ten readers differ, with the transmitters of each form.`
+    : `The canonical readings of Surah ${n}, ${surah.latin}: where the general rules of recitation divide the ten readers, verse by verse.`}
 >
-  <div class="home pl-page qa-page" data-plate="qiraat" data-qa-surah>
+  <div class="home pl-page qa-page" data-plate="qiraat" data-qa-surah={n}>
     <header class="pl-hero qa-top" aria-labelledby="qa-title">
       <div class="qa-top__inner">
         <div>
           <p class="pl-hero__kicker"><a href="/projects/qiraat/">Qira’at Atlas</a></p>
           <h1 id="qa-title" class="pl-hero__title"><small>Surah {n}</small> {surah.latin}</h1>
-          <p class="qa-top__sub">{surah.meaning !== surah.latin && <Fragment>{surah.meaning}. </Fragment>}{plural(surah.words, 'word')} in {surah.verses} of {plural(surah.length, 'verse')} differ among the ten readings.</p>
+          <p class="qa-top__sub">{surah.meaning !== surah.latin && <Fragment>{surah.meaning}. </Fragment>}{surah.words
+            ? <Fragment>{plural(surah.words, 'word')} in {surah.verses} of {plural(surah.length, 'verse')} differ among the ten readings.</Fragment>
+            : <Fragment>The ten readings have the same words here.</Fragment>} The general rules of recitation divide the readers in {plural(placesInAll, 'place')}.</p>
         </div>
         <p class="qa-top__ar" lang="ar" dir="rtl" aria-hidden="true">{surah.ar}</p>
       </div>
     </header>
 
+    <div class="qa-bar" data-qa-dock>
+      <div class="pl-wrap">
+        <AtlasFilter words={verses.length > 0} rules={rulesIn(n)}>
+          <PlacePicker here={{ n, words: new Map(cards.map((card) => [card.v, card.words.length])) }} />
+        </AtlasFilter>
+      </div>
+    </div>
+
     <div class="pl-wrap qa-read">
-      <AtlasFilter />
-
-      <nav class="qa-jump" aria-label="Verses with differences">
-        <span class="pl-label">Verse</span>
-        <ol>{verses.map((verse) => <li data-qa-jump={verse.v}><a href={`#v${verse.v}`}>{verse.v}</a></li>)}</ol>
-      </nav>
-
-      <div class="pl-sheet qa-sheet">
+      <div class="pl-sheet qa-sheet qa-intro">
         <div class="qa-sheet__top">
-          <p class="qa-status" role="status" data-qa-status>{plural(surah.words, 'word')} in {plural(surah.verses, 'verse')} where the ten readings differ.</p>
-          <p class="qa-text" data-qa-text hidden></p>
-          <button type="button" class="qa-reset" data-qa-reset hidden>Clear the filter</button>
+          <p class="qa-status" role="status" data-qa-status>{verses.length
+            ? `${plural(surah.words, 'word')} in ${plural(surah.verses, 'verse')} where the ten readings differ.`
+            : `The general rules divide the readers in ${plural(placesInAll, 'place')}.`}</p>
+          <button type="button" class="qa-reset" data-qa-reset hidden>Clear the filters</button>
         </div>
-        <CollationKey />
-        <div class="qa-head" aria-hidden="true">
-          <span>Form</span>
-          <CenterAxis />
-          <span>Held by</span>
-        </div>
+        <p class="qa-text" data-qa-text hidden></p>
+        {verses.length > 0 && <CollationKey />}
+        <noscript><p class="qa-text">The general rules of recitation in each verse need JavaScript. <a href="/projects/qiraat/rules/">Every rule is explained on its own page</a>.</p></noscript>
+      </div>
 
-        <ol class="qa-verses">
-          {verses.map((verse) => (
-            <li class="qa-verse" id={`v${verse.v}`} data-verse={verse.v}>
-              <div class="qa-verse__text">
-                <h2 class="qa-verse__no"><a href={`#v${verse.v}`} aria-label={`Verse ${n}:${verse.v}`}>{n}:{verse.v}</a></h2>
-                <p class="qa-verse__ar" lang="ar" dir="rtl">
-                  {pieces(verse).map((piece, i) => (
-                    <Fragment>{i > 0 && ' '}{piece.word === undefined ? piece.text : <a href={`#v${verse.v}-${piece.word + 1}`} data-word-link={piece.word}>{piece.text}</a>}</Fragment>
-                  ))}
-                </p>
-                <p class="qa-verse__en">{english[`${n}:${verse.v}`]?.en}</p>
-              </div>
-              <ol class="qa-words">
-                {verse.words.map((word, i) => <VariantEntry id={`v${verse.v}-${i + 1}`} word={word} />)}
-              </ol>
-            </li>
-          ))}
-        </ol>
+      <ol class="qa-cards">
+        {cards.map((card) => <VerseCard surah={n} v={card.v} text={card.text} english={english[`${n}:${card.v}`]?.en} words={card.words} places={card.places} hidden={verses.length > 0 && !card.words.length} />)}
+      </ol>
 
-        <div class="qa-empty" data-qa-empty hidden>
-          <p><b>Nothing in this surah matches.</b> The transmitters you are comparing may agree throughout it, apart from their general rules of recitation.</p>
-          <a href="/projects/qiraat/#inspect" data-qa-elsewhere>Search the whole Qur’an with this filter</a>
-        </div>
+      <div class="pl-sheet qa-sheet qa-empty" data-qa-empty hidden>
+        <p><b>Nothing in this surah matches.</b> Try another reader to compare with, or clear a filter.</p>
+        <a href="/projects/qiraat/#inspect" data-qa-elsewhere>Search the words of the whole Qur’an with this filter</a>
       </div>
 
       <p class="qa-colophon">
-        Verses in which the ten agree are not listed. Readings from Ibn al-Jazarī, <cite>al-Nashr fī al-qirāʾāt al-ʿashr</cite>.
-        Arabic verse text from the <a href="https://tanzil.net" target="_blank" rel="noopener noreferrer">Tanzil Project</a>; English by Rashad Khalifa, a reader aid that follows the printed text.
+        A place counts under the general rules where one of the ten applies a rule and another does not. <a href="/projects/qiraat/rules/">What each rule is</a>.
+        Readings from Ibn al-Jazarī, <cite>al-Nashr fī al-qirāʾāt al-ʿashr</cite>.
+        Arabic verse text from the <a href="https://tanzil.net" target="_blank" rel="noopener noreferrer">Tanzil Project</a>; English of the verses by Rashad Khalifa, a reader aid that follows the printed text.
+        The English of each form takes its wording from that translation, and what a form changes is highlighted.
+        Notes on the skeletal text follow al-Dānī, <cite>al-Muqniʿ</cite>, and Abū Dāwūd, <cite>Mukhtaṣar al-tabyīn</cite>.{' '}
         <a href="/projects/qiraat/#method">What the Atlas covers</a>.
       </p>
 
