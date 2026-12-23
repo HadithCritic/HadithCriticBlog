@@ -139,7 +139,7 @@ const WORDS = [
 ];
 
 /** The first ā of naṣārā, usārā, kusālā, yatāmā and sukārā. */
-const firstOfTwo = (word) => (/(?:نَّ?صَارَ?ى|أُسَارَ?ى|كُسَالَ?ى|يَتَامَ?ى|سُكَارَ?ى)/.test(ordered(word.text).replace('نَّ', 'نَّ')) || /^[وال]*(?:نصارى|أسارى|كسالى|يتامى|سكارى)$/.test(plainText(word.text)) ? word.s.findIndex((sound) => sound.c === 'ا' && sound.long) - 1 : -1);
+const firstOfTwo = (word) => (/(?:نَّ?صَارَ?ى|أُسَارَ?ى|كُسَالَ?ى|يَتَامَ?ى|سُكَارَ?ى)/.test(ordered(word.text)) || /^[وال]*(?:نصارى|أسارى|كسالى|يتامى|سكارى)$/.test(plainText(word.text)) ? word.s.findIndex((sound) => sound.c === 'ا' && sound.long) - 1 : -1);
 
 function named(word, ref) {
   const text = word.text;

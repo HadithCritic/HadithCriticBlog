@@ -80,7 +80,7 @@ export const LENGTHENING = [
     * find(words) {
       for (const [i, word] of words.entries()) {
         const after = words[i + 1];
-        if (!/^(?:[وف]َ)?لَّ?ا$/.test(word.text.replace('لَّ', 'لَّ')) || !after || opensWithHamza(after) || opensStill(after)) continue;
+        if (!/^(?:[وف]َ)?لَّ?ا$/.test(word.text) || !after || opensWithHamza(after) || opensStill(after)) continue;
         const end = last(after);
         if (end?.v !== 'a' || end.tan || end.long || (/^[يتن]/.test(after.text) && !/^(?:تَثْرِيبَ|تَبْدِيلَ|نَاصِرَ)$/.test(after.text)) || NO_NOUN.test(after.text)) continue;
         yield { at: [word.at[0], after.at[1]] };
