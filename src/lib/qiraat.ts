@@ -6,6 +6,7 @@
 import { CENTERS, READERS, SLOTS, type CenterId, type Reader, type TierId } from '../data/quran/qiraat-readers.ts';
 import { TYPE_FILTERS, typeBetween, typeOf, type TypeFilter, type WordSense } from './qiraat-english.ts';
 import { hasRasm, RASM_FILTERS, type RasmFilter, type WordRasm } from './qiraat-rasm.ts';
+import { nashrReferences } from './qiraat-citations.ts';
 
 export interface Reading {
   id: string;
@@ -18,8 +19,8 @@ export interface Reading {
   /** The attribution as worded in the catalog of al-Nashr. */
   by: string;
   note?: string;
-  /** Volume and page in the editions of al-Jakanī, where known, and al-Ḍabbāʿ, and the page at Shamela. */
-  cite: { j: string | null; d: string; page: number };
+  /** Volume and page in the editions of al-Jakanī, where known, and al-Ḍabbāʿ. */
+  cite: { j: string | null; d: string };
   quote?: string;
 }
 
@@ -41,6 +42,11 @@ export interface VariantVerse {
 export interface VariantSurah {
   surah: number;
   verses: VariantVerse[];
+}
+
+/** Where al-Nashr stands at Shamela, from a volume and page of al-Ḍabbāʿ's edition, "2:330–333". */
+export function nashrHref(cite: string): string {
+  return nashrReferences(cite)[0].href;
 }
 
 /** A verse as its plain stretches and its variant words, in order. A word is known by its place among those given. */

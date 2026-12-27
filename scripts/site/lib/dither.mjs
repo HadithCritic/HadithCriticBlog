@@ -36,18 +36,37 @@ function bayer(size) {
 const MATRIX = bayer(8);
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
+/** The palette color at a tone from 0 to 1, stepped to the next stop where the matrix says so. */
+function cellColor(colors, tone, threshold) {
+  const pos = Math.min(1, Math.max(0, tone)) * (colors.length - 1);
+  const i = Math.min(Math.floor(pos), colors.length - 2);
+  return pos - i > threshold ? colors[i + 1] : colors[i];
+}
+
 /** Draws `width` x `height` cells; `toneAt(x, y)` says how light each is, 0 to 1. */
 export async function writeDither({ file, width, height, stops, toneAt }) {
   const colors = stops.map(rgb);
   const data = Buffer.alloc(width * height * 3);
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
-      const pos = Math.min(1, Math.max(0, toneAt(x, y))) * (colors.length - 1);
-      const i = Math.min(Math.floor(pos), colors.length - 2);
       const threshold = (MATRIX[y % 8][x % 8] + 0.5) / 64;
-      data.set(pos - i > threshold ? colors[i + 1] : colors[i], (y * width + x) * 3);
+      data.set(cellColor(colors, toneAt(x, y), threshold), (y * width + x) * 3);
     }
   }
   await sharp(data, { raw: { width, height, channels: 3 } }).png({ compressionLevel: 9, palette: true }).toFile(file);
+  return file;
+}
+
+/** The same cells laid over a picture: `coverAt(x, y)` says how much of it they hide, 0 to 1. */
+export async function writeDissolve({ file, width, height, stops, toneAt, coverAt }) {
+  const colors = stops.map(rgb);
+  const data = Buffer.alloc(width * height * 4);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const threshold = (MATRIX[y % 8][x % 8] + 0.5) / 64;
+      if (coverAt(x, y) > threshold) data.set([...cellColor(colors, toneAt(x, y), threshold), 255], (y * width + x) * 4);
+    }
+  }
+  await sharp(data, { raw: { width, height, channels: 4 } }).png({ compressionLevel: 9, palette: true }).toFile(file);
   return file;
 }

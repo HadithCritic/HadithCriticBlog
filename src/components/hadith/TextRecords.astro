@@ -1,0 +1,53 @@
+---
+/* The records of one section: each report with its number in the margin, its
+   English and Arabic side by side, the chain set quieter than the wording.
+   Remarks carry the name of whoever makes them where the source gives it. */
+import Passage from './Passage.astro';
+import type { TextRecord } from '../../lib/hadith-text';
+
+interface Props {
+  records: TextRecord[];
+}
+
+const { records } = Astro.props;
+const LANGUAGES = ['en', 'ar'] as const;
+const NOTE_LABELS = { edition: 'Note in the edition', translator: 'Translator’s note' } as const;
+const PART_CLASS = { isnad: 'ht-chain', matn: 'ht-words', remark: 'ht-remark', text: 'ht-words' } as const;
+/* Not repeated over a remark that opens with the name itself ("Abū ʿUbayd said"). */
+const speaker = (part: TextRecord['parts'][number]) => (part.by && !part.en.toLowerCase().startsWith(part.by.toLowerCase()) ? part.by : null);
+const pageLabel = ({ vol, page }: TextRecord) => (page ? `${vol ? `${vol}:` : 'p. '}${page}` : null);
+---
+
+{records.map((record) => (
+  <article class={`ht-rec ht-rec--${record.kind}`} id={record.anchor}>
+    <div class="ht-rec__margin">
+    <a class="ht-rec__at" href={`#${record.anchor}`}>
+      {record.label && <b>{record.label}</b>}
+      {pageLabel(record) && <span>{pageLabel(record)}</span>}
+      <span class="sr-only">Link to this passage</span>
+    </a>
+    {record.sourceUrl && <a class="ht-rec__source" href={record.sourceUrl} title={record.citation ?? "Read source edition"} target="_blank" rel="noopener noreferrer">Source</a>}
+    </div>
+    {LANGUAGES.map((lang) => (
+      <div class={`ht-rec__${lang}`} lang={lang} dir={lang === 'ar' ? 'rtl' : undefined}>
+        {record.parts.filter((part) => part[lang]).map((part) => (
+          <p class={PART_CLASS[part.type]}>
+            {lang === 'en' && speaker(part) && <span class="ht-by">{speaker(part)}</span>}
+            <Passage text={part[lang]} lang={lang} />
+          </p>
+        ))}
+      </div>
+    ))}
+    {record.notes.length > 0 && (
+      <div class="ht-rec__notes">
+        {record.notes.map((note) => (
+          <p>
+            <b>{NOTE_LABELS[note.by]}</b>
+            {note.en && <span>{note.en}</span>}
+            {note.ar && <span lang="ar" dir="rtl">{note.ar}</span>}
+          </p>
+        ))}
+      </div>
+    )}
+  </article>
+))}

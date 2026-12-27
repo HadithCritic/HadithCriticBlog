@@ -11,19 +11,23 @@ import WordSource from './WordSource.astro';
 import type { AtlasWord } from '../../../lib/qiraat-data';
 import { APART_NOTE, followsVerse } from '../../../lib/qiraat-english';
 import { rasmNote } from '../../../lib/qiraat-rasm';
+import { wordAnchor } from '../../../lib/qiraat-citations';
 
 interface Props {
   id: string;
+  surah: number;
+  verseNumber: number;
   word: AtlasWord;
   /** The translation of the verse, where there is one. */
   verse?: string;
 }
 
-const { id, word, verse } = Astro.props;
+const { id, surah, verseNumber, word, verse } = Astro.props;
 const apart = verse && !followsVerse(word.english.en, word.printed, verse);
 ---
 
-<li class="qa-word" id={id} data-word data-printed={word.printed} data-noted={word.note ? '' : undefined} data-says={word.sense.says} data-same={word.sense.same} data-rasm={word.rasm?.kind} data-spelling={word.rasm?.spelling}>
+<li class="qa-word" id={wordAnchor(verseNumber, word.at)} data-word data-printed={word.printed} data-noted={word.note ? '' : undefined} data-says={word.sense.says} data-same={word.sense.same} data-rasm={word.rasm?.kind} data-spelling={word.rasm?.spelling}>
+  <span id={id} aria-hidden="true"></span>
   <ul class="qa-forms">
     {word.readings.map((reading, i) => (
       <li class="qa-form" data-form data-who={reading.who} data-tier={reading.tier} data-outside={reading.outside?.join(' ')}>
@@ -48,6 +52,6 @@ const apart = verse && !followsVerse(word.english.en, word.printed, verse);
     {word.english.note && <p class="qa-word__note">{word.english.note}</p>}
     {word.note && <p class="qa-word__note">{word.note}</p>}
     {word.rasm && <p class="qa-word__note"><b>Skeletal text</b> {rasmNote(word.rasm)}</p>}
-    <WordSource word={word} />
+    <WordSource word={word} surah={surah} verse={verseNumber} />
   </div>
 </li>

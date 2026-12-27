@@ -3,6 +3,8 @@
    printed in full, one after another. A link to #contents-<id> opens that
    commentary's tab. */
 
+import { asWork, coverageNote, readerHref, wholeNumber } from './tafsir-address';
+
 const HASH_PREFIX = '#contents-';
 
 const fold = (s: string): string =>
@@ -51,8 +53,11 @@ export function initContents(): void {
     filter();
   };
 
+  /* The list a link points to may be hidden when it is followed, so the page is moved to it here. */
   const fromHash = (): void => {
-    if (location.hash.startsWith(HASH_PREFIX)) select(location.hash.slice(HASH_PREFIX.length));
+    if (!location.hash.startsWith(HASH_PREFIX)) return;
+    select(location.hash.slice(HASH_PREFIX.length));
+    panels.find((panel) => panel.id === location.hash.slice(1))?.scrollIntoView();
   };
 
   tabs.forEach((tab, index) => {
@@ -73,4 +78,81 @@ export function initContents(): void {
   root.dataset.ready = 'true';
   select(active);
   fromHash();
+}
+
+interface LastPlace { href: string; label: string; work: string }
+
+function lastPlace(): LastPlace | null {
+  try {
+    const place = JSON.parse(localStorage.getItem('hc-tafsir-last') ?? 'null') as Partial<LastPlace> | null;
+    const { href, label, work } = place ?? {};
+    if (typeof href !== 'string' || typeof label !== 'string' || typeof work !== 'string') return null;
+    return /^\/projects\/tafsir\/[a-z]+\/[\w/]*$/.test(href) ? { href, label, work } : null;
+  } catch {
+    return null; /* Storage can be disabled, or hold something else. */
+  }
+}
+
+/** "Continue" on the library page, and on a book's title page where the last place is in that book. */
+export function initResume(): void {
+  const link = document.querySelector<HTMLAnchorElement>('[data-tx-resume]');
+  const place = lastPlace();
+  if (!link || !place) return;
+  const book = link.closest<HTMLElement>('[data-hx-book]')?.dataset.hxBook;
+  if (book && book !== place.work) return;
+  link.href = place.href;
+  link.textContent = `Continue: ${place.label}`;
+  link.hidden = false;
+}
+
+/** The form that opens an ayah in a commentary. */
+export function initOpenAyah(): void {
+  const form = document.querySelector<HTMLFormElement>('[data-open-ayah]');
+  const [surah, work] = [...(form?.querySelectorAll('select') ?? [])];
+  const ayah = form?.querySelector<HTMLInputElement>('input');
+  const error = form?.querySelector<HTMLElement>('[data-open-error]');
+  if (!form || !work || !surah || !ayah || !error) return;
+  const check = (): string => {
+    const { verses, lacks = '' } = surah.selectedOptions[0].dataset;
+    const name = (surah.selectedOptions[0].textContent ?? '').replace(/^\d+\.\s*/, '');
+    const number = wholeNumber(ayah.value.trim());
+    if (lacks.split(' ').includes(work.value)) return `${work.selectedOptions[0].textContent} has nothing on ${name}.`;
+    return number && number <= Number(verses) ? '' : `${name} has ${verses} ayahs.`;
+  };
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    error.textContent = check();
+    const [to, n] = [asWork(work.value), wholeNumber(surah.value)];
+    if (!error.textContent && to && n) location.assign(readerHref(to, n, wholeNumber(ayah.value.trim())));
+    else ayah.focus();
+  });
+  form.addEventListener('input', () => { error.textContent = ''; });
+}
+
+/** The surah chosen in the form, marked across the four strips under it. A click on a strip chooses a surah. */
+export function initCoverage(): void {
+  const map = document.querySelector<HTMLElement>('[data-weave]');
+  const note = document.querySelector<HTMLElement>('[data-weave-note]');
+  const form = document.querySelector<HTMLFormElement>('[data-open-ayah]');
+  const [surah, work] = [...(form?.querySelectorAll('select') ?? [])];
+  if (!map || !note || !surah || !work) return;
+  const works = [...work.options].map((option) => ({ id: option.value, name: option.text }));
+  const show = (): void => {
+    const option = surah.selectedOptions[0];
+    const lacks = (option.dataset.lacks ?? '').split(' ');
+    const has = works.filter(({ id }) => !lacks.includes(id)).map(({ name }) => name);
+    map.style.setProperty('--at', String(surah.selectedIndex / surah.length));
+    note.textContent = coverageNote(option.text.replace(/^\d+\.\s*/, ''), Number(option.dataset.verses), has, works.length);
+  };
+  map.querySelectorAll('svg').forEach((strip) => {
+    strip.addEventListener('click', (event) => {
+      const { left, width } = strip.getBoundingClientRect();
+      const at = Math.floor(((event.clientX - left) / width) * surah.length);
+      surah.selectedIndex = Math.min(surah.length - 1, Math.max(0, at));
+      surah.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  });
+  surah.addEventListener('input', show);
+  map.dataset.ready = 'true';
+  show();
 }

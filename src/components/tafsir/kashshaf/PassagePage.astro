@@ -1,0 +1,146 @@
+---
+/* One page of a surah of al-Kashshāf: what he says of the surah as a whole,
+   then his passages in the order of the book, a card to each, headed by the
+   verses it opens with. A long surah runs over several pages, divided between
+   passages. */
+import KashshafFrame from './KashshafFrame.astro';
+import NotesUnder from './NotesUnder.astro';
+import Rows from './Rows.astro';
+import suraNames from '../../../data/quran/quran-sura-names.json';
+import { SURA_MEANINGS } from '../../../data/quran/quran-sura-meanings';
+import { kashshaf, kashshafPageHref, kashshafSurah, kashshafVerses, pageStarts, prefaceHref } from '../../../data/tafsir/kashshaf';
+import { loadSurahText, noteNumbers, verseTitle, versesHtml } from '../../../lib/kashshaf';
+import { wordCount } from '../../../lib/tafsir-book';
+import type { MapCell } from '../../../lib/tafsir-cards';
+
+interface Props { surah: number; page: number; }
+const { surah: n, page } = Astro.props;
+const WORDS_A_MINUTE = 200;
+
+const entry = kashshafSurah(n);
+const text = loadSurahText(n);
+const nameOf = (number: number): string => suraNames[number - 1].latin;
+const name = nameOf(n);
+const pageCount = entry.pages.length;
+const [first, end] = entry.pages[page];
+const shown = text.passages.slice(first, end);
+const isLast = page === pageCount - 1;
+const spanOf = (index: number): string => {
+  const [from, to] = entry.pages[index];
+  return verseTitle(entry.spans[from][0], entry.spans[to - 1][1]);
+};
+
+/* Notes without a place in the text go with the part of the surah their printed page is in. */
+const pageOfNote = (printed: number): number => {
+  const found = entry.pages.findLastIndex(([from]) => text.passages[from].p <= printed);
+  return Math.max(0, found);
+};
+const loose = (text.loose ?? []).filter((note) => pageOfNote(note.p) === page);
+const { opening, end: closing } = text;
+const numbers = new Map([opening.notes, ...shown.map((passage) => passage.notes), closing?.notes, loose].flatMap((notes) => [...noteNumbers(notes ?? [])]));
+
+/* The first passage on each verse, which a link to the verse opens. */
+const seen = new Set<number>();
+const opens = shown.map(({ from, to }) => {
+  const verses = Array.from({ length: to - from + 1 }, (_, i) => from + i).filter((verse) => !seen.has(verse));
+  verses.forEach((verse) => seen.add(verse));
+  return verses;
+});
+
+const words = [...(page ? [] : opening.t), ...shown.flatMap((passage) => passage.t)].reduce((sum, [, en]) => sum + wordCount(en), 0);
+const minutes = Math.max(1, Math.round(words / WORDS_A_MINUTE));
+const plural = (amount: number, word: string): string => `${amount} ${word}${amount === 1 ? '' : 's'}`;
+const meaning = SURA_MEANINGS[n - 1];
+const starts = pageStarts(entry);
+const treated = new Set(kashshafVerses(entry));
+const pageOf = (verse: number): number => Math.max(0, starts.findLastIndex((start) => start <= verse));
+const cells = Array.from({ length: suraNames[n - 1].verses }, (_, index): MapCell => {
+  const verse = index + 1;
+  if (!treated.has(verse)) return { verse, says: `Verse ${verse}: not explained` };
+  const at = pageOf(verse);
+  return at === page
+    ? { verse, kind: 'is-first', href: `#v${verse}`, says: `Verse ${verse}: on this page` }
+    : { verse, kind: 'is-away', href: `${kashshafPageHref(entry, at)}#v${verse}`, says: `Verse ${verse}: in part ${at + 1}` };
+});
+const keys = [
+  ...(pageCount > 1 ? [{ kind: 'is-first', label: 'On this page' }, { kind: 'is-away', label: 'In another part of the surah' }] : [{ kind: 'is-first', label: 'Verse he explains' }]),
+  ...(treated.size < suraNames[n - 1].verses ? [{ label: 'Verse not explained' }] : []),
+];
+const stepTo = (number: number, at: number, dir: string) => {
+  const target = kashshafSurah(number);
+  return { href: kashshafPageHref(target, at), dir, title: number === n ? `${name}, ${spanOf(at).toLowerCase()}` : nameOf(number), sub: number === n ? `Part ${at + 1} of ${pageCount}` : undefined };
+};
+const previous = page ? stepTo(n, page - 1, 'Earlier in this surah')
+  : n > 1 ? stepTo(n - 1, 0, 'Previous surah')
+  : { href: prefaceHref, dir: 'Before this', title: 'His preface' };
+const next = !isLast ? stepTo(n, page + 1, 'Later in this surah')
+  : n < kashshaf.surahs.length ? stepTo(n + 1, 0, 'Next surah')
+  : { href: '/projects/tafsir/', dir: 'End of the book', title: 'Choose another commentary' };
+const part = pageCount > 1 ? `, ${spanOf(page).toLowerCase()}` : '';
+---
+
+<KashshafFrame
+  title={`${name}${part} | ${kashshaf.title} | HadithCritic`}
+  description={`${kashshaf.name} on Sūrat ${name} (Qur’an ${n})${part}, passage by passage in the order of al-Kashshāf, with the Arabic beside the English.`}
+  href={kashshafPageHref(entry, page)}
+  crumbs={page ? [{ name: `${name}, ${spanOf(0).toLowerCase()}`, url: kashshafPageHref(entry, 0) }] : []}
+  heading={name}
+  small={`Surah ${n}`}
+  says={[...(meaning === name ? [] : [`${meaning}.`]), ...(pageCount > 1 ? [`Part ${page + 1} of ${pageCount} on this surah.`] : [])].join(' ')}
+  arabic={`سورة ${suraNames[n - 1].ar.replace(/^سورة\s+/, '')}`}
+  status={`${plural(shown.length, 'passage')} on ${spanOf(page).toLowerCase()}`}
+  aside={`About ${plural(minutes, 'minute')} to read`}
+  cells={cells}
+  keys={keys}
+  surah={n}
+  place={`${name}${part}`}
+  key="His passages in the order of the book, each under the verses it explains. Beside the text stands the phrase he takes up or the question he puts. A small number opens a note, which is by a later writer and not by al-Zamakhsharī."
+  verses={[...treated]}
+  starts={starts}
+  previous={previous}
+  next={next}
+>
+  {page === 0 && (
+    <section class="pl-sheet rd-card tb-section" id="opening" aria-labelledby="opening-title" data-hx-mark="Opening">
+      <header class="rd-band rd-band--plain rd-row"><h2 class="rd-title" id="opening-title"><a href="#opening">On the surah</a></h2></header>
+      <Rows text={opening.t} numbers={numbers} />
+      {opening.notes && <NotesUnder notes={opening.notes} />}
+    </section>
+  )}
+  {shown.map((passage, index) => {
+    const id = `p${first + index + 1}`;
+    const verses = passage.verses && versesHtml(passage.verses);
+    const title = verseTitle(passage.from, passage.to);
+    return (
+      <section class="pl-sheet rd-card tb-section" id={id} aria-labelledby={`${id}-title`} data-hx-mark={title}>
+        {opens[index].map((verse) => <span class="tb-anchor" id={`v${verse}`}></span>)}
+        <header class:list={['rd-band rd-row', !verses && 'rd-band--plain']}>
+          <div class="rd-rail">
+            <h2 class="rd-no" id={`${id}-title`}><a href={`#${id}`} aria-label={title}>{n}:{passage.from}{passage.to > passage.from && `–${passage.to}`}</a></h2>
+          </div>
+          {verses && (
+            <div class="rd-pair">
+              <p class="tb-ar rd-verse__ar" lang="ar" dir="rtl" set:html={verses.ar} />
+              <p class="tb-en rd-verse__en" set:html={verses.en} />
+            </div>
+          )}
+        </header>
+        <Rows text={passage.t} numbers={numbers} />
+        {passage.notes && <NotesUnder notes={passage.notes} />}
+      </section>
+    );
+  })}
+  {isLast && closing && (
+    <section class="pl-sheet rd-card tb-section" id="end" aria-labelledby="end-title" data-hx-mark="Closing prayer">
+      <header class="rd-band rd-band--plain rd-row"><h2 class="rd-title" id="end-title"><a href="#end">His closing prayer</a></h2></header>
+      <Rows text={closing.t} numbers={numbers} />
+      {closing.notes && <NotesUnder notes={closing.notes} />}
+    </section>
+  )}
+  {loose.length > 0 && (
+    <section class="pl-sheet rd-card tb-section" id="notes" aria-labelledby="notes-title">
+      <header class="rd-band rd-band--plain"><h2 class="rd-title" id="notes-title"><a href="#notes">Other notes</a></h2><p>The edition does not show clearly which passage they belong to.</p></header>
+      <NotesUnder notes={loose} label="Notes" />
+    </section>
+  )}
+</KashshafFrame>

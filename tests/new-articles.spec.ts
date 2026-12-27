@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { articleFiles } from '../scripts/blog/lib/article-files.mjs';
 
 const articles = [
   'transmission-narrators/82-the-bottleneck-fussilat-misses',
@@ -40,7 +41,7 @@ for (const id of articles) {
     await page.goto(`/blogs/${id}/`);
     await expect(page.locator('.hc-report').first()).toBeVisible();
     const figure = page.locator('[data-isnad]').first();
-    const diagrams = (readFileSync(`src/content/articles/${id}.mdx`, 'utf8').match(/<IsnadDiagram\b/g) || []).length;
+    const diagrams = (readFileSync(articleFiles().find((post) => post.id === id)!.file, 'utf8').match(/<IsnadDiagram\b/g) || []).length;
     await expect(page.locator('[data-isnad]')).toHaveCount(diagrams);
     if (diagrams) {
       await expect(figure).toBeVisible();

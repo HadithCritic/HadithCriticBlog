@@ -1,0 +1,202 @@
+---
+/* The reader all four commentaries share: a head in the colors of the book's
+   cover; a bar that stays, with the commentary, surah and ayah, the language,
+   the contents, search and the display; the text on paper cards; and the way
+   to what comes before and after. The contents open over the page, from the
+   side or, on a phone, from the foot. src/lib/tafsir-shell.ts runs it. */
+import TafsirLayout from '../../../layouts/TafsirLayout.astro';
+import suraNames from '../../../data/quran/quran-sura-names.json';
+import { libraryWork, libraryWorks, surahEntries, surahPageHref, workHref } from '../../../data/tafsir/tafsir-library';
+import { hasVersePages, readerHref, type TafsirWorkId } from '../../../lib/tafsir-address';
+import { foldText } from '../../../lib/history-text';
+import type { Crumb } from '../../../lib/seo';
+import Icon from './Icon.astro';
+import '../../../styles/home.css';
+import '../../../styles/plates.css';
+import '../../../styles/tafsir/plate.css';
+import '../../../styles/tafsir/reader.css';
+import '../../../styles/tafsir/reader-text.css';
+
+interface Step { href: string; label: string; small?: string }
+type Lang = 'both' | 'en' | 'ar';
+/** The head of the page: the line over the title, the title, its Arabic, and what follows it. */
+interface Heading { small: string; title: string; arabic: string; says?: string }
+
+interface Props {
+  title: string;
+  description: string;
+  crumbs: Crumb[];
+  heading: Heading;
+  work: TafsirWorkId;
+  /** The surah on show; 0 for a preface. */
+  surah: number;
+  /** The ayah on show, where each has a page. */
+  ayah?: number;
+  /** The ayahs the commentary treats here; all of them when it is not given. */
+  treated?: number[];
+  /** What is remembered as the reader's place. */
+  place: string;
+  langs: Lang[];
+  previous?: Step;
+  next?: Step;
+  /** The first ayah on each page of a surah that runs over several. */
+  starts?: number[];
+}
+const { title, description, crumbs, heading, work: id, surah, ayah, treated, place, langs, previous, next, starts = [] } = Astro.props;
+const work = libraryWork(id)!;
+const entries = surahEntries(id);
+const name = suraNames[surah - 1];
+const verses = name ? Array.from({ length: name.verses }, (_, i) => i + 1) : [];
+const has = new Set(treated ?? verses);
+const byVerse = hasVersePages(id);
+const lacks = (other: string): boolean => surah > 0 && surahEntries(other)[surah - 1].state !== 'available';
+/* The page that lists the commentary's surahs: its title page, or its tab on the library's front page. */
+const contents = work.book ? workHref(work)! : `/projects/tafsir/#contents-${id}`;
+const LANG_NAMES: Record<Lang, string> = { both: 'Both', en: 'English', ar: 'العربية' };
+const stepLabel = (step: Step | undefined, word: string): string => (step ? `${word}: ${step.label}` : word === 'Previous' ? 'Nothing before this' : 'Nothing after this');
+---
+
+<TafsirLayout title={title} description={description} crumbs={crumbs}>
+  <Fragment slot="head">
+    {previous && <link rel="prev" href={previous.href} />}
+    {next && <link rel="next" href={next.href} />}
+  </Fragment>
+
+  <div
+    class="home pl-page tl-page tx"
+    data-plate="tafsir"
+    data-hx-book={id}
+    data-tx-reader
+    data-work={id}
+    data-work-name={work.short}
+    data-surah={surah || undefined}
+    data-ayah={ayah}
+    data-place={place}
+    data-lang={langs[0]}
+    data-langs={langs.join(' ')}
+    data-starts={starts.length > 1 ? starts.join() : undefined}
+  >
+    <script is:inline>
+      // Set before the page is painted, so the reader's choices never flash.
+      (() => {
+        const reader = document.currentScript.parentElement;
+        const langs = reader.dataset.langs.split(' ');
+        const asked = new URLSearchParams(location.search).get('lang');
+        try {
+          const lang = langs.includes(asked) ? asked : localStorage.getItem('hc-tafsir-lang');
+          if (langs.includes(lang)) reader.dataset.lang = lang;
+          const size = Number(localStorage.getItem('hc-tafsir-size'));
+          if (size >= 0.8 && size <= 1.7) reader.style.setProperty('--tx-size', String(size));
+        } catch { if (langs.includes(asked)) reader.dataset.lang = asked; }
+      })();
+    </script>
+
+    <header class="tx-hero" aria-labelledby="tx-title">
+      <div class="pl-wrap tx-hero__inner">
+        <div>
+          <p class="pl-hero__kicker"><a href={contents}>{work.title}</a></p>
+          <h1 id="tx-title" class="pl-hero__title"><small>{heading.small}</small> {heading.title}</h1>
+          {heading.says && <p class="tx-hero__says">{heading.says}</p>}
+        </div>
+        <p class="tx-hero__ar" lang="ar" dir="rtl">{heading.arabic}</p>
+      </div>
+    </header>
+
+    <div class="tx-bar" data-tx-bar>
+      <div class="pl-wrap tx-bar__inner">
+        <form class="tx-pick" data-tx-pick>
+          <label class="tx-pick__work">
+            <select data-tx-work aria-label="Commentary">
+              {libraryWorks.map((other) => (
+                <option value={other.id} selected={other.id === id} disabled={lacks(other.id)}>{other.short}{lacks(other.id) && ` (nothing on ${name.latin})`}</option>
+              ))}
+            </select>
+          </label>
+          <label class="tx-pick__surah">
+            <select data-tx-surah aria-label="Surah">
+              {surah === 0 && <option value="" selected>Preface</option>}
+              {entries.map((entry) => <option value={entry.n} selected={entry.n === surah} disabled={!entry.href} data-verses={entry.verses}>{entry.n}. {entry.latin}</option>)}
+            </select>
+          </label>
+          {verses.length > 0 && <label class="tx-pick__ayah">
+            <select data-tx-ayah aria-label="Ayah">
+              <option value="">{byVerse ? 'Whole surah' : 'Go to ayah'}</option>
+              {verses.map((verse) => <option value={verse} selected={verse === ayah}>{byVerse || has.has(verse) ? `Ayah ${verse}` : `Ayah ${verse} (none)`}</option>)}
+            </select>
+          </label>}
+        </form>
+        <div class="tx-steps">
+          <a data-tx-prev href={previous?.href} aria-label={stepLabel(previous, 'Previous')}><Icon name="prev" /><span>Previous</span></a>
+          <a data-tx-next href={next?.href} aria-label={stepLabel(next, 'Next')}><Icon name="next" /><span>Next</span></a>
+        </div>
+        <div class="tx-switch tx-bar__langs" role="group" aria-label="Language">
+          {langs.map((lang) => <button type="button" data-tx-lang={lang} aria-pressed="false" lang={lang === 'ar' ? 'ar' : undefined}>{LANG_NAMES[lang]}</button>)}
+        </div>
+        <div class="tx-tools">
+          <button type="button" class="tx-tool" data-tx-side aria-controls="tx-side" aria-expanded="false"><Icon name="contents" /><span>Contents</span></button>
+          <button type="button" class="tx-tool" data-tx-search aria-haspopup="dialog"><Icon name="search" /><span>Search</span></button>
+          <button type="button" class="tx-tool" popovertarget="tx-settings"><Icon name="text" /><span>Display</span></button>
+        </div>
+      </div>
+      <span class="tx-bar__busy" aria-hidden="true"></span>
+    </div>
+
+    <div class="tx-settings" id="tx-settings" popover>
+      <div class="tx-set" role="group" aria-label="Text size"><span>Text size</span>
+        <div class="tx-switch"><button type="button" data-tx-size="-1" aria-label="Smaller text">A−</button><output data-tx-size-now>100%</output><button type="button" data-tx-size="1" aria-label="Larger text">A+</button></div>
+      </div>
+      <div class="tx-set tx-set--lang" role="group" aria-label="Language"><span>Language</span>
+        <div class="tx-switch">{langs.map((lang) => <button type="button" data-tx-lang={lang} aria-pressed="false" lang={lang === 'ar' ? 'ar' : undefined}>{LANG_NAMES[lang]}</button>)}</div>
+      </div>
+      <div class="tx-set" role="group" aria-label="Page color"><span>Page color</span>
+        <div class="tx-switch"><button type="button" data-tx-tone="auto" aria-pressed="true">Paper</button><button type="button" data-tx-tone="light" aria-pressed="false">Light</button><button type="button" data-tx-tone="dark" aria-pressed="false">Dark</button></div>
+      </div>
+    </div>
+
+    <aside class="tx-side" id="tx-side" aria-label="Surahs and ayahs" tabindex="-1">
+      <div class="tx-side__head">
+        <a href={contents}>{work.title}</a>
+        <button type="button" class="tx-tool" data-tx-side-close aria-label="Close the contents"><Icon name="close" /></button>
+      </div>
+      {name && (
+        <nav class="tx-ayahs" aria-label={`Ayahs of ${name.latin}`}>
+          <p>{name.latin} <span lang="ar" dir="rtl">{name.ar}</span></p>
+          <ol>{verses.map((verse) => <li>{has.has(verse)
+            ? <a href={byVerse ? readerHref(id, surah, verse) : `#v${verse}`} aria-current={verse === ayah ? 'page' : undefined}>{verse}</a>
+            : <span title="Not treated in this commentary">{verse}</span>}</li>)}</ol>
+        </nav>
+      )}
+      <nav class="tx-surahs" aria-label="Surahs" data-tx-surahs>
+        <label><span class="tx-sr">Find a surah by name or number</span><input type="search" placeholder="Find a surah" autocomplete="off" spellcheck="false" data-tx-filter /></label>
+        <ol>{entries.map((entry) => entry.href && <li data-find={`${entry.n} ${foldText(entry.latin)} ${entry.ar}`}><a href={surahPageHref(id, entry.n)} aria-current={entry.n === surah ? 'true' : undefined}><span>{entry.n}</span>{entry.latin}</a></li>)}</ol>
+        <p class="tx-empty" data-tx-filter-empty hidden>No surah has that name or number.</p>
+      </nav>
+    </aside>
+
+    <div class="pl-wrap tx-main">
+      <div class="pl-sheet rd-sheet tx-notice" data-tx-notice role="status" hidden></div>
+      <article data-tx-text><slot /></article>
+      <nav class="tx-pager" aria-label="Before and after">
+        {previous ? <a href={previous.href} rel="prev"><small>{previous.small ?? 'Previous'}</small>{previous.label}</a> : <span></span>}
+        <a href={contents}><small>Contents</small>{work.short}</a>
+        {next ? <a href={next.href} rel="next"><small>{next.small ?? 'Next'}</small>{next.label}</a> : <span></span>}
+      </nav>
+    </div>
+
+    <dialog class="tx-search" aria-label="Search" data-tx-dialog>
+      <form method="dialog" class="tx-search__field">
+        <Icon name="search" />
+        <input type="search" placeholder="2:255, a surah, or words" aria-label="Go to an ayah or search" autocomplete="off" spellcheck="false" data-tx-query />
+        <button type="submit" value="close" formnovalidate>Close</button>
+      </form>
+      <div class="tx-search__found" data-tx-found aria-live="polite"></div>
+    </dialog>
+    <div class="tx-pop" id="pop" popover data-tx-pop role="dialog" aria-label="Note" tabindex="-1"></div>
+    <div class="tx-scrim" data-tx-scrim hidden></div>
+  </div>
+</TafsirLayout>
+
+<script>
+  import { initReader } from '../../../lib/tafsir-shell';
+  initReader();
+</script>

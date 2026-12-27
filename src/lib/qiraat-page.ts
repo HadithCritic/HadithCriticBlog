@@ -253,12 +253,12 @@ export function initSurahPage(root: ParentNode): void {
 
   /** Goes to the verse or word named in the address. */
   async function arrive(): Promise<void> {
-    const [, v] = location.hash.match(/^#v(\d+)(?:-\d+)?$/) ?? [];
+    const [, v] = location.hash.match(/^#v(\d+)(?:-\d+|-w\d+(?:-\d+)?)?$/) ?? [];
     const card = byVerse.get(Number(v));
     if (!card) return;
     asked = card.v;
     if (card.element.hidden) await apply(query);
-    const target = document.getElementById(location.hash.slice(1));
+    const target = document.getElementById(location.hash.slice(1))?.closest<HTMLElement>('[data-word]') ?? null;
     for (const other of cards) {
       other.element.classList.toggle('is-asked', other === card);
       for (const word of other.words) word.element.classList.toggle('is-asked', word.element === target);

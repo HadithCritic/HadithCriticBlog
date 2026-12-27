@@ -5,8 +5,8 @@
 
    <catalog folder>  "NN - Name - Readings Catalog.html" for the 114 surahs and
                      "Catalog Data/tanzil-simple-1.1.txt"
-   <al-Nashr JSON>   the electronic text (Shamela 22642), used to check that a
-                     quotation is al-Nashr's own wording
+   <al-Nashr JSON>   the electronic text (Shamela 22642), used to check citations
+                     and excerpts against the pages of the al-Ḍabbāʿ edition
 
    Only the facts are taken: the form, who reads it, the page and the quotation.
    The readings are regrouped by the word they stand for, the attributions are
@@ -18,7 +18,8 @@
    in lib/qiraat-supplement.json, read from al-Nashr word by word: `who` is the
    notation of qiraat-attributions.mjs, and a citation whose page in al-Jakanī's
    edition is not known has `j: null`. `notes` are remarks on words that the
-   catalogs do have.
+   catalogs do have. Where a catalog names the wrong readers or form, the entry is
+   put right in lib/qiraat-corrections.mjs, with the evidence.
 
    The English and the skeletal text are written by hand, in
    src/data/quran/qiraat-english/ and src/data/quran/qiraat-rasm.json, and are
@@ -30,7 +31,9 @@ import { fileURLToPath } from 'node:url';
 import { parse } from 'parse5';
 import { SLOTS } from '../../src/data/quran/qiraat-readers.ts';
 import { htmlText } from '../../src/lib/html-text.mjs';
+import { printedPages } from '../../src/lib/qiraat-citations.ts';
 import { difference, mapWords, placeInVerse, words } from './lib/qiraat-align.mjs';
+import { correct } from './lib/qiraat-corrections.mjs';
 import { tidyWording, wordNote, NOTE_FIXES, FORM_FIXES } from './lib/qiraat-wording.mjs';
 import { transliterate } from './lib/qiraat-translit.mjs';
 import { resolveWitnesses } from './lib/qiraat-witnesses.mjs';
@@ -68,7 +71,6 @@ function readEntry(article) {
   const part = (name) => find(article, (n) => n.attrs && hasClass(n, name));
   const [, surah, verse] = clean(textOf(part('ref'))).match(/^(\d+):(\d+)$/);
   const cite = clean(textOf(part('citation')));
-  const link = find(part('citation'), (n) => n.nodeName === 'a');
   return {
     id: attr(article, 'id'),
     surah: Number(surah),
@@ -81,7 +83,6 @@ function readEntry(article) {
     cite: {
       j: cite.match(/\bJ ([\d:–, ]+\d)/)?.[1] ?? null,
       d: cite.match(/\bD ([\d:–, ]+\d)/)?.[1] ?? null,
-      page: Number(attr(link, 'href').match(/^https:\/\/shamela\.ws\/book\/22642\/(\d+)$/)?.[1]),
     },
   };
 }
@@ -91,7 +92,7 @@ function readCatalog() {
   if (files.length !== 114) throw new Error(`Expected 114 surah catalogs, found ${files.length}.`);
   return files.flatMap((name) => {
     const tree = parse(readFileSync(join(catalogDir, name), 'utf8'));
-    return [...walk(tree)].filter((n) => n.nodeName === 'article' && hasClass(n, 'entry')).map(readEntry);
+    return [...walk(tree)].filter((n) => n.nodeName === 'article' && hasClass(n, 'entry')).map(readEntry).flatMap(correct);
   });
 }
 
@@ -115,13 +116,29 @@ const lettersOnly = (text) => htmlText(text).replace(/[\u0610-\u061a\u0640\u064b
 
 function readNashr() {
   const book = JSON.parse(readFileSync(nashrFile, 'utf8'));
-  return lettersOnly(book.volumes.flatMap((volume) => volume.pages.map((page) => page.text)).join(' '));
+  return new Map(book.volumes.flatMap(({ pages }) => pages.map((page) => [
+    `${page.volume_number}:${page.page_number}`, lettersOnly(page.text),
+  ])));
 }
 
-/** Every stretch of the quotation, between its ellipses, stands in al-Nashr. */
-function isVerbatim(quote, nashr) {
-  const stretches = quote.split(/…|\.\.\.|[﴾﴿[\]]/).map(lettersOnly).filter((text) => text.length >= 6);
-  return stretches.length > 0 && stretches.every((text) => nashr.includes(text));
+/** Match each retained stretch against the cited pages, ignoring orthography. */
+function checkedQuote(entry, nashr) {
+  const cited = printedPages(entry.cite.d).map(({ volume, first, last }) => {
+    const texts = [];
+    for (let page = first; page <= last; page += 1) {
+      const key = `${volume}:${page}`;
+      const text = nashr.get(key);
+      if (text === undefined) throw new Error(`Qira'at ${entry.id}: al-Nashr page ${key} is missing.`);
+      texts.push(text);
+    }
+    return texts.join('');
+  });
+  const stretches = entry.quote.split(/…|\.\.\.|[﴾﴿[\]]/).map(lettersOnly).filter(Boolean);
+  if (stretches.some((text) => text.length >= 6) &&
+      stretches.every((stretch) => cited.some((text) => text.includes(stretch)))) return entry.quote;
+  if (entry.supplied && entry.quote) {
+    throw new Error(`Qira'at ${entry.id}: cannot match the supplied quotation at al-Nashr ${entry.cite.d}.`);
+  }
 }
 
 /* --- placing and grouping ------------------------------------------------- */
@@ -175,7 +192,7 @@ function printedReading(readings, base) {
 function buildWord(at, entries, simple, nashr) {
   const resolved = resolveWitnesses(entries);
   const readings = entries.map((entry) => {
-    if (entry.supplied && entry.quote && !isVerbatim(entry.quote, nashr)) throw new Error(`Qira'at ${entry.id}: the quotation is not al-Nashr's wording.`);
+    const quote = checkedQuote(entry, nashr);
     const { wording, witnesses, outside } = resolved.get(entry.id);
     const form = FORM_FIXES[entry.id] ?? FORM_FIXES[entry.form] ?? entry.form;
     const note = NOTE_FIXES[entry.note] ?? (/^(Variant inserted|Recorded form)/.test(entry.note) ? '' : entry.note);
@@ -189,7 +206,7 @@ function buildWord(at, entries, simple, nashr) {
       by: tidyWording(wording),
       ...(note ? { note } : {}),
       cite: entry.cite,
-      ...(isVerbatim(entry.quote, nashr) ? { quote: entry.quote } : {}),
+      ...(quote ? { quote } : {}),
     };
   });
   const base = simple.slice(at[0] - 1, at[1]).join(' ');
@@ -216,7 +233,7 @@ const surahs = new Map();
 for (const entry of entries) {
   const ref = `${entry.surah}:${entry.verse}`;
   const simple = words(simpleText.get(ref));
-  const placed = entry.supplied ? entry : { ...entry, ...place(entry, simple, words(uthmaniText[ref]?.ar ?? '')) };
+  const placed = entry.supplied ? entry : { ...place(entry, simple, words(uthmaniText[ref]?.ar ?? '')), ...entry };
   const verses = surahs.get(entry.surah) ?? surahs.set(entry.surah, new Map()).get(entry.surah);
   const verse = verses.get(entry.verse) ?? verses.set(entry.verse, { simple, words: new Map() }).get(entry.verse);
   const key = placed.at.join('-');
@@ -242,4 +259,4 @@ for (const [surah, verses] of [...surahs].sort(([a], [b]) => a - b)) {
   }
   writeFileSync(join(OUT, `${surah}.json`), print(surah, built));
 }
-console.log(`Qira'at: ${surahs.size} surahs, ${tally.words} words, ${tally.readings} readings (${tally.seven} among the seven, ${tally.ten} only among the three, ${tally.isolated} isolated); ${tally.quoted} quotations found in al-Nashr.`);
+console.log(`Qira'at: ${surahs.size} surahs, ${tally.words} words, ${tally.readings} readings (${tally.seven} among the seven, ${tally.ten} only among the three, ${tally.isolated} isolated); ${tally.quoted} excerpts matched against their cited pages in al-Nashr.`);

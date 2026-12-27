@@ -3,33 +3,41 @@
    passage, the routes where the names above do not say everything, and the page
    itself at Shamela. */
 import { saysMore } from '../../../lib/qiraat';
+import { nashrReferences, pageLabel, printedPages, wordAnchor } from '../../../lib/qiraat-citations';
 import type { AtlasWord } from '../../../lib/qiraat-data';
 
 interface Props {
   word: AtlasWord;
+  surah: number;
+  verse: number;
 }
 
-const { word } = Astro.props;
-const SHAMELA = 'https://shamela.ws/book/22642/';
+const { word, surah, verse } = Astro.props;
+const [first, last] = word.at;
+const locus = first === last ? `word ${first}` : `words ${first}–${last}`;
+const permalink = `/projects/qiraat/${surah}/#${wordAnchor(verse, word.at)}`;
 
-/* Readings of one word mostly share a passage: each is cited once. */
-const passages = [...new Map(word.readings.map((reading) => [`${reading.cite.page}|${reading.cite.j}`, reading.cite])).values()];
+/* Readings can cite overlapping passages in either edition. */
+const links = [...new Map(word.readings.flatMap((reading) => nashrReferences(reading.cite.d))
+  .map((source) => [source.text, source])).values()];
+const jakani = [...new Set(word.readings.flatMap(({ cite }) => cite.j ? printedPages(cite.j).map(pageLabel) : []))];
 const quotes = [...new Set(word.readings.flatMap((reading) => (reading.quote ? [reading.quote] : [])))];
 const routes = word.readings.filter((reading) => saysMore(reading.by));
-const pages = (value: string) => value.replace(':', ', p. ').replace(/p\. (?=.*–)/, 'pp. ');
 ---
 
 <details class="qa-source">
-  <summary><span>Source:</span> <cite>al-Nashr</cite>, {passages.map((cite) => `vol. ${pages(cite.d)}`).join('; ')}</summary>
+  <summary><span>Source:</span> <cite>al-Nashr</cite>, {links.map((source) => source.text).join('; ')}</summary>
   <div class="qa-source__body">
     {quotes.map((quote) => <blockquote lang="ar" dir="rtl">{quote}</blockquote>)}
     {routes.map((reading) => <p><span class="qa-source__form" lang="ar" dir="rtl">{reading.form}</span> {reading.by}.</p>)}
-    {passages.map((cite) => (
-      <p>
-        <a href={`${SHAMELA}${cite.page}`} target="_blank" rel="noopener noreferrer">Read vol. {pages(cite.d)} at Shamela</a>{' '}
-        <span>(ed. al-Ḍabbāʿ{cite.j && `; ed. al-Jakanī, vol. ${pages(cite.j)}`})</span>
-      </p>
-    ))}
+    <p>
+      Ibn al-Jazarī, <cite>al-Nashr fī al-qirāʾāt al-ʿashr</cite>, ed. al-Ḍabbāʿ.
+      {links.map(({ text, href }, i) => (
+        <Fragment>{i > 0 ? ' · ' : ' '}<a href={href} data-nashr-page target="_blank" rel="noopener noreferrer">{text} at Shamela</a></Fragment>
+      ))}
+    </p>
+    {jakani.length > 0 && <p>Ed. al-Jakanī, {jakani.join('; ')}.</p>}
+    <p><a href={permalink}>HadithCritic, <cite>Qirāʾāt Atlas</cite>, Q {surah}:{verse}, {locus}</a></p>
     {word.rasm?.cite && <p>On the skeletal text: {word.rasm.cite}.</p>}
   </div>
 </details>

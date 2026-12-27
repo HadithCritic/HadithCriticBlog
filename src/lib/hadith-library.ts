@@ -1,36 +1,119 @@
-import editionList from '../data/hadith/reader-editions.json';
-import { narrationCount } from './collection-units';
+/* The hadith library: its categories and texts (src/data/hadith/library.json)
+   with the size of each (texts-index.json, written by the importer). A text is
+   published by listing it in library.json and running the import; a category
+   shows once it holds a text. */
+import { readFileSync, statSync } from 'node:fs';
+import path from 'node:path';
+import library from '../data/hadith/library.json';
+import sizes from '../data/hadith/texts-index.json';
+import type { CompilerRegion } from '../data/hadith/compiler-regions';
+import { prepareText, type HadithText, type TextFile } from './hadith-text';
 
-/**
- * The collections in the /projects/hadith library. Every one is a local edition whose
- * pages are built from the HTML in src/data/hadith/pages/. Titles come from
- * src/data/hadith/reader-editions.json (al-Shamāʾil is listed here, since the edition
- * scripts that read that file do not cover it) and counts from each
- * collection's chapter index.
- */
-export interface LibraryCollection {
-  id: number;
+export interface LibraryText {
   slug: string;
-  title_en: string;
-  title_ar: string;
-  hadith_count: number;
+  category: string;
+  title: string;
+  ar: string;
+  /** The title in plain English. */
+  gloss: string;
+  compiler: string;
+  died: number;
+  origin: string;
+  region: CompilerRegion;
+  /** The transmitter it comes through, shown after the compiler. */
+  via?: string;
+  about: string;
+  /** Whether its page numbers are those of a digital edition, not a printed one. */
+  digitalPages: boolean;
+  reports: number;
+  /** Pages of continuous prose, for a text that is not made of reports. */
+  prosePages: number;
+  chapters: number;
+  /** The books or parts it is divided into; 0 where it has none. */
+  books: number;
+  /** What such a part is called, where it is not a book. */
+  division: string;
+  /** Whether it is read over several pages (lib/hadith-pages.ts). */
+  long: boolean;
 }
 
-const SHAMAIL = {
-  slug: 'al-shama-il-al-muhammadiyah',
-  title_en: "Al-Shama'il al-Muhammadiyah",
-  title_ar: 'الشمائل المحمدية',
-};
+export interface LibraryCategory {
+  id: string;
+  title: string;
+  about: string;
+  texts: LibraryText[];
+}
 
-// Editions without a chapter index state their extent in their own reader.
-const FIXED_COUNTS: Record<string, number> = { 'sahifat-hammam-ibn-munabbih': 138, 'fada-il-makka': 7 };
+interface Size { reports: number; pages: number; books: number; sections: number; words: number }
 
-export const LIBRARY_COLLECTIONS: LibraryCollection[] = [SHAMAIL, ...editionList].map((edition, index) => {
-  const count = narrationCount(edition.slug) ?? FIXED_COUNTS[edition.slug];
-  if (count == null) throw new Error(`No narration count for ${edition.slug}.`);
-  return { id: index + 1, ...edition, hadith_count: count };
-});
+/* Texts over this many Arabic words are read over several pages. */
+const ONE_PAGE_LIMIT = 20_000;
 
-export const SHAMAIL_COLLECTION = LIBRARY_COLLECTIONS[0];
+const LIBRARY_HOME = '/projects/hadith/';
 
-export const LIBRARY_NARRATIONS = LIBRARY_COLLECTIONS.reduce((sum, book) => sum + book.hadith_count, 0);
+function readText(entry: (typeof library.texts)[number]): LibraryText {
+  const size = (sizes as Record<string, Size | undefined>)[entry.slug];
+  if (!size) throw new Error(`Hadith library: ${entry.slug} is listed but not imported. Run scripts/hadith/import-texts.mjs.`);
+  return {
+    slug: entry.slug,
+    category: entry.category,
+    title: entry.title,
+    ar: entry.ar,
+    gloss: entry.gloss,
+    compiler: entry.compiler,
+    died: entry.died,
+    origin: entry.origin,
+    region: entry.region as CompilerRegion,
+    via: entry.via,
+    about: entry.about,
+    digitalPages: entry.pages === 'digital',
+    reports: size.reports,
+    prosePages: size.pages,
+    chapters: size.sections,
+    books: size.books,
+    division: 'division' in entry ? entry.division as string : 'book',
+    long: size.words > ONE_PAGE_LIMIT,
+  };
+}
+
+/** Every published text, by the year its compiler died. */
+export const LIBRARY_TEXTS: LibraryText[] = library.texts.map(readText).sort((a, b) => a.died - b.died);
+
+export const LIBRARY_REPORTS = LIBRARY_TEXTS.reduce((sum, text) => sum + text.reports, 0);
+
+export const LIBRARY_CATEGORIES: LibraryCategory[] = library.categories
+  .map((category) => ({ ...category, texts: LIBRARY_TEXTS.filter((text) => text.category === category.id) }))
+  .filter((category) => category.texts.length > 0);
+
+export const plural = (count: number, one: string, many = `${one}s`): string =>
+  `${count.toLocaleString('en-US')} ${count === 1 ? one : many}`;
+
+/** "160 reports", or "29 pages" for continuous prose. */
+export const extentOf = (text: LibraryText): string =>
+  text.reports ? plural(text.reports, 'report') : plural(text.prosePages, 'page');
+
+/** "97 books" where a text has them, or its sections; null where it is not divided. */
+export const divisionOf = ({ books, division, chapters }: LibraryText): string | null =>
+  (books > 1 ? plural(books, division) : chapters > 1 ? plural(chapters, 'section') : null);
+
+export const textHref = (slug: string): string => `${LIBRARY_HOME}${slug}/`;
+export const pageHref = (slug: string, page: number): string => `${LIBRARY_HOME}${slug}/${page}/`;
+
+/* The texts are read from disk as their pages are built. Bundled, all of them
+   (over 100 MB) would stay in memory for the whole build. */
+const TEXTS = path.resolve('src/data/hadith/texts');
+const KEPT = 2;
+const kept = new Map<string, { changed: number; text: HadithText }>();
+
+/** A text, with the last few read kept for the pages that follow. */
+export function loadText(slug: string): HadithText {
+  const file = path.join(TEXTS, `${slug}.json`);
+  const changed = statSync(file).mtimeMs;
+  const known = kept.get(slug);
+  if (known?.changed === changed) return known.text;
+  const text = prepareText(JSON.parse(readFileSync(file, 'utf8')) as TextFile);
+  kept.delete(slug);
+  kept.set(slug, { changed, text });
+  if (kept.size > KEPT) kept.delete(kept.keys().next().value!);
+  return text;
+}

@@ -1,0 +1,29 @@
+---
+/* Who reads so: the ten first, then those of the ten of whom only another book
+   says it, then everyone else. A long list keeps its end behind a button. */
+import type { Told } from '../../../lib/variants-data';
+
+interface Props {
+  told: Told;
+  all?: boolean;
+}
+
+const SHOWN = 5;
+const { told, all = false } = Astro.props;
+const also = Object.entries(told.also);
+const cutAt = told.others.length > SHOWN + 1 ? SHOWN : told.others.length;
+const first = told.others.slice(0, cutAt);
+const rest = told.others.slice(cutAt);
+---
+
+{(all || told.ten.length > 0) && (
+  <p class="qv-ten">{all ? 'All ten readings' : told.ten.map((one, i) => <Fragment>{i > 0 && ', '}{one.n}{one.how && <Fragment>{' '}<small>{one.how}</small></Fragment>}</Fragment>)}</p>
+)}
+{also.length > 0 && <p class="qv-also"><span>Reports differ:</span> {also.map(([name, books], i) => <Fragment>{i > 0 && ', '}{name}{' '}<small>in {books.join(' and ')}</small></Fragment>)}</p>}
+{told.others.length > 0 && (
+  <div class="qv-others">
+    {first.join('; ')}{rest.length > 0 && (
+      <Fragment>{' '}<details class="qv-more"><summary>and {rest.length} more</summary><span> {rest.join('; ')}</span></details></Fragment>
+    )}
+  </div>
+)}

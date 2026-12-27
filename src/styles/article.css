@@ -14,11 +14,15 @@
    underlines and the wash behind quoted wording. The highlight hues that
    tie one passage to another are the only other colour in the text.
 
-   This file holds the page, the prose, the Arabic and highlight
-   rules, and the base parts of the shared figure vocabulary (.hc-fig).
-   Every component (notes, sources, quotes, tables, figure layouts,
-   media, footnotes, the part divider) lives in article-plates.css,
-   which global.css imports after this one.
+   This file is the frame every post shares: the page, its width, the
+   header and cover, the contents, the prose, the Arabic, tables, notes
+   and the bibliography. The end matter is in article-end.css. It reads the
+   palette below and a post may set its own; it draws no figures.
+
+   A post in its own folder (`<slug>/index.mdx`) draws every figure itself
+   and takes nothing else from the site. The posts that have not moved yet
+   still use the shared kit in article-plates.css, which global.css
+   imports after this file.
 
    Body rules use child combinators (`.hc-article-body > p`) so that a
    figure's own paragraphs and headings take the figure setting rather
@@ -110,6 +114,12 @@
   min-height: 100vh;
 }
 
+/* A post with its own ground carries it up to the site header; without this
+   the header's margin falls outside it and leaves a strip of the site's. */
+.hc-article--own {
+  display: flow-root;
+}
+
 /* The article ends on its own ground and the footer follows directly. */
 body:has(.hc-article) {
   --hc-footer-gap: 0px;
@@ -133,7 +143,7 @@ body:has(.hc-article) {
 .hc-article__grid {
   width: min(100% - (var(--pad) * 2), var(--article-width));
   margin-inline: auto;
-  padding-block: clamp(var(--space-lg), 5vw, var(--space-2xl)) clamp(var(--space-2xl), 8vw, var(--space-3xl));
+  padding-block: clamp(var(--space-xl), 5vw, var(--space-2xl)) clamp(var(--space-2xl), 8vw, var(--space-3xl));
 }
 
 .hc-article__main {
@@ -145,9 +155,7 @@ body:has(.hc-article) {
 .hc-article :is(
   .hc-contents__label,
   .hc-fig__kicker,
-  .hc-fig__label,
-  .hc-end__label,
-  .hc-head__folio
+  .hc-fig__label
 ) {
   font: 600 var(--fs-xs)/1.4 var(--font-ui);
   font-variant-caps: normal;
@@ -159,108 +167,139 @@ body:has(.hc-article) {
 }
 
 /* ── Header: the opening ──────────────────────────────────────────
-   A centred block: branch and title, the cover image directly beneath at up
-   to 60rem, rounded like every other image on the site, then the standfirst
-   and a one-line byline. The back link stays at the column's left edge.
-   Every rule is scoped to .hc-article: this file is global, and house.css
-   uses .hc-head too. */
+   One opening for every study (ArticleHeader.astro): the trail, the title,
+   the cover, the standfirst and byline, then the closed contents, all on the
+   page's axis. Sizes follow the column's width. Every rule is scoped to
+   .hc-article: this file is global, and house.css uses .hc-head too. */
 
 .hc-article .hc-head {
   width: min(100% - (var(--pad) * 2), var(--article-width));
-  margin: clamp(var(--space-lg), 6vw, var(--space-2xl)) auto 0;
+  margin: var(--space-sm) auto 0;
+  container: hc-head / inline-size;
 }
 
-.hc-article .hc-head__back {
+.hc-article .hc-head__trail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  column-gap: var(--space-xs);
+  color: var(--r-ink-3);
+  font-size: var(--fs-sm);
+  line-height: 1.3;
+}
+
+.hc-article .hc-head__trail > * {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2xs);
   min-height: 44px;
-  margin-bottom: var(--space-sm);
-  color: var(--r-ink-3);
-  font: 500 var(--fs-sm)/1 var(--font-ui);
+}
+
+.hc-article .hc-head__trail > :not(:first-child)::before {
+  content: "/";
+  margin-right: var(--space-xs);
+  color: var(--r-rule-strong);
+}
+
+.hc-article .hc-head__trail a {
+  color: var(--r-ink-2);
   text-decoration: none;
   transition: color var(--motion-fast) ease;
 }
 
-.hc-article .hc-head__back:hover {
+.hc-article .hc-head__trail a[data-category],
+.hc-article .hc-head__trail a:hover {
   color: var(--r-accent);
 }
 
-.hc-article .hc-head__leaf {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.hc-article .hc-head__copy {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 0;
-  text-align: center;
-}
-
-.hc-article .hc-head__kicker-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: center;
-  gap: var(--space-3xs) var(--space-sm);
-  margin: 0 0 var(--space-sm);
-}
-
-.hc-article .hc-head__kicker {
-  color: var(--r-accent);
-  font: 600 var(--fs-xs)/1.4 var(--font-ui);
-  text-decoration: none;
-}
-
-.hc-article .hc-head__kicker:hover {
+.hc-article .hc-head__trail a[data-category]:hover {
   color: var(--r-accent-hover);
-  text-decoration: underline;
-  text-underline-offset: 0.25em;
-}
-
-.hc-article .hc-head__folio {
-  display: none;
 }
 
 .hc-article .hc-head__title {
-  max-width: 24ch;
-  margin: 0;
+  --head-size: clamp(2.1rem, 6cqi, 4.6rem);
+  max-width: none;
+  margin: clamp(var(--space-sm), 3cqi, var(--space-lg)) 0 0;
   color: var(--r-ink);
-  font: 480 var(--fs-2xl)/1.1 var(--font-editorial);
-  letter-spacing: -0.02em;
-  text-wrap: balance;
-  font-optical-sizing: auto;
+  font-family: var(--font-editorial);
+  font-weight: 400;
+  text-align: center;
 }
 
-/* ʿayn and hamza come from the fallback face; see ArticleHeader. */
-.hc-article .hc-head__tl {
-  margin-inline: 0.05em;
+.hc-article .hc-head__title--medium {
+  --head-size: clamp(1.95rem, 5.2cqi, 4rem);
+}
+
+.hc-article .hc-head__title--long {
+  --head-size: clamp(1.75rem, 4.5cqi, 3.5rem);
+}
+
+.hc-article :is(.hc-head__headline, .hc-head__subtitle) {
+  display: block;
+  text-wrap: balance;
+}
+
+.hc-article .hc-head__headline {
+  font-size: var(--head-size);
+  line-height: 1.07;
+  letter-spacing: -0.015em;
+}
+
+.hc-article .hc-head__subtitle {
+  margin-top: 0.45em;
+  color: var(--r-ink-2);
+  font-size: clamp(1.05rem, 3.1cqi, 2.1rem);
+  font-style: italic;
+  line-height: 1.25;
+}
+
+.hc-article .hc-head__plate {
+  width: min(100%, 60rem);
+  margin: clamp(var(--space-md), 4cqi, var(--space-xl)) auto 0;
+}
+
+.hc-article .hc-head__plate img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+  background: var(--r-sunk);
+  object-fit: cover;
+}
+
+.hc-article .hc-head__plate figcaption {
+  max-width: 44rem;
+  margin: var(--space-xs) auto 0;
+  color: var(--r-ink-3);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  text-align: center;
+  text-wrap: pretty;
 }
 
 .hc-article .hc-head__intro {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  width: min(100%, 44rem);
+  margin: clamp(var(--space-md), 3cqi, var(--space-lg)) auto 0;
   text-align: center;
 }
 
 .hc-article .hc-head__standfirst {
-  max-width: 44rem;
-  margin: clamp(var(--space-md), 3vw, var(--space-lg)) 0 0;
-  color: var(--r-ink-2);
-  font: 400 var(--fs-md)/1.55 var(--font-body);
-  text-wrap: pretty;
+  margin: 0;
+  color: var(--r-ink);
+  font-size: clamp(1.1rem, 1.04rem + 0.25vw, 1.25rem);
+  line-height: 1.45;
+  text-wrap: balance;
 }
 
 .hc-article .hc-head__meta {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  margin: var(--space-xs) 0 0;
+  margin: var(--space-xs) 0 var(--space-md);
   color: var(--r-ink-3);
-  font: 400 var(--fs-sm)/1.6 var(--font-ui);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
   font-variant-numeric: lining-nums;
 }
 
@@ -286,43 +325,14 @@ body:has(.hc-article) {
   font-weight: 500;
 }
 
-.hc-article .hc-head__plate {
-  position: relative;
-  width: min(100%, 60rem);
-  margin: clamp(var(--space-md), 4vw, var(--space-xl)) auto 0;
-  overflow: hidden;
-  border-radius: 12px;
-  aspect-ratio: var(--plate-ratio, 16 / 9);
-  background: var(--r-sunk);
+.hc-article .hc-head .hc-contents--inline {
+  margin: 0;
+  text-align: left;
 }
 
-.hc-article .hc-head__plate img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 100% 50%;
-}
-
-/* An older thumbnail carries its title in the image, so it is shown whole. */
-.hc-article .hc-head__plate:not(.hc-head__plate--engraving) img {
-  object-fit: contain;
-  object-position: center;
-}
-
-@media (max-width: 679px) {
-  .hc-article .hc-head {
-    margin-top: var(--space-md);
-  }
-
-  .hc-article .hc-head__title {
-    max-width: none;
-    font-size: var(--fs-xl);
-  }
-
-  .hc-article .hc-head__plate {
-    border-radius: 8px;
+@media (min-width: 900px) {
+  .hc-article .hc-head .hc-contents--inline li a {
+    font-size: var(--fs-sm);
   }
 }
 
@@ -467,19 +477,35 @@ body:has(.hc-article) {
 
 /* Section heads: space above does the separating, not a rule or an eyebrow. */
 .hc-article-body > h2 {
-  margin: clamp(var(--space-2xl), 8vw, var(--space-3xl)) 0 var(--space-sm);
+  counter-increment: hc-section;
+  margin: clamp(3.5rem, 2.5rem + 4vw, 5.5rem) 0 var(--space-md);
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--r-rule-strong);
   color: var(--r-ink);
-  font: 500 var(--fs-xl)/1.18 var(--font-editorial);
-  letter-spacing: -0.015em;
+  font: 500 clamp(1.65rem, 1.35rem + 1.1vw, 2.2rem)/1.14 var(--font-editorial);
+  letter-spacing: -0.014em;
   text-wrap: balance;
   font-optical-sizing: auto;
   scroll-margin-top: calc(var(--site-header-height) + 1.5rem);
 }
 
+.hc-article--numbered .hc-article-body > h2::before {
+  content: counter(hc-section, decimal-leading-zero) / "";
+  display: block;
+  margin-bottom: var(--space-sm);
+  color: var(--r-accent);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.1em;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
 .hc-article-body > h3 {
-  margin: 2.2em 0 0.55em;
+  margin: clamp(2.5rem, 2rem + 2vw, 3.25rem) 0 var(--space-sm);
   color: var(--r-ink);
-  font: italic 500 var(--fs-lg)/1.3 var(--font-editorial);
+  font: 600 clamp(1.25rem, 1.15rem + 0.4vw, 1.4rem)/1.28 var(--font-editorial);
+  letter-spacing: -0.006em;
   text-wrap: balance;
   scroll-margin-top: calc(var(--site-header-height) + 1.5rem);
 }
@@ -651,411 +677,377 @@ body:has(.hc-article) {
 .hc-mark--red { --hc-mark-hue: var(--r-mark-red); }
 .hc-mark--violet { --hc-mark-hue: var(--r-mark-violet); }
 
-/* ── Figures: the shared vocabulary ───────────────────────────── */
+/* ── Markdown quotations ──────────────────────────────────────── */
 
-/* Articles that need structure beyond prose (a comparison, a sequence,
-   a ledger, a set of profiles) build it from these classes and nothing
-   else, so every figure in the archive is drawn the same way.
-
-     .hc-fig            a figure block
-       --cols           cells across, as many as fit
-       --c2 --c3 --c4   cells across, a fixed count
-       --flow           a sequence; joins between the cells
-       --rows           label and value, one row each
-       --lead           an opening summary: no cell rules
-     .hc-fig__item      a cell
-     .hc-fig__join      text or an arrow between cells of a flow
-     .hc-fig__label     the figure's own label, above it
-     .hc-fig__kicker    a cell's small caps label
-     .hc-fig__title     a cell's heading (h3 and h4 take it too)
-     .hc-fig__ar        Arabic inside a figure
-     .hc-fig__quote     a quoted line inside a figure
-     .hc-fig__note      secondary text
-     .hc-fig__tags      a run of short terms
-     .hc-fig__caption   a caption below the figure                      */
-
-.hc-fig {
+/* A Markdown quotation: a short passage with no author, set in. */
+.hc-article-body > blockquote {
   margin: var(--space-block) 0;
-  font-size: 0.94em;
-  line-height: 1.6;
+  padding: 0 0 0 1.4rem;
+  border: 0;
+  border-left: 1px solid var(--r-rule-strong);
+  background: none;
+  color: var(--r-ink-2);
+  font-size: 0.97em;
+  line-height: 1.7;
 }
 
-.hc-fig .hc-fig {
-  margin: var(--space-sm) 0 0;
-  font-size: 1em;
+.hc-article-body > blockquote p {
+  margin: 0 0 0.65em;
 }
 
-.hc-fig > :last-child,
-.hc-fig__item > :last-child {
+.hc-article-body > blockquote > :last-child {
   margin-bottom: 0;
 }
 
-.hc-fig :is(p, ul, ol) {
-  margin: 0 0 0.6em;
+/* ── Tables ───────────────────────────────────────────────────── */
+
+/* One table for every blog page, Markdown or component, set like a book
+   table: a numbered caption when there is one, a heavy rule above and
+   below, a hairline under the head and between rows, no fills or boxes.
+   The first column names the row. */
+.hc-article-body {
+  counter-reset: hc-section hc-table;
 }
 
-.hc-fig :is(ul, ol) {
-  padding-left: 1.2em;
+.hc-article .hc-article-body .hc-table {
+  margin: var(--space-block) 0;
 }
 
-.hc-fig li {
-  margin: 0.2em 0;
+.hc-article .hc-article-body .hc-table:has(> .hc-table__caption) {
+  counter-increment: hc-table;
 }
 
-.hc-fig__label {
-  margin: 0 0 var(--space-2xs);
-  color: var(--r-ink-3);
-  font-size: 1.04em;
-  font-weight: 500;
-  line-height: 1.4;
-}
-
-.hc-fig__kicker {
-  display: block;
-  margin: 0 0 var(--space-3xs);
-  color: var(--r-ink-3);
+.hc-article .hc-table__caption {
+  margin: 0 0 0.6rem;
+  color: var(--r-ink-2);
   font-size: 1.02em;
-  font-style: normal;
-  font-weight: 500;
-  line-height: 1.35;
-}
-
-.hc-fig :is(h2, h3, h4, h5),
-.hc-fig__title {
-  display: block;
-  margin: 0 0 var(--space-3xs);
-  color: var(--r-ink);
-  font: 500 1.12em/1.3 var(--font-editorial);
-  font-variant-caps: normal;
-  letter-spacing: 0;
+  font-style: italic;
+  line-height: 1.4;
   text-wrap: balance;
 }
 
-.hc-fig :is(h2) {
-  font: 500 var(--fs-lg)/1.2 var(--font-editorial);
+.hc-article .hc-table__number {
+  margin-right: 0.5em;
+  color: var(--r-accent);
+  font-size: var(--fs-xs);
+  font-style: normal;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  vertical-align: 0.1em;
 }
 
-.hc-fig__ar {
-  display: block;
-  margin: 0.15rem 0 var(--space-2xs);
-  color: var(--r-ink);
-  direction: rtl;
-  text-align: right;
+.hc-article .hc-table__number::after {
+  content: " " counter(hc-table);
 }
 
-span.hc-fig__ar {
-  display: inline;
+.hc-article-body .hc-table__scroll {
+  overflow-x: auto;
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
 }
 
-.hc-fig__quote {
-  font-style: italic;
-}
-
-.hc-fig__note {
-  display: block;
-  color: var(--r-ink-2);
-  font-size: 0.95em;
-}
-
-.hc-fig__tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.1rem 0;
-  margin: var(--space-2xs) 0 0;
-  padding: 0;
-  list-style: none;
-  color: var(--r-ink-3);
-  font-size: 0.94em;
-  font-style: italic;
-}
-
-.hc-fig__tags > * {
+.hc-article-body table {
+  width: 100%;
   margin: 0;
+  border: 0;
+  border-block: 2px solid var(--r-ink-2);
+  border-collapse: collapse;
+  background: none;
+  font-size: 0.94em;
+  line-height: 1.5;
+  font-variant-numeric: lining-nums;
+}
+
+.hc-article-body table th {
+  padding: 0.65rem 1rem 0.55rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--r-ink-3);
+  background: none;
+  color: var(--r-ink-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: left;
+  vertical-align: bottom;
+}
+
+.hc-article-body table td {
+  padding: 0.65rem 1rem 0.65rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--r-rule);
+  background: none;
+  color: var(--r-ink);
+  vertical-align: top;
+  text-wrap: pretty;
+}
+
+.hc-article-body table :is(th, td):last-child {
+  padding-right: 0;
+}
+
+.hc-article-body table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.hc-article-body table td {
+  color: var(--r-ink-2);
+}
+
+.hc-article-body table td:first-child {
+  color: var(--r-ink);
+}
+
+.hc-article-body table a {
+  color: inherit;
+}
+
+.hc-article-body table :is(td, th):is(:lang(ar), [dir="rtl"]) {
   font-weight: 400;
 }
 
-.hc-fig__tags > :not(:last-child)::after {
-  content: ",";
-  margin-right: 0.35em;
-  font-style: normal;
-}
-
-.hc-fig__caption {
-  margin: var(--space-xs) 0 0;
+/* A comparison greys the rows where every witness agrees. */
+.hc-article .hc-table--diff tr.is-same td {
   color: var(--r-ink-3);
-  font-size: 0.94em;
 }
 
-.hc-fig__ornament {
+.hc-article .hc-table--diff tr:not(.is-same) td {
+  background: color-mix(in srgb, var(--r-accent) 7%, transparent);
+}
+
+/* A wide table on a wide screen keeps readable cells and scrolls rather
+   than crush; on a phone a table of three or more columns becomes a list
+   of entries, each cell under its column's name. */
+.hc-article-body .hc-table:not(.hc-table--stack) table:has(th:nth-child(3)) {
+  min-width: 34rem;
+}
+
+@container article-body (max-width: 34rem) {
+  .hc-article-body .hc-table--stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .hc-article-body .hc-table--stack :is(table, tbody, tr, td) {
+    display: block;
+    width: auto;
+  }
+
+  .hc-article-body .hc-table--stack tr {
+    padding: 0.7rem 0;
+    border-bottom: 1px solid var(--r-rule-strong);
+  }
+
+  .hc-article-body .hc-table--stack tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .hc-article-body .hc-table--stack td {
+    padding: 0.2rem 0;
+    border: 0;
+  }
+
+  .hc-article-body .hc-table--stack td:not(:first-child)[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--r-ink-3);
+    font-size: var(--fs-xs);
+    font-weight: 500;
+    line-height: 1.5;
+  }
+
+  .hc-article .hc-table--stack.hc-table--diff tr:not(.is-same) td {
+    background: none;
+  }
+
+  .hc-article .hc-table--stack.hc-table--diff tr:not(.is-same) {
+    background: color-mix(in srgb, var(--r-accent) 7%, transparent);
+  }
+}
+
+/* ── Images ───────────────────────────────────────────────────── */
+
+.hc-article-body > figure:has(> img) > img {
+  display: block;
+  width: 100%;
+}
+
+/* ── Notes and works cited ────────────────────────────────────── */
+
+/* Note calls: a numeral in the accent. */
+.hc-article-body sup {
+  line-height: 0;
+}
+
+.hc-article-body sup a[data-footnote-ref] {
+  padding: 0 0.1em;
+  color: var(--r-accent);
+  font: 600 0.72em var(--font-ui);
+  font-variant-numeric: lining-nums;
+  text-decoration: none;
+}
+
+.hc-article-body sup a[data-footnote-ref]:hover {
+  color: var(--r-accent-hover);
+  text-decoration: underline;
+}
+
+.hc-article-body > .footnotes {
+  margin-top: 4rem;
+  color: var(--r-ink-2);
+  font-size: 0.86em;
+  line-height: 1.6;
+}
+
+/* Most articles introduce their notes with their own heading; the label
+   only appears when nothing does. */
+.hc-article-body > h2 + .footnotes {
+  margin-top: 0;
+}
+
+.hc-article-body > h2 + .footnotes::before {
   display: none;
 }
 
-/* A link that is a whole entry (a related study with a label and a line of
-   description) is set like a cell: ruled above, its title in the ink. */
-.hc-article-body .hc-fig a:has(> :is(p, strong, span)) {
+.hc-article-body > .footnotes::before {
+  content: "Notes";
   display: block;
-  padding: var(--space-xs) 0 var(--space-sm);
-  border-top: 1px solid var(--r-rule-strong);
-  color: inherit;
-  text-decoration: none;
-}
-
-.hc-fig a:has(> :is(p, strong, span)) > span:first-child {
-  display: block;
-  color: var(--r-ink-3);
+  margin-bottom: 0.6rem;
+  color: var(--r-accent);
   font: 600 var(--fs-xs)/1.4 var(--font-ui);
 }
 
-.hc-fig a:has(> :is(p, strong, span)) > strong {
-  display: block;
-  margin: 0.1rem 0 var(--space-3xs);
-  font: 500 1.12em/1.3 var(--font-editorial);
-  transition: color var(--motion-fast) ease;
-}
-
-.hc-fig a:has(> :is(p, strong, span)) > p {
-  margin: 0;
-  color: var(--r-ink-2);
-}
-
-.hc-fig a:has(> :is(p, strong, span)):hover > strong {
-  color: var(--r-accent);
-}
-
-.hc-fig__tags :is(b, strong) {
-  margin-right: 0.35em;
-  color: var(--r-ink-2);
-  font-style: normal;
-  font-weight: 600;
-}
-
-/* An opening summary sits under the header like an abstract. */
-.hc-fig--lead {
-  padding-block: var(--space-sm) var(--space-md);
-  border-block: 1px solid var(--r-rule);
-  font-size: 0.98em;
-}
-
-.hc-fig--lead .hc-fig__item {
-  padding: 0;
-  border: 0;
-}
-
-.hc-fig .hc-fig--lead {
-  padding: 0;
-  border: 0;
-}
-
-/* ── End matter ───────────────────────────────────────────────── */
-
-/* Topics and the neighbouring studies as text, then three studies from the
-   branch as cards and a closing band with the email signup. */
-.hc-end {
-  margin-top: var(--space-2xl);
-}
-
-.hc-end__label {
-  margin-right: var(--space-2xs);
-  color: var(--r-ink-3);
-  font-size: var(--fs-sm);
-  font-weight: 500;
-  line-height: 1.3;
-}
-
-.hc-end__topics {
-  margin: 0;
-  color: var(--r-ink-2);
-  font: 400 var(--fs-base)/1.6 var(--font-body);
-}
-
-.hc-further {
-  margin-top: var(--space-2xl);
-}
-
-.hc-article .hc-further__title {
-  margin: 0 0 var(--space-md);
-  color: var(--r-ink);
-  font: 500 var(--fs-xl)/1.2 var(--font-editorial);
-  text-align: center;
-}
-
-.hc-further__title a {
-  color: inherit;
-  text-decoration: underline;
-  text-decoration-color: var(--r-rule-accent);
-  text-underline-offset: 0.2em;
-}
-
-.hc-further__title a:hover {
-  color: var(--r-accent);
-}
-
-.hc-further__grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-sm);
+.hc-article-body > .footnotes ol {
   margin: 0;
   padding: 0;
   list-style: none;
+  counter-reset: hc-note;
 }
 
-.hc-further__card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2xs);
-  padding: var(--space-xs) var(--space-xs) var(--space-sm);
-  border: 1px solid var(--r-rule);
-  border-radius: 12px;
-  background: var(--r-surface);
-  transition: border-color var(--motion-fast) ease;
+.hc-article-body > .footnotes li {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  margin: 0;
+  padding: 0.45rem 0;
+  counter-increment: hc-note;
+  scroll-margin-top: calc(var(--site-header-height) + 1.5rem);
 }
 
-.hc-further__card:hover {
-  border-color: var(--r-rule-accent);
-}
-
-.hc-further__card img {
-  width: 100%;
-  aspect-ratio: 3 / 2;
-  margin-bottom: var(--space-3xs);
-  border-radius: 8px;
-  object-fit: cover;
-}
-
-.hc-further__date {
-  color: var(--r-ink-3);
-  font: 400 var(--fs-xs)/1.4 var(--font-ui);
+.hc-article-body > .footnotes li::before {
+  content: counter(hc-note);
+  margin-top: 0.15em;
+  color: var(--r-accent);
+  font: 600 var(--fs-xs)/1.6 var(--font-ui);
   font-variant-numeric: lining-nums tabular-nums;
 }
 
-.hc-further__link {
-  color: var(--r-ink);
-  font: 600 var(--fs-base)/1.35 var(--font-ui);
-  text-decoration: none;
-  text-wrap: balance;
-}
-
-/* The title link covers the card. */
-.hc-further__link::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-}
-
-.hc-further__card:hover .hc-further__link {
-  color: var(--r-accent);
-}
-
-.hc-further__desc {
-  display: -webkit-box;
-  margin: 0;
-  overflow: hidden;
-  color: var(--r-ink-2);
-  font: 400 var(--fs-sm)/1.55 var(--font-ui);
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-}
-
-/* Closing band: the signup as the page's last action, in the frame of the
-   site search and the subscribe pop-up (dispatch.css sets what is inside).
-   A faint eight-point star, the site's emblem, sits in the far corner. */
-.hc-end__band {
-  position: relative;
-  margin-top: var(--space-2xl);
-  padding: clamp(1.5rem, 5vw, 2.5rem) clamp(1.25rem, 5vw, 2.75rem) clamp(1.25rem, 4vw, 2rem);
-  overflow: hidden;
-  border: 0;
-  border-top: 1px solid var(--dp-edge);
-  border-radius: 18px;
-  background: var(--dp-glow), var(--dp-bg);
-  box-shadow: 0 30px 80px -40px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(255, 255, 255, 0.05);
-  scroll-margin-top: 6rem;
-}
-
-.hc-end__band::after {
-  content: "";
-  position: absolute;
-  top: -5rem;
-  right: -5rem;
-  width: 14rem;
-  height: 14rem;
-  border: 1px solid color-mix(in srgb, var(--dp-gold) 12%, transparent);
-  pointer-events: none;
-  transform: rotate(45deg);
-}
-
-.hc-end__band::before {
-  content: "";
-  position: absolute;
-  top: -5rem;
-  right: -5rem;
-  width: 14rem;
-  height: 14rem;
-  border: 1px solid color-mix(in srgb, var(--dp-gold) 12%, transparent);
-  pointer-events: none;
-}
-
-.hc-end__band > * {
-  position: relative;
-  z-index: 1;
-}
-
-.hc-end__band .dispatch__title {
-  max-width: 22ch;
-}
-
-.hc-turn {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-md) var(--space-lg);
-  margin-top: var(--space-xl);
-}
-
-.hc-turn__link {
-  color: var(--r-ink);
-  text-decoration: none;
-}
-
-.hc-turn__link .hc-end__label {
-  display: block;
-  margin: 0 0 var(--space-3xs);
-}
-
-.hc-turn__link--later {
+.hc-article-body > .footnotes li > * {
   grid-column: 2;
-  text-align: right;
 }
 
-.hc-turn__title {
-  display: block;
-  font: 480 var(--fs-lg)/1.25 var(--font-editorial);
-  letter-spacing: -0.01em;
-  text-wrap: balance;
-  transition: color var(--motion-fast) ease;
+.hc-article-body > .footnotes li p {
+  margin: 0 0 0.4em;
 }
 
-.hc-turn__link:hover .hc-turn__title {
+.hc-article-body > .footnotes li p:last-child {
+  margin-bottom: 0;
+}
+
+.hc-article-body > .footnotes li:target {
+  background: var(--r-sunk);
+}
+
+.hc-article-body > .footnotes a[data-footnote-backref] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 32px;
+  color: var(--r-ink-3);
+  font-family: var(--font-ui);
+  text-decoration: none;
+}
+
+.hc-article-body > .footnotes a[data-footnote-backref]:hover {
   color: var(--r-accent);
 }
 
-@media (max-width: 679px) {
-  .hc-further__grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .hc-turn {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .hc-turn__link--later {
-    grid-column: 1;
-    text-align: left;
-  }
+/* Where an article sets its own visible "Footnotes" heading, the generated
+   label would be announced a second time; it stays as the list's name only. */
+.hc-article-body > h2#footnotes + .footnotes > #footnote-label {
+  display: none;
 }
 
-/* ── Small screens ────────────────────────────────────────────── */
+/* Section heads over the end matter are set smaller than argument sections. */
+.hc-article-body > h2:is(#footnotes, #notes, #footnote-label, #bibliography, #references, #sources, #source-notes, [id*="bibliography"], [id*="references"], [id*="footnote"]) {
+  margin-top: 4rem;
+  font-size: var(--fs-lg);
+}
+
+.hc-works {
+  margin-top: 4rem;
+}
+
+.hc-works > h2 {
+  margin: 0 0 0.6rem;
+  font: 500 var(--fs-lg)/1.2 var(--font-editorial);
+}
+
+.hc-works__list,
+.hc-article-body > :is(h2#bibliography, h2#references, h2[id*="bibliography"], h2[id*="references"], h3#primary-sources, h3#secondary-sources) ~ :is(ul, ol) {
+  margin: 0.75rem 0 2.25rem;
+  padding: 0;
+  list-style: none;
+  color: var(--r-ink-2);
+  font-size: 0.94em;
+  line-height: 1.55;
+  counter-reset: hc-work;
+}
+
+/* Numbered entries under hairlines, the number set in the margin beside
+   the entry rather than hung by a negative indent. */
+.hc-works__list li,
+.hc-article-body > :is(h2#bibliography, h2#references, h2[id*="bibliography"], h2[id*="references"], h3#primary-sources, h3#secondary-sources) ~ :is(ul, ol) > li {
+  position: relative;
+  margin: 0;
+  padding: 0.45rem 0 0.45rem 2.4rem;
+  border-bottom: 1px solid var(--r-rule);
+  counter-increment: hc-work;
+}
+
+.hc-works__list li::before,
+.hc-article-body > :is(h2#bibliography, h2#references, h2[id*="bibliography"], h2[id*="references"], h3#primary-sources, h3#secondary-sources) ~ :is(ul, ol) > li::before {
+  content: counter(hc-work, decimal-leading-zero);
+  position: absolute;
+  top: 0.95rem;
+  left: 0;
+  color: var(--r-ink-3);
+  font: 500 var(--fs-xs)/1 var(--font-ui);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* Subheads inside the end matter (any h3 after the bibliography head) are
+   labels, set below the size of the head they sit under. */
+.hc-article-body > h3:is(#primary-sources, #secondary-sources),
+.hc-article-body > h2:is(#bibliography, #references, [id*="bibliography"], [id*="references"]) ~ h3 {
+  color: var(--r-accent);
+  font: 600 var(--fs-xs)/1.4 var(--font-ui);
+}
+
+.hc-works__author {
+  color: var(--r-ink);
+  font-weight: 600;
+}
+
+.hc-works__list cite {
+  color: var(--r-ink);
+}
+
+/* ── Print ────────────────────────────────────────────────────── */
 
 @media print {
   .hc-contents,
@@ -1077,12 +1069,5 @@ span.hc-fig__ar {
 
   .hc-article .hc-source-mark--alt {
     text-decoration-style: dotted;
-  }
-}
-
-/* Tablet step for the title, between the desktop and phone sizes. */
-@media (min-width: 680px) and (max-width: 1100px) {
-  .hc-article .hc-head__title {
-    font-size: var(--fs-2xl);
   }
 }

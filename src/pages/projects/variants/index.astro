@@ -1,0 +1,73 @@
+---
+/* The front page of the Qur'an Variants Atlas: what it holds and every surah,
+   shaded by how many readings are recorded in it. */
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import suraNames from '../../../data/quran/quran-sura-names.json';
+import { plural } from '../../../lib/qiraat';
+import { variantsHref, variantSurahs, type SurahCount } from '../../../lib/variants-data';
+import { OG } from '../../../lib/seo';
+import '../../../styles/home.css';
+import '../../../styles/plates.css';
+import '../../../styles/qiraat-apparatus.css';
+import '../../../styles/qiraat-reader.css';
+import '../../../styles/project-qiraat.css';
+import '../../../styles/variants.css';
+
+const total = (key: keyof SurahCount) => variantSurahs.reduce((sum, one) => sum + one[key], 0);
+const n = (value: number) => value.toLocaleString('en-US');
+/* Shaded by quarters of the surahs, as short ones would all look alike by count. */
+const ranked = variantSurahs.map((one) => one.readings).sort((a, b) => a - b);
+const levelOf = (readings: number) => 1 + [0.25, 0.5, 0.75].filter((share) => readings > ranked[Math.floor(ranked.length * share)]).length;
+const HOLDS = [
+  { title: 'The ten readings', text: 'What al-Nashr of Ibn al-Jazarī records of the ten readers and their transmitters, as in the Qira’at Atlas.' },
+  { title: 'Readings outside the ten', text: 'Those reported by Abū ʿUbayd, Ibn Abī Dāwūd, Ibn Khālawayh, Ibn Jinnī and al-Nawzāwāzī, each with its readers and the page of the book.' },
+  { title: 'Modern studies', text: 'Readings recorded by Shady Nasser, and by Marijn van Putten and Hythem Sidky, and the editions of single manuscripts.' },
+  { title: 'Manuscripts', text: 'What the letters of early manuscripts have. Each folio opens with its transcription and, where we have one, its photograph.' },
+];
+---
+
+<BaseLayout
+  image={OG.qiraat}
+  title="Qur’an Variants Atlas | HadithCritic Projects"
+  description="Every recorded reading of the Qur’an, verse by verse: the ten readings, the books of rare readings, modern studies and early manuscripts."
+  noindex
+>
+  <div class="home pl-page qa-page qv-page" data-plate="resources">
+    <header class="pl-hero qa-top" aria-labelledby="qv-title">
+      <div class="qa-top__inner">
+        <div>
+          <p class="pl-hero__kicker"><a href="/projects/">Projects</a></p>
+          <h1 id="qv-title" class="pl-hero__title">Qur’an Variants Atlas</h1>
+          <p class="qa-top__sub">{n(total('readings'))} readings recorded beside the printed text, in {n(total('verses'))} verses. {n(total('outside'))} of them are outside the ten readings.</p>
+        </div>
+        <p class="qa-top__ar" lang="ar" dir="rtl" aria-hidden="true">القراءات</p>
+      </div>
+    </header>
+
+    <div class="pl-wrap qa-read">
+      <section class="pl-sheet qa-sheet qa-intro" aria-labelledby="qv-holds">
+        <h2 id="qv-holds" class="sr-only">What it holds</h2>
+        <dl class="qv-holds">
+          {HOLDS.map((one) => <div><dt>{one.title}</dt><dd>{one.text}</dd></div>)}
+        </dl>
+        <p class="qv-pilot"><b>Draft preview.</b> Our translation is written for {n(total('english'))} verses so far. The other verses show the Arabic, the transliteration and the sources.</p>
+      </section>
+
+      <section class="pl-sheet qa-index" aria-labelledby="qv-surahs">
+        <h2 id="qv-surahs" class="sr-only">Surahs</h2>
+        <p class="qa-index__legend"><span>Fewer readings</span>{[1, 2, 3, 4].map((level) => <i data-level={level}></i>)}<span>More</span></p>
+        <ol>
+          {variantSurahs.map((one) => (
+            <li>
+              <a href={variantsHref(one.n)} data-level={levelOf(one.readings)}>
+                <span class="qa-index__n">{one.n}</span>
+                <span class="qa-index__name">{suraNames[one.n - 1].latin}<small>{plural(one.readings, 'reading')}{one.english === 0 && ', no English yet'}</small></span>
+                <span class="qa-index__ar" lang="ar" dir="rtl">{suraNames[one.n - 1].ar}</span>
+              </a>
+            </li>
+          ))}
+        </ol>
+      </section>
+    </div>
+  </div>
+</BaseLayout>

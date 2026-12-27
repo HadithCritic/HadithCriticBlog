@@ -10,44 +10,16 @@
      tafsir library (default: ~/Desktop/Tafsir/Tafsir al-Tabari). It counts the
      Arabic edition's commentary passages and editor's notes and how many of
      each have English.
-   - Mujāhid: the reports in the page bodies under src/data/tafsir/pages/mujahid/,
-     each of which holds its Arabic and its English.
-   - al-Thawrī: the reports in src/data/tafsir/commentaries/thawri.json.
-   - al-Zamakhsharī: src/data/tafsir/pages/zamakhshari/index.json, where
-     scripts/tafsir/build-tafsir-zamakhshari.mjs records the printed pages of the
-     Arabic export and of the translation. */
+   - Mujāhid and al-Thawrī: the reports in src/data/tafsir/commentaries/.
+   - al-Zamakhsharī: the passages of src/data/tafsir/zamakhshari/, written by
+     build-tafsir-kashshaf.mjs from the reviewed master, all of it translated. */
 
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-/** Removes tags until none are left, so a tag split by another cannot survive. */
-const stripTags = (html) => {
-  let text = html;
-  for (let previous = ''; text !== previous; ) {
-    previous = text;
-    text = text.replace(/<[^>]*>/g, '');
-  }
-  return text;
-};
-
 const tabariDir = resolve(process.argv[2] ?? join(homedir(), 'Desktop', 'Tafsir', 'Tafsir al-Tabari'));
-const pagesRoot = resolve('src/data/tafsir/pages');
 const json = (file) => JSON.parse(readFileSync(file, 'utf8'));
-
-function reportsOf(id) {
-  let arabic = 0;
-  let english = 0;
-  for (const file of readdirSync(join(pagesRoot, id)).filter((f) => f.endsWith('.html'))) {
-    const html = readFileSync(join(pagesRoot, id, file), 'utf8');
-    for (const [report] of html.matchAll(/<article class="report"[\s\S]*?<\/article>/g)) {
-      arabic++;
-      const text = report.match(/report__column--en[\s\S]*?<div class="report__text">([\s\S]*?)<\/div>/)?.[1] ?? '';
-      if (stripTags(text).trim().length > 1) english++;
-    }
-  }
-  return { unit: 'report', arabic, english };
-}
 
 function reportsOfBook(id) {
   const reports = json(resolve('src/data/tafsir/commentaries', `${id}.json`)).surahs.flatMap((surah) => surah.reports);
@@ -56,7 +28,8 @@ function reportsOfBook(id) {
 
 const audit = json(join(tabariDir, 'translation_progress_audit.json')).summary;
 const tabariIndex = json(resolve('src/data/tafsir/tabari/index.json'));
-const kashshaf = json(join(pagesRoot, 'zamakhshari', 'index.json'));
+const kashshaf = json(resolve('src/data/tafsir/zamakhshari/index.json'));
+const passages = kashshaf.surahs.reduce((sum, surah) => sum + surah.spans.length, 0);
 
 const coverage = {
   tabari: {
@@ -66,13 +39,13 @@ const coverage = {
     surahs: { arabic: audit.surahs, english: tabariIndex.surahs.length },
     notes: { arabic: audit.surah_source_footnotes_total, english: audit.editor_footnotes_translated },
   },
-  mujahid: reportsOf('mujahid'),
+  mujahid: reportsOfBook('mujahid'),
   thawri: reportsOfBook('thawri'),
   zamakhshari: {
-    unit: 'printed page',
-    arabic: kashshaf.sourceTotals.pages,
-    english: kashshaf.translated.pages,
-    surahs: { arabic: kashshaf.sourceTotals.surahs, english: kashshaf.translated.surahs },
+    unit: 'passage',
+    arabic: passages,
+    english: passages,
+    surahs: { arabic: kashshaf.surahs.length, english: kashshaf.surahs.length },
   },
 };
 

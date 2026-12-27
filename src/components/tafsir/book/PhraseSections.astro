@@ -1,0 +1,68 @@
+---
+/* A surah divided by the verses its author cites, a card to each: the verse at
+   its head with the phrases he explains marked, then for each phrase the
+   phrase itself and every report he gives on it. What the copyist wrote at the
+   end of a part follows the report it stands after. */
+import type { BookPart } from '../../../lib/tafsir-book';
+import type { VerseSection } from '../../../lib/tafsir-book-sections';
+import { incipit, isMarked, isWhole, sectionVerses } from '../../../lib/tafsir-cards';
+import CardVerses from '../reader/CardVerses.astro';
+import PhraseReport from './PhraseReport.astro';
+
+interface Props {
+  surah: number;
+  sections: VerseSection[];
+  /** The verses whose link target a report carries, by its number. */
+  openers: Map<number, number[]>;
+  parts: BookPart[];
+  author: string;
+}
+const { surah, sections, openers, parts, author } = Astro.props;
+---
+
+{sections.map((section) => {
+  const cited = section.groups[0].reports[0].verses.length > 0;
+  const unnumbered = cited && section.groups.every((group) => group.reports.every((report) => report.inferred || !report.verses.length));
+  const verses = sectionVerses(section);
+  /* A link to the verse that opens a section lands on its heading. */
+  const first = section.groups[0].reports[0].n;
+  const phraseId = (index: number): string => `${section.id}-${index + 1}`;
+  return (
+    <section class="pl-sheet rd-card tb-section" id={section.id} aria-labelledby={`${section.id}-title`} data-hx-mark={section.title}>
+      {openers.get(first)?.map((verse) => <span class="tb-anchor" id={`v${verse}`}></span>)}
+      <header class:list={['rd-band rd-row', !verses.length && 'rd-band--plain']}>
+        <div class="rd-rail">
+          <h2 class="rd-no" id={`${section.id}-title`}><a href={`#${section.id}`} aria-label={cited ? section.title : undefined}>{cited ? `${surah}:${section.short}` : section.title}</a></h2>
+          {unnumbered && <small>The edition quotes the words without a verse number.</small>}
+        </div>
+        {verses.length > 0 && <div class="rd-pair"><CardVerses verses={verses} target={phraseId} /></div>}
+      </header>
+      {section.groups.map((group, index) => {
+        const { lemma } = group;
+        const marked = isMarked(verses, index);
+        return (
+          <div class="rd-row tb-phrase" id={phraseId(index)}>
+            <div class="rd-rail">{lemma && (isWhole(verses, index)
+              ? <p class="rd-label">The whole verse</p>
+              : <blockquote class="tb-lemma">
+                  <p class="tb-lemma__ar" lang="ar" dir="rtl">﴿{marked ? incipit(lemma.ar) : lemma.ar}﴾</p>
+                  <p class="tb-lemma__en">{marked ? incipit(lemma.en) : lemma.en}</p>
+                </blockquote>)}
+            </div>
+            <ol class="tb-says">
+              {group.reports.map((report) => (
+                <PhraseReport
+                  report={report}
+                  author={author}
+                  opens={report.n === first ? [] : openers.get(report.n) ?? []}
+                  begins={parts.find((part) => part.from === report.n)}
+                  ends={parts.find((part) => part.to === report.n)}
+                />
+              ))}
+            </ol>
+          </div>
+        );
+      })}
+    </section>
+  );
+})}

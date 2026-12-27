@@ -1,0 +1,57 @@
+---
+/**
+ * The band that closes the front page and every study: a paper sheet on a
+ * dithered ground with one email field. The form posts through
+ * src/lib/subscribe-client.ts, which adds .is-success or .is-error to the
+ * sheet. Styled in plates.css (.pl-band) and closing-band.css.
+ */
+import '../styles/plates.css';
+import '../styles/closing-band.css';
+
+export interface Props {
+  label: string;
+  title: string;
+  text: string;
+  /** Which project ground it stands on. */
+  ground?: 'hadith' | 'tafsir' | 'history' | 'icma';
+  /** Adds the RSS feed under the field. */
+  feed?: boolean;
+  /** On the front page the sheet rises in as it is reached. */
+  reveal?: boolean;
+}
+
+const { label, title, text, ground = 'hadith', feed = false, reveal = false } = Astro.props;
+---
+
+<section class="closing-band pl-page pl-band" id="subscribe" data-plate={ground} aria-labelledby="closing-title">
+  <div class="hc-container">
+    <div class:list={['pl-sheet closing-band__sheet', { reveal }]} data-subscribe-form>
+      <div>
+        <p class="pl-label">{label}</p>
+        <h2 id="closing-title">{title}</h2>
+        <p>{text}</p>
+      </div>
+      <div>
+        <form class="closing-band__form" data-subscribe-form-el hidden>
+          <label class="sr-only" for="closing-email">Email address</label>
+          <div class="closing-band__field">
+            <input type="email" id="closing-email" name="email" placeholder="you@example.com" required autocomplete="email" inputmode="email" />
+            <!-- Honeypot: never shown or focusable, so only a bot fills it. -->
+            <input type="text" name="website" hidden tabindex="-1" autocomplete="off" />
+            <button class="pl-btn" type="submit">Subscribe</button>
+          </div>
+        </form>
+        <p class="closing-band__status" data-subscribe-form-status role="status" aria-live="polite"></p>
+        {feed && <p class="closing-band__feed">Prefer a feed? <a href="/rss.xml">RSS</a></p>}
+        <noscript><p class="closing-band__plain">Enable JavaScript to subscribe, or <a href="/rss.xml">follow by RSS</a>.</p></noscript>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { bindSubscribeForms } from '../lib/subscribe-client';
+
+  bindSubscribeForms();
+  document.addEventListener('astro:page-load', () => bindSubscribeForms());
+</script>

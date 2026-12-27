@@ -1,0 +1,94 @@
+---
+/* One page of a longer hadith text, between the pages around it: a chapter, or
+   a book of short chapters (src/lib/hadith-pages.ts). */
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+import TextBar from '../../../../components/hadith/TextBar.astro';
+import TextMast from '../../../../components/hadith/TextMast.astro';
+import TextRail from '../../../../components/hadith/TextRail.astro';
+import TextSection from '../../../../components/hadith/TextSection.astro';
+import TextSource from '../../../../components/hadith/TextSource.astro';
+import { LIBRARY_TEXTS, loadText, pageHref, plural, textHref } from '../../../../lib/hadith-library';
+import { chapterNavigationTitle, isGrouped, pagesOf, shortTitle, type TextPage } from '../../../../lib/hadith-pages';
+import { OG } from '../../../../lib/seo';
+import { hadithHeroGround } from '../../../../lib/hadith-hero';
+import '../../../../styles/home.css';
+import '../../../../styles/plates.css';
+import '../../../../styles/hadith-reader.css';
+
+export function getStaticPaths() {
+  return LIBRARY_TEXTS.filter((text) => text.long)
+    .flatMap(({ slug }) => pagesOf(loadText(slug).sections).map((page) => ({ params: { text: slug, page: String(page.n) } })));
+}
+
+const text = LIBRARY_TEXTS.find((item) => item.slug === Astro.params.text)!;
+const { sections, edition } = loadText(text.slug);
+const grouped = isGrouped(sections);
+const pages = pagesOf(sections);
+const page = pages[Number(Astro.params.page) - 1];
+const previous = pages[page.n - 2];
+const next = pages[page.n];
+
+const { chapters } = page;
+const part = grouped ? null : chapters[0].section.part?.en;
+const named = chapters.filter(({ place }) => place !== null);
+const facts = [
+  page.run ?? `${page.n} of ${pages.length}`,
+  ...(page.reports ? [plural(page.reports, 'report')] : []),
+  ...(grouped && page.numbers ? [page.numbers] : []),
+  ...(part ? [part] : []),
+];
+const nameOf = ({ title, run }: TextPage) => [shortTitle(title), run?.toLowerCase()].filter(Boolean).join(', ');
+const name = nameOf(page);
+const hasChains = chapters.some(({ section }) => section.records.some((record) => record.parts.some((item) => item.type === 'isnad')));
+
+/* A page of many chapters lists its own; one chapter stands in the list of all. */
+const links = grouped
+  ? chapters.map(({ section, place }) => ({ href: `#ch-${section.n}`, place, title: section.named ? chapterNavigationTitle(section, text.slug) : null }))
+  : pages.map((item) => ({
+    href: pageHref(text.slug, item.n),
+    place: item.n,
+    title: item.title,
+    part: item.opensBook ? item.chapters[0].section.part?.en : undefined,
+    current: item === page,
+  }));
+const listed = !grouped || named.length > 1;
+---
+
+<BaseLayout
+  title={`${name} | ${text.title}, ${text.compiler} | HadithCritic`}
+  description={`${name}: ${plural(page.reports, 'report')} from ${text.title} (${text.gloss}) by ${text.compiler}, in facing Arabic and English.`}
+  image={OG.hadithText(text.slug)}
+  crumbs={[
+    { name: 'Home', url: '/' },
+    { name: 'Projects', url: '/projects/' },
+    { name: 'Hadith Corpus', url: '/projects/hadith/' },
+    { name: text.title, url: textHref(text.slug) },
+    { name, url: pageHref(text.slug, page.n) },
+  ]}
+>
+  <Fragment slot="head">
+    {previous && <link rel="prev" href={pageHref(text.slug, previous.n)} />}
+    {next && <link rel="next" href={pageHref(text.slug, next.n)} />}
+  </Fragment>
+
+  <div class="pl-page ht" data-plate="hadith" data-ht-reader>
+    <TextMast up={{ text: `${text.title}, ${text.compiler}`, href: textHref(text.slug) }} title={page.title} arabic={page.titleAr} facts={facts} ground={hadithHeroGround(text.slug)} small />
+    <TextBar title={text.title} chapters={listed} chains={hasChains} />
+    <div class:list={['pl-wrap ht-grid', listed && 'ht-grid--rail']}>
+      {listed && <TextRail links={links} />}
+      <div class="pl-sheet ht-leaf">
+        {chapters.map(({ section }, index) => <TextSection section={section} slug={text.slug} headed={grouped && section.named && (index > 0 || section.title !== page.title)} />)}
+        <nav class="ht-pager" aria-label="Pages before and after">
+          {previous && <a rel="prev" href={pageHref(text.slug, previous.n)}><small>Previous</small>{nameOf(previous)}</a>}
+          {next && <a rel="next" href={pageHref(text.slug, next.n)}><small>Next</small>{nameOf(next)}</a>}
+        </nav>
+        <TextSource text={text} edition={edition} />
+      </div>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  import { initHadithReader } from '../../../../lib/hadith-reader';
+  initHadithReader(document);
+</script>

@@ -158,15 +158,15 @@ const branchList = (color, rows) =>
 const clip = (s, max) => (s.length > max ? `${s.slice(0, max - 1).replace(/[\s,:;]+\S*$/, '')}…` : s);
 
 /** Collection: a parchment slip with the edition's own extent. */
-const collectionSlip = (vol, count) =>
+const textSlip = ({ died, reports, pages }) =>
   div({ padding: '7px', background: C.parchment, width: '300px' }, [
     div({ flexDirection: 'column', width: '100%', padding: '18px 22px', border: '1px solid rgba(26,23,21,0.28)' }, [
       div({ justifyContent: 'space-between', paddingBottom: '10px', borderBottom: '1px solid rgba(26,23,21,0.32)' }, [
-        label('Collection', { color: C.inkGold, size: 14, spacing: '0.14em' }),
-        text({ fontFamily: 'Plex', fontWeight: 500, fontSize: 14, color: C.inkSoft }, `Vol. ${vol}`)
+        label('Text', { color: C.inkGold, size: 14, spacing: '0.14em' }),
+        text({ fontFamily: 'Plex', fontWeight: 500, fontSize: 14, color: C.inkSoft }, `d. ${died} AH`)
       ]),
-      text({ fontFamily: 'Cormorant', fontWeight: 700, fontSize: 72, lineHeight: 1, color: C.ink, marginTop: '14px' }, n(count)),
-      text({ fontFamily: 'Serif', fontSize: 19, color: C.inkSoft, marginTop: '4px' }, 'narrations, in source order')
+      text({ fontFamily: 'Cormorant', fontWeight: 700, fontSize: 72, lineHeight: 1, color: C.ink, marginTop: '14px' }, n(reports || pages)),
+      text({ fontFamily: 'Serif', fontSize: 19, color: C.inkSoft, marginTop: '4px' }, reports ? 'reports, in source order' : 'pages of prose')
     ])
   ]);
 
@@ -204,9 +204,11 @@ async function main() {
   if (!only) fs.rmSync(OUT, { recursive: true, force: true });
   let count = 0;
   let bytes = 0;
-  /* Each card is drawn only when it is wanted, so one card can be built on its own. */
+  /* Each card is drawn only when it is wanted, so one card (hadith.jpg) or one
+     folder of them (hadith/) can be built on its own. */
+  const wanted = (rel) => !only || rel === only || (only.endsWith('/') && rel.startsWith(only));
   const emit = async (draw, rel) => {
-    if (only && rel !== only) return;
+    if (!wanted(rel)) return;
     const svg = await satori(await draw(), { width: W, height: H, fonts });
     const jpg = await sharp(Buffer.from(svg)).flatten({ background: C.ground }).jpeg({ quality: 86, mozjpeg: true, chromaSubsampling: '4:4:4' }).toBuffer();
     const file = path.join(OUT, rel);
@@ -223,7 +225,7 @@ async function main() {
   await emit(async () => card({
     art: await art('home', 840), logo,
     kicker: 'Independent source criticism', title: 'Tracing the origins of', accent: 'early traditions.', size: 80, titleWidth: 640,
-    factsList: [`${articles.length} studies`, `${n(library.narrations)} narrations`]
+    factsList: [`${articles.length} studies`, `${n(library.reports)} hadith reports`]
   }), 'default.jpg');
 
   // Each study names its own art; the thumbnail's full-size file has no width in its name.
@@ -277,11 +279,11 @@ async function main() {
   // ---- research projects ------------------------------------------------
   await emit(async () => card({
     art: await art('corpus'), logo,
-    kicker: 'Early hadith collections', title: 'The Hadith', accent: 'Corpus', arabicTitle: 'الحديث', size: 78, titleWidth: 560,
+    kicker: 'Early hadith texts', title: 'The Hadith', accent: 'Corpus', arabicTitle: 'الحديث', size: 78, titleWidth: 560,
     factsList: ['Facing Arabic and English', 'No authenticity grading'],
     signature: catalogueCard({
-      head: 'Catalog card', headRight: 'Local editions', lead: 'Narrations', figure: n(library.narrations),
-      rows: [['Collections', library.collections.length]]
+      head: 'Catalog card', headRight: 'Local editions', lead: 'Reports', figure: n(library.reports),
+      rows: [['Texts', library.texts.length]]
     })
   }), 'hadith.jpg');
 
@@ -313,30 +315,26 @@ async function main() {
     signature: collationCard(data.qiraat)
   }), 'qiraat.jpg');
 
-  // ---- collections ------------------------------------------------------
+  // ---- hadith texts -----------------------------------------------------
   const corpusArt = await art('corpus', 760);
-  const collections = [...library.collections].sort((a, b) => b.hadith_count - a.hadith_count);
-  for (const [i, b] of collections.entries()) {
+  for (const item of library.texts) {
     await emit(async () => card({
       art: corpusArt, logo,
-      kicker: 'Hadith collection', title: b.title_en, arabicTitle: b.title_ar,
-      size: b.title_en.length > 26 ? 64 : b.title_en.length > 18 ? 74 : 86, titleWidth: 620,
+      kicker: item.compiler, title: item.title, arabicTitle: item.ar.length > 30 ? undefined : item.ar,
+      size: item.title.length > 26 ? 64 : item.title.length > 18 ? 74 : 86, titleWidth: 620,
       factsList: ['Facing Arabic and English', 'No authenticity grading'],
-      signature: collectionSlip(String(i + 1).padStart(2, '0'), b.hadith_count)
-    }), `collection/${b.slug}.jpg`);
+      signature: textSlip(item)
+    }), `hadith/${item.slug}.jpg`);
   }
 
-  if (only) {
-    if (!count) throw new Error(`No card is called ${only}.`);
-    return;
-  }
+  if (only && !count) throw new Error(`No card is called ${only}.`);
 
-  // The manifest src/lib/seo.ts checks before pointing a collection page at a
-  // card, so a collection added after this ran falls back to the corpus card.
-  const slugs = JSON.stringify(collections.map((b) => b.slug).sort());
-  fs.writeFileSync('src/lib/og-cards.ts', `// Generated by scripts/og/build-og-images.mjs. Do not edit by hand.
-// Regenerate with \`npm run build:og\` after adding a collection.
-export const COLLECTION_CARDS: ReadonlySet<string> = new Set(${slugs});
+  // The manifest src/lib/seo.ts checks before pointing a text's page at a card,
+  // so a text added after this ran falls back to the corpus card.
+  const slugs = JSON.stringify(library.texts.map((item) => item.slug).sort());
+  if (wanted('hadith/')) fs.writeFileSync('src/lib/og-cards.ts', `// Generated by scripts/og/build-og-images.mjs. Do not edit by hand.
+// Regenerate with \`npm run build:og\` after adding a hadith text.
+export const HADITH_CARDS: ReadonlySet<string> = new Set(${slugs});
 `);
   process.stdout.write(`\n${count} cards, ${(bytes / 1024 / 1024).toFixed(1)} MB total\n`);
 }

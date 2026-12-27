@@ -11,7 +11,7 @@ export interface ProjectLink {
 }
 
 export const PROJECT_LINKS: ProjectLink[] = [
-  { id: 'hadith', title: 'Hadith Corpus', arabic: 'الحديث', href: '/projects/hadith/', description: 'Read the narration collections' },
+  { id: 'hadith', title: 'Hadith Corpus', arabic: 'الحديث', href: '/projects/hadith/', description: 'Early texts in Arabic and English' },
   { id: 'tafsir', title: 'Tafsīr', arabic: 'التفسير', href: '/projects/tafsir/', description: 'Early commentaries in English' },
   { id: 'qiraat', title: 'Qira’at Atlas', arabic: 'القراءات', href: '/projects/qiraat/', description: 'The ten readings compared' },
   { id: 'history', title: 'History (Tārīkh)', arabic: 'التاريخ', href: '/projects/history/', description: 'Early histories in English' },

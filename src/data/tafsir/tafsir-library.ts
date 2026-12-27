@@ -1,13 +1,14 @@
 /* One view of the four commentaries for the pages that treat them alike: the
-   front page's contents and the surah and verse routes. Al-Thawrī comes from
-   src/data/tafsir/tafsir-books.ts (read as a book, a surah to a page),
-   al-Ṭabarī from src/data/tafsir/tafsir.ts (imported JSON), the others from
-   src/data/tafsir/tafsir-editions.ts (editable HTML), both a verse to a page. */
+   front page's contents and the surah and verse routes. Mujāhid and al-Thawrī
+   come from src/data/tafsir/tafsir-books.ts (read as books, a surah to a page),
+   al-Zamakhsharī from src/data/tafsir/kashshaf.ts (read as a book too, passage
+   by passage), and al-Ṭabarī from src/data/tafsir/tafsir.ts, a verse to a
+   page. */
 import suraNames from '../quran/quran-sura-names.json';
 import { works } from './tafsir';
 import { bookHref, loadTafsirBook, surahWords, verseHref, versesOf } from '../../lib/tafsir-book';
 import { bookText, tafsirBooks } from './tafsir-books';
-import { editions } from './tafsir-editions';
+import { kashshaf, kashshafVerseHref } from './kashshaf';
 
 export interface LibraryWork {
   id: string;
@@ -52,21 +53,19 @@ const tabari = works[0];
 const ORDER = ['mujahid', 'thawri', 'zamakhshari', 'tabari'];
 
 export const libraryWorks: LibraryWork[] = [
-  ...editions.map((e) => ({
-    id: e.id,
-    name: e.name,
-    short: e.short,
-    author: e.author,
-    died: e.died,
-    title: e.title,
-    arabic: e.arabic,
-    attribution: e.attribution,
-    portrait: e.portrait,
-    region: e.region,
+  {
+    id: kashshaf.id,
+    name: kashshaf.name,
+    short: kashshaf.short,
+    author: kashshaf.author,
+    died: kashshaf.died,
+    title: kashshaf.title,
+    arabic: kashshaf.arabic,
+    attribution: kashshaf.attribution,
     bilingual: true,
-    book: false,
-  })),
-  ...tafsirBooks.map(({ painting, blurb, ...text }) => ({ ...text, bilingual: true, book: true })),
+    book: true,
+  },
+  ...tafsirBooks.map(({ painting, blurb, reading, ...text }) => ({ ...text, bilingual: true, book: true })),
   {
     id: tabari.id,
     name: tabari.name,
@@ -78,7 +77,7 @@ export const libraryWorks: LibraryWork[] = [
     attribution: 'Commentary',
     portrait: 'tabari',
     region: 'tabaristan',
-    bilingual: false,
+    bilingual: true,
     book: false,
   },
 ].sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
@@ -90,7 +89,7 @@ export const workHref = (work: LibraryWork): string | null =>
   work.book ? bookHref(work.id) : (surahEntries(work.id).find((entry) => entry.state === 'available')?.href ?? null);
 export const surahPageHref = (workId: string, surah: number): string => `/projects/tafsir/${workId}/${surah}/`;
 export const versePageHref = (workId: string, surah: number, verse: number | string): string =>
-  bookText(workId) ? verseHref(workId, surah, Number(verse)) : `/projects/tafsir/${workId}/${surah}/${verse}/`;
+  workId === kashshaf.id ? kashshafVerseHref(surah, Number(verse)) : bookText(workId) ? verseHref(workId, surah, Number(verse)) : `/projects/tafsir/${workId}/${surah}/${verse}/`;
 
 const count = (n: number, word: string): string => `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' : 's'}`;
 
@@ -108,33 +107,34 @@ function held(workId: string): Map<number, Held> {
     const book = loadTafsirBook(workId);
     return new Map(book.surahs.map((surah) => {
       const verses = versesOf(book, surah.n).length;
-      return [surah.n, { words: surahWords(surah), note: `${count(surah.reports.length, 'report')} · ${count(verses, 'verse')}` }];
+      return [surah.n, { words: surahWords(surah), note: `${count(surah.reports.length, 'report')}${verses ? ` · ${count(verses, 'verse')}` : ''}` }];
     }));
   }
-  const edition = editions.find((e) => e.id === workId);
-  return new Map(
-    (edition?.parts ?? []).map((p) => {
-      const amount = edition?.unit === 'page' ? count(p.enWords, 'word') : count(p.entries, 'report');
-      const partial = p.status && p.status !== 'complete' ? ' · translation in progress' : '';
-      return [p.surah, { words: p.enWords, note: `${p.verses} of ${p.verseCount} verses · ${amount}${partial}` }];
-    }),
-  );
+  if (workId === kashshaf.id) {
+    return new Map(kashshaf.surahs.map((surah) => [surah.n, { words: surah.words, note: `${count(surah.spans.length, 'passage')} · ${count(surah.words, 'word')}` }]));
+  }
+  throw new Error(`Tafsir library: there is no commentary ${workId}.`);
 }
 
+// Every verse page links across the same editions and their input is fixed for the build.
+const entriesByWork = new Map<string, readonly SurahEntry[]>();
+
 /** Every surah of the Qur'an for one commentary: what it has, or why it has nothing. */
-export function surahEntries(workId: string): SurahEntry[] {
+export function surahEntries(workId: string): readonly SurahEntry[] {
+  const cached = entriesByWork.get(workId);
+  if (cached) return cached;
+
   const has = held(workId);
-  const pending = new Set(editions.find((e) => e.id === workId)?.untranslated ?? []);
   const logs = [...has.values()].map((h) => Math.log(Math.max(h.words, 1)));
   const low = Math.min(...logs);
   const span = Math.max(...logs) - low || 1;
-  return names.map((s) => {
+  const entries = names.map((s): SurahEntry => {
     const h = has.get(s.n);
     if (h) {
       const level = Math.min(LEVELS, 1 + Math.floor(((Math.log(Math.max(h.words, 1)) - low) / span) * LEVELS));
       return { ...s, state: 'available' as const, words: h.words, level, href: surahPageHref(workId, s.n), note: h.note };
     }
-    const waiting = pending.has(s.n) || workId === tabari.id;
+    const waiting = workId === tabari.id;
     return {
       ...s,
       state: waiting ? ('pending' as const) : ('none' as const),
@@ -144,4 +144,6 @@ export function surahEntries(workId: string): SurahEntry[] {
       note: waiting ? 'Translation in progress' : 'No commentary in the edition',
     };
   });
+  entriesByWork.set(workId, entries);
+  return entries;
 }

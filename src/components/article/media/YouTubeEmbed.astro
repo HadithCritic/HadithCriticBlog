@@ -9,8 +9,7 @@
  * video is one of the channel's own (refreshed by `npm run sync:youtube`);
  * the card prints only what it knows.
  */
-import youtubeMeta from '../../../data/site/youtube-meta.json';
-import { formatDuration, formatViews } from '../../../lib/article-text';
+import { youtubeVideo } from '../../../lib/youtube-video';
 
 export interface Props {
   url: string;
@@ -19,40 +18,10 @@ export interface Props {
   date?: string;
 }
 
-interface VideoMeta {
-  id: string;
-  title: string;
-  publishedAt?: string;
-  durationSeconds?: number;
-  views?: number;
-}
-
 const { url, title, channel = 'YouTube', date } = Astro.props;
-
-function parseYouTube(raw: string) {
-  try {
-    const source = new URL(raw);
-    if (source.hostname.includes('youtu.be')) {
-      return { id: source.pathname.replace('/', ''), start: source.searchParams.get('t')?.replace('s', '') ?? '' };
-    }
-    return {
-      id: source.searchParams.get('v') ?? source.pathname.split('/embed/')[1] ?? '',
-      start: source.searchParams.get('t')?.replace('s', '') ?? ''
-    };
-  } catch {
-    return { id: raw, start: '' };
-  }
-}
-
-const { id, start } = parseYouTube(url);
-const watchUrl = `https://www.youtube.com/watch?v=${id}${start ? `&t=${start}s` : ''}`;
-const meta = (youtubeMeta.videos as VideoMeta[]).find((v) => v.id === id);
-const shownTitle = title ?? meta?.title;
-const duration = formatDuration(meta?.durationSeconds);
-const published = date ?? (meta?.publishedAt
-  ? new Date(meta.publishedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
-  : '');
-const details = [channel, formatViews(meta?.views), published].filter(Boolean);
+const { id, start, watchUrl, duration, views, ...video } = youtubeVideo(url);
+const shownTitle = title ?? video.title;
+const details = [channel, views, date ?? video.published].filter(Boolean);
 ---
 
 <figure class="hc-media hc-video">
@@ -69,6 +38,8 @@ const details = [channel, formatViews(meta?.views), published].filter(Boolean);
 </figure>
 
 <script>
+  import { youtubeFrame } from '../../../lib/youtube-frame';
+
   function initVideos() {
     for (const link of document.querySelectorAll<HTMLAnchorElement>('a.hc-media__frame[data-yt-id]')) {
       if (link.dataset.ready) continue;
@@ -78,12 +49,7 @@ const details = [channel, formatViews(meta?.views), published].filter(Boolean);
         event.preventDefault();
         const frame = document.createElement('div');
         frame.className = 'hc-media__frame hc-video__player';
-        const iframe = document.createElement('iframe');
-        const startAt = link.dataset.ytStart;
-        iframe.src = `https://www.youtube-nocookie.com/embed/${link.dataset.ytId}?autoplay=1&rel=0${startAt ? `&start=${startAt}` : ''}`;
-        iframe.title = link.getAttribute('aria-label') ?? 'YouTube video player';
-        iframe.allow = 'accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share';
-        iframe.allowFullscreen = true;
+        const iframe = youtubeFrame(link.dataset.ytId!, link.dataset.ytStart, link.getAttribute('aria-label') ?? undefined);
         frame.appendChild(iframe);
         link.closest('.hc-video')?.classList.add('is-playing');
         link.replaceWith(frame);

@@ -1,0 +1,72 @@
+---
+/* Every reading page of al-Kashshāf, in the tafsir reader: what the page holds, then its passages. */
+import ReaderFrame from '../reader/ReaderFrame.astro';
+import SurahIntro from '../reader/SurahIntro.astro';
+import { kashshaf, kashshafHref } from '../../../data/tafsir/kashshaf';
+import type { MapCell } from '../../../lib/tafsir-cards';
+
+interface Step { href: string; dir: string; title: string; sub?: string }
+
+interface Props {
+  title: string;
+  description: string;
+  /** This page's address, and the crumbs between the title page and it. */
+  href: string;
+  crumbs?: { name: string; url: string }[];
+  heading: string;
+  /** The line over the heading, and what the head says under it. */
+  small: string;
+  says: string;
+  arabic: string;
+  /** What the page holds, and how long it takes to read. */
+  status: string;
+  aside?: string;
+  /** The surah's verses, with the page each is explained on. */
+  cells?: MapCell[];
+  keys?: { kind?: string; label: string; count?: number }[];
+  /** The surah on show; 0 for the preface. */
+  surah: number;
+  /** What is remembered as the reader's place. */
+  place: string;
+  key: string;
+  /** The verses he explains in the surah, and the verse each of its pages starts at. */
+  verses?: number[];
+  starts?: number[];
+  previous: Step;
+  next: Step;
+}
+const { title, description, href, crumbs = [], heading, small, says, arabic, status, aside, cells, keys, surah, place, key, verses, starts = [], previous, next } = Astro.props;
+const step = (at: Step) => ({ href: at.href, label: at.sub ? `${at.title} (${at.sub})` : at.title, small: at.dir });
+---
+
+<ReaderFrame
+  title={title}
+  description={description}
+  crumbs={[
+    { name: 'Home', url: '/' },
+    { name: 'Projects', url: '/projects/' },
+    { name: 'Tafsīr', url: '/projects/tafsir/' },
+    { name: kashshaf.title, url: kashshafHref },
+    ...crumbs,
+    { name: heading, url: href },
+  ]}
+  heading={{ small, title: heading, arabic, says }}
+  work="zamakhshari"
+  surah={surah}
+  treated={verses}
+  place={`${place}, ${kashshaf.title}`}
+  langs={['both', 'en', 'ar']}
+  starts={starts}
+  previous={step(previous)}
+  next={step(next)}
+>
+  <SurahIntro status={status} aside={aside} cells={cells} keys={keys} mapLabel={`Verses of ${heading}`}>
+    <p>{key} <a href={`${kashshafHref}#order`}>About the arrangement</a></p>
+  </SurahIntro>
+  <div class="rd-cards"><slot /></div>
+</ReaderFrame>
+
+<script>
+  import { initKashshaf } from '../../../lib/kashshaf-reader';
+  initKashshaf();
+</script>

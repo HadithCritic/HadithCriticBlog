@@ -30,7 +30,7 @@ export const ID = {
   author: `${SITE.url}/#author`
 } as const;
 
-import { COLLECTION_CARDS } from './og-cards';
+import { HADITH_CARDS } from './og-cards';
 
 /**
  * Pages are served at their trailing-slash URL: the static host answers
@@ -79,9 +79,8 @@ export const OG = {
   qiraat: '/og/qiraat.jpg',
   category: (slug?: string | null) =>
     slug && CATEGORY_CARDS.has(slug) ? `/og/category/${slug}.jpg` : OG.blogs,
-  /** Falls back to the corpus card for a collection added after the cards were generated. */
-  collection: (slug?: string | null) =>
-    slug && COLLECTION_CARDS.has(slug) ? `/og/collection/${slug}.jpg` : OG.corpus
+  /** Falls back to the corpus card for a hadith text added after the cards were generated. */
+  hadithText: (slug: string) => (HADITH_CARDS.has(slug) ? `/og/hadith/${slug}.jpg` : OG.corpus)
 } as const;
 
 export type Graph = Record<string, unknown>;

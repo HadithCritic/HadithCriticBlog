@@ -1,8 +1,8 @@
 ---
 /* Where the compilers worked: the coastline from Egypt to Transoxiana (the
    frame is set in scripts/site/build-home-map.mjs), with one point per region
-   that has a collection in the corpus. A point's size follows how many
-   collections come from it, and its color is the region's own
+   that has a text in the corpus. A point's size follows how many
+   texts come from it, and its color is the region's own
    (compiler-regions.ts): the five centers of transmission have the colors
    they have in the Qira'at Atlas. Hovering, focusing or tapping a point lifts it,
    dims the rest and opens its callout in the far corner of the map; Escape
@@ -12,21 +12,29 @@
    hidden. Names are HTML over the drawing, so they keep the 12px floor. */
 import type { CompilerMapFigure } from "../../lib/home-corpus";
 import { formatCount } from "../../lib/home-data-core";
-import { centuryHeading } from "../../lib/collection-catalogue";
+import { centuryHeading } from "../../lib/hijri";
 
 interface Props {
   map: CompilerMapFigure;
+  variant?: "catalog";
 }
 
-const { map } = Astro.props;
-const dotSize = (collections: number) => Math.round(12 + 4 * Math.sqrt(collections));
+const { map, variant } = Astro.props;
+const catalog = variant === "catalog";
+const dotSize = (texts: number) => Math.round(12 + 4 * Math.sqrt(texts));
 const plural = (count: number, one: string) => `${formatCount(count)} ${one}${count === 1 ? "" : "s"}`;
 const ordinal = (century: number) => centuryHeading(century).name.replace(" century AH", "");
 ---
 
-<figure class="cmap" data-compiler-map aria-labelledby="cmap-title">
+<figure class:list={["cmap", catalog && "cmap--catalog"]} data-compiler-map aria-labelledby={catalog ? "compilers-title" : "cmap-title"}>
   <div class="cmap__head">
-    <p id="cmap-title" class="cmap__kicker">Where the compilers worked</p>
+    {catalog ? (
+      <div class="cmap__intro">
+        <p class="cmap__kicker">Geography of the corpus</p>
+        <h2 id="compilers-title">Where the texts were put together.</h2>
+        <p class="cmap__intro-text">Explore {map.total} works across {map.regions.length} regions. Select a place to see its compilers and reports, or narrow the map by century of death.</p>
+      </div>
+    ) : <p id="cmap-title" class="cmap__kicker">Where the compilers worked</p>}
     <fieldset class="cmap__switch" data-cmap-switch hidden>
       <legend class="sr-only">Show compilers who died in</legend>
       <label><input type="radio" name="cmap-century" value="all" checked /><span>All</span></label>
@@ -47,7 +55,7 @@ const ordinal = (century: number) => centuryHeading(century).name.replace(" cent
             class="cmap__point"
             data-region={region.key}
             data-centuries={region.centuries.join(" ")}
-            style={`--x: ${region.x}%; --y: ${region.y}%; --size: ${dotSize(region.collections)}px; --region: ${region.color}`}
+            style={`--x: ${region.x}%; --y: ${region.y}%; --size: ${dotSize(region.texts)}px; --region: ${region.color}`}
           >
             <button
               type="button"
@@ -55,7 +63,7 @@ const ordinal = (century: number) => centuryHeading(century).name.replace(" cent
               aria-expanded="false"
               aria-controls={`cmap-${region.key}`}
             >
-              <span class="sr-only">{region.name}: {plural(region.collections, "collection")}</span>
+              <span class="sr-only">{region.name}: {plural(region.texts, "text")}</span>
             </button>
             {region.label && (
               <span class:list={["cmap__label", `cmap__label--${region.label}`]} aria-hidden="true">{region.name}</span>
@@ -75,13 +83,13 @@ const ordinal = (century: number) => centuryHeading(century).name.replace(" cent
       >
         <p class="cmap__callout-name"><i class="cmap__swatch" aria-hidden="true"></i>{region.name}{region.city !== region.name && <span> {region.city}</span>}</p>
         <p class="cmap__callout-total">
-          {plural(region.collections, "collection")}, {plural(region.narrations, "narration")}
+          {plural(region.texts, "text")}, {plural(region.reports, "report")}
         </p>
         <ul class="cmap__compilers">
           {region.compilers.map((compiler) => (
             <li data-century={compiler.century}>
               <span>{compiler.name}</span>
-              <b>{formatCount(compiler.narrations)}</b>
+              <b>{compiler.reports ? formatCount(compiler.reports) : "prose"}</b>
             </li>
           ))}
         </ul>
@@ -89,14 +97,16 @@ const ordinal = (century: number) => centuryHeading(century).name.replace(" cent
     ))}
   </div>
 
-  <ul class="cmap__key" aria-hidden="true">
+  <ul class="cmap__key" aria-hidden={catalog ? undefined : "true"}>
     {map.regions.map((region) => (
-      <li data-region={region.key} style={`--region: ${region.color}`}><i class="cmap__swatch"></i>{region.name}<b>{formatCount(region.collections)}</b></li>
+      <li data-region={region.key} style={`--region: ${region.color}`}>
+        {catalog ? <button type="button" class="cmap__key-button" data-cmap-key={region.key} aria-expanded="false" aria-controls={`cmap-${region.key}`}><i class="cmap__swatch" aria-hidden="true"></i><span>{region.name}</span><b>{formatCount(region.texts)}</b></button> : <Fragment><i class="cmap__swatch"></i>{region.name}<b>{formatCount(region.texts)}</b></Fragment>}
+      </li>
     ))}
   </ul>
 
   <figcaption class="cmap__caption">
-    {map.placed} of {map.total} collections, placed by where the compiler worked. Coastline: {map.source}.
+    {map.total} texts, placed by where the compiler worked. Coastline: {map.source}.
   </figcaption>
 </figure>
 
@@ -346,7 +356,7 @@ const ordinal = (century: number) => centuryHeading(century).name.replace(" cent
     box-shadow: 0 0 0 1px rgba(242, 235, 220, 0.85);
   }
 
-  /* Every region with its color and how many collections come from it. */
+  /* Every region with its color and how many texts come from it. */
   .cmap__key {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(8.25rem, 1fr));
@@ -440,4 +450,53 @@ const ordinal = (century: number) => centuryHeading(century).name.replace(" cent
       transition: none;
     }
   }
+/* The catalog map is an editorial overview, distinct from the dark home-page card. */
+  .cmap--catalog {
+    --cmap-ink: #242821;
+    --cmap-muted: #565e57;
+    --cmap-gold: #8d3e26;
+    --cmap-line: #d7dcd7;
+    display: grid;
+    grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
+    grid-template-areas: "map head" "map key" "caption key";
+    grid-template-rows: auto 1fr auto;
+    align-items: start;
+    column-gap: clamp(1.4rem, 3vw, 2.6rem);
+    row-gap: .65rem;
+    padding: clamp(1rem, 2.1vw, 1.75rem);
+    background: #fbfcfa;
+    border: 1px solid #cdd3cf;
+    border-radius: 7px;
+    box-shadow: none;
+  }
+  .cmap--catalog .cmap__head { grid-area: head; display: block; margin: 0; }
+  .cmap--catalog .cmap__intro h2 { margin: .5rem 0 .65rem; color: #202b26; font: 400 clamp(1.8rem, 3.1vw, 2.7rem)/1.06 var(--font-display); letter-spacing: -.025em; text-wrap: balance; }
+  .cmap--catalog .cmap__intro-text { margin: 0; color: var(--cmap-muted); font: 400 var(--fs-base)/1.5 var(--font-body); max-width: 45ch; }
+  .cmap--catalog .cmap__switch { margin-top: .85rem; background: #eef0ed; border-radius: 5px; }
+  .cmap--catalog .cmap__switch span { border-radius: 3px; }
+  .cmap--catalog .cmap__switch input:checked + span { background: #28342e; color: #fff; }
+  .cmap--catalog .cmap__frame { grid-area: map; min-width: 0; }
+  .cmap--catalog .cmap__stage { background: #dce7e9; border: 1px solid #c2cecd; border-radius: 5px; }
+  .cmap--catalog .cmap__land { fill: #e8e3d6; stroke: #b1aa95; stroke-width: .8; }
+  .cmap--catalog .cmap__label { color: #363e38; text-shadow: 0 1px 3px #f9f5e8, 0 -1px 3px #f9f5e8; font-weight: 600; }
+  .cmap--catalog .cmap__dot { border-color: #fbfcfa; box-shadow: 0 0 0 1px color-mix(in srgb, var(--region) 70%, #333); }
+  .cmap--catalog [data-region="mecca"] .cmap__swatch { box-shadow: 0 0 0 1px #777; }
+  .cmap--catalog .cmap__key { grid-area: key; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: .25rem .65rem; color: var(--cmap-ink); margin: 0; padding-top: .7rem; border-top: 1px solid var(--cmap-line); }
+  .cmap--catalog .cmap__key li { min-width: 0; }
+  .cmap--catalog .cmap__key-button { min-width: 0; display: flex; align-items: center; width: 100%; gap: .5rem; color: var(--cmap-ink); background: transparent; border: 1px solid transparent; border-radius: 4px; padding: .42rem .4rem; text-align: left; font: inherit; cursor: pointer; }
+  .cmap--catalog .cmap__key-button span { min-width: 0; }
+  .cmap--catalog .cmap__key-button:hover, .cmap--catalog .cmap__key-button[aria-expanded="true"] { background: #e7eae6; border-color: #d4dad4; }
+  .cmap--catalog .cmap__key-button:focus-visible { outline: 2px solid #8d3e26; outline-offset: 1px; }
+  .cmap--catalog .cmap__key-button .cmap__swatch { flex: 0 0 .65rem; }
+  .cmap--catalog .cmap__key-button b { color: #545b50; }
+  .cmap--catalog .cmap__caption { grid-area: caption; margin: 0; }
+  .cmap--catalog .cmap__callout { background: #fbfcfa; color: #202b26; border-color: #a6b1a5; box-shadow: 0 8px 24px rgba(33,40,34,.17); }
+  .cmap--catalog .cmap__compilers li { color: #363d38; }
+  .cmap--catalog .cmap__callout-name span, .cmap--catalog .cmap__compilers b { color: #555f54; }
+  @media (max-width: 950px) {
+    .cmap--catalog { grid-template-columns: minmax(0,1fr); grid-template-areas: "head" "map" "caption" "key"; grid-template-rows: auto; row-gap: .9rem; }
+    .cmap--catalog .cmap__intro h2 { text-wrap: pretty; }
+    .cmap--catalog .cmap__key { grid-template-columns: repeat(3, minmax(0,1fr)); }
+  }
+  @media (max-width: 590px) { .cmap--catalog .cmap__key { grid-template-columns: repeat(2, minmax(0,1fr)); gap: .2rem; } }
 </style>

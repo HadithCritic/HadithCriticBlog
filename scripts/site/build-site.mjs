@@ -5,6 +5,10 @@ import { fileURLToPath } from 'node:url';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
+const index = spawnSync(process.execPath, [fileURLToPath(new URL('../hadith/build-search-index.mjs', import.meta.url))], { stdio: 'inherit' });
+if (index.error) throw index.error;
+if (index.status !== 0) throw new Error('Hadith search index build failed');
+
 // Pass this process's flags (the heap limit `npm run build` sets) on to Astro,
 // which runs in its own process and would otherwise get Node's default heap.
 const result = spawnSync(process.execPath, [

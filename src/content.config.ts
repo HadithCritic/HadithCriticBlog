@@ -19,10 +19,8 @@ const articleCollection = defineCollection({
     ]),
     thumbnail: z.string().optional(),
     heroAlt: z.string().optional(),
-    /* A line under the cover saying what it shows (edition style only). */
+    /* A line under the cover saying what it shows. */
     heroCaption: z.string().optional(),
-    /* Set in the edition style: EditionOpening, src/styles/edition.css. */
-    edition: z.boolean().default(false),
     draft: z.boolean().default(false),
     preview: z.boolean().default(false),
   }),

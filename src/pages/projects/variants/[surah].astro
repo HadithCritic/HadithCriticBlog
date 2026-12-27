@@ -1,0 +1,167 @@
+---
+/* One surah of the Qur'an Variants Atlas: under each verse, every place for
+   which another reading is recorded, in the ten readings, in the books of rare
+   readings, in modern studies or in a manuscript. The folios open in a pop-up. */
+import type { GetStaticPaths } from 'astro';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import ManuscriptDialog from '../../../components/projects/variants/ManuscriptDialog.astro';
+import PassageBlock from '../../../components/projects/variants/PassageBlock.astro';
+import suraNames from '../../../data/quran/quran-sura-names.json';
+import { SURA_MEANINGS } from '../../../data/quran/quran-sura-meanings';
+import { plural } from '../../../lib/qiraat';
+import { arabicOf, hue, isPlace, KINDS, loadVariants, TAGS, variantsHref, variantSurahs, versePieces, type Place, type Sound } from '../../../lib/variants-data';
+import { OG } from '../../../lib/seo';
+import '../../../styles/home.css';
+import '../../../styles/plates.css';
+import '../../../styles/qiraat-apparatus.css';
+import '../../../styles/qiraat-reader.css';
+import '../../../styles/variants.css';
+import '../../../styles/variants-folio.css';
+
+export const getStaticPaths = (() => variantSurahs.map((one) => ({ params: { surah: String(one.n) } }))) satisfies GetStaticPaths;
+
+const n = Number(Astro.params.surah);
+const file = await loadVariants(n);
+const name = suraNames[n - 1];
+const meaning = SURA_MEANINGS[n - 1];
+const cards = file.verses.map((verse) => {
+  const words = arabicOf(n, verse.v).split(' ');
+  const places = verse.passages.filter((one): one is Place => isPlace(one));
+  return { ...verse, words, places, pieces: versePieces(words, places), sounds: verse.passages.filter((one): one is Sound => !isPlace(one)) };
+}).filter((card) => card.places.length > 0 || card.en.length > 0);
+const versesWithReadings = cards.filter((card) => card.places.length > 0).length;
+const wordings = cards.flatMap((card) => card.places.flatMap((place) => place.wordings));
+const outside = wordings.filter((one) => one.ten.length === 0).length;
+const types = ['book', 'study', 'edition'];
+const sources = Object.entries(file.sources).sort(([, a], [, b]) => types.indexOf(a.type) - types.indexOf(b.type) || Number(a.died ?? 0) - Number(b.died ?? 0));
+/* Those that decide a reading; the others only have the text of a verse. */
+const deciding = new Set(cards.flatMap((card) => card.places.flatMap((place) => [place.printed, ...place.wordings].flatMap((one) => one.ms.map((copy) => copy.m)))));
+const manuscripts = Object.entries(file.manuscripts).filter(([id]) => deciding.has(Number(id))).map(([, one]) => one);
+/* The folios of every verse, listed by lib/variants-manuscripts.ts when a list is opened. */
+const folios = JSON.stringify({
+  manuscripts: Object.fromEntries(Object.entries(file.manuscripts).map(([id, one]) => [id, { name: one.name, when: one.when }])),
+  verses: Object.fromEntries(cards.flatMap((card) => (card.ms ? [[card.v, card.ms]] : []))),
+}).replaceAll('<', '\\u003c');
+const translated = file.verses.some((verse) => verse.en.length > 0);
+const at = variantSurahs.findIndex((one) => one.n === n);
+const near = [variantSurahs[at - 1], variantSurahs[at + 1]];
+---
+
+<BaseLayout
+  noindex
+  image={OG.qiraat}
+  title={`Surah ${n}, ${name.latin} | Qur’an Variants Atlas | HadithCritic`}
+  description={`Every recorded reading of Surah ${n}, ${name.latin}: the ten readings, the books of rare readings, modern studies and early manuscripts, verse by verse.`}
+>
+  <div class="home pl-page qa-page qv-page" data-plate="resources" data-qv-page>
+    <header class="pl-hero qa-top" aria-labelledby="qv-title">
+      <div class="qa-top__inner">
+        <div>
+          <p class="pl-hero__kicker"><a href="/projects/variants/">Qur’an Variants Atlas</a></p>
+          <h1 id="qv-title" class="pl-hero__title"><small>Surah {n}</small> {name.latin}</h1>
+          <p class="qa-top__sub">{meaning}. {plural(wordings.length, 'reading')} recorded beside the printed text in {versesWithReadings} of {plural(name.verses, 'verse')}. {outside} of them are outside the ten readings.</p>
+        </div>
+        <p class="qa-top__ar" lang="ar" dir="rtl" aria-hidden="true">{name.ar}</p>
+      </div>
+    </header>
+
+    <div class="qa-bar">
+      <div class="pl-wrap">
+        <form class="qa-filter qa-filter--bar qv-filter" data-qv-filter data-js-only hidden>
+          <label class="qa-field"><span>Surah</span>
+            <select data-qv-surah>{variantSurahs.map((one) => <option value={variantsHref(one.n)} selected={one.n === n}>{one.n}. {suraNames[one.n - 1].latin}</option>)}</select>
+          </label>
+          <label class="qa-field"><span>Verse</span>
+            <select data-qv-verse><option value="">Go to verse</option>{cards.map((card) => <option value={card.v}>{n}:{card.v}</option>)}</select>
+          </label>
+          <label class="qa-field"><span>Source</span>
+            <select name="source">
+              <option value="">All sources</option>
+              <option value="ten">In the ten readings</option>
+              <option value="outside">Outside the ten readings</option>
+              {TAGS.filter((tag) => tag.id !== 'al-nashr').map((tag) => <option value={tag.id}>{tag.name}</option>)}
+            </select>
+          </label>
+          <label class="qa-field"><span>Difference</span>
+            <select name="kind">
+              <option value="">Any difference</option>
+              <option value="text">Letters or words differ</option>
+              {Object.entries(KINDS).map(([kind, label]) => <option value={kind}>{label}</option>)}
+            </select>
+          </label>
+          <label class="qa-field qv-field--find"><span>Reader or manuscript</span>
+            <input type="search" name="find" placeholder="Reader or manuscript" autocomplete="off" />
+          </label>
+        </form>
+      </div>
+    </div>
+
+    <div class="pl-wrap qa-read">
+      <div class="pl-sheet qa-sheet qa-intro">
+        <div class="qa-sheet__top">
+          <p class="qa-status" role="status" data-qv-status>{plural(wordings.length, 'reading')} in {plural(versesWithReadings, 'verse')}</p>
+          <button type="button" class="qa-reset" data-qv-reset hidden>Clear the filters</button>
+        </div>
+        <p class="qa-text">Each number and color marks one place of the verse: in the Arabic, in the translation and beside its readings. The printed words come first. In the readings below them, the colored letters are the ones that differ, in the letter itself, its dots or its vowel. Words that change together stand as one phrase.</p>
+        <p class="qa-text">The tags name the sources that record a reading. They open the page, the words of the source and its readers. Every reading has a permanent number for citing it, such as QV {n}:27.9. Early manuscripts have no vowels, so the letters of one manuscript can fit several readings. A folio number opens the folio, with its photograph where we have one and its transcription.</p>
+        <p class="qv-pilot"><b>Draft preview.</b>{!translated && ' The translation of this surah is still to be written, so its readings stand here without English.'}</p>
+      </div>
+
+      <ol class="qa-cards">
+        {cards.map((card) => (
+          <li class="pl-sheet qa-sheet qa-card" id={`v${card.v}`} data-verse={card.v}>
+            <div class="qa-verse qv-verse">
+              <h2 class="qa-verse__no"><a href={`#v${card.v}`} aria-label={`Verse ${n}:${card.v}`}>{n}:{card.v}</a></h2>
+              <p class="qa-verse__ar" lang="ar" dir="rtl">{card.pieces.map((piece, i) => (
+                <Fragment>{i > 0 && ' '}{piece.no ? <a href={`#v${card.v}-p${piece.no}`} data-hue={hue(piece.no)}>{piece.text || <i class="qv-gap"></i>}<sup>{piece.no}</sup></a> : piece.text}</Fragment>
+              ))}</p>
+              {card.en.length > 0 && <p class="qa-verse__en">{card.en.map((piece) => (piece.no ? <a href={`#v${card.v}-p${piece.no}`} data-hue={hue(piece.no)}>{piece.t}<sup>{piece.no}</sup></a> : piece.t))}</p>}
+            </div>
+            {card.places.length > 0 && <ol class="qv-places">
+              {card.places.map((place) => <PassageBlock surah={n} v={card.v} words={card.words} {place} sources={file.sources} manuscripts={file.manuscripts} />)}
+            </ol>}
+            {card.sounds.length > 0 && <p class="qv-sounds">The readers also differ in how they pronounce {card.sounds.map((sound, i) => <Fragment>{i > 0 && ' and '}<span lang="ar" dir="rtl">{card.words.slice(Math.ceil(sound.at[0] / 2) - 1, Math.floor(sound.at[1] / 2)).join(' ')}</span></Fragment>)}. No other reading is recorded there.</p>}
+            {card.ms && (
+              <details class="qv-leaves" data-qv-leaves={`${n}:${card.v}:1-${card.words.length}`}>
+                <summary>See this verse in {plural(card.ms.length, 'manuscript folio')}</summary>
+              </details>
+            )}
+          </li>
+        ))}
+      </ol>
+
+      <div class="pl-sheet qa-sheet qa-empty" data-qv-empty hidden>
+        <p><b>Nothing in this surah matches.</b> Try another source or name, or clear the filters.</p>
+      </div>
+
+      <nav class="qa-pager" aria-label="Surahs">
+        {near[0] ? <a href={variantsHref(near[0].n)} rel="prev"><small>Previous</small>{near[0].n}. {suraNames[near[0].n - 1].latin}</a> : <span></span>}
+        <a href="/projects/variants/"><small>Contents</small>All surahs</a>
+        {near[1] ? <a href={variantsHref(near[1].n)} rel="next"><small>Next</small>{near[1].n}. {suraNames[near[1].n - 1].latin}</a> : <span></span>}
+      </nav>
+
+      <section class="pl-sheet qa-sheet qv-sources" aria-labelledby="qv-sources">
+        <h2 id="qv-sources">Sources</h2>
+        <ul>
+          {sources.map(([, source]) => (
+            <li><p>{source.author && <b>{source.author}{source.died && ` (d. ${source.died} AH)`}, </b>}<cite>{source.title}</cite>{source.edition && `, ${source.edition}`}. {source.release === 'held' && <span class="qv-held">Permission needed</span>}</p></li>
+          ))}
+        </ul>
+        <h3>Manuscripts with text of this surah that decide a reading</h3>
+        <ul class="qv-copies">
+          {manuscripts.map((one) => <li>{one.url ? <a href={one.url} target="_blank" rel="noopener noreferrer">{one.name}</a> : one.name}, {one.place}{one.when && `, ${one.when}`}</li>)}
+        </ul>
+        <p class="qa-text">The undertext of Ṣanʿāʾ 1 has almost no dots, so its readings give the letters, and the dots are the editors’ reading or ours. A transliteration is given only where the source has vowels. Arabic verse text from the <a href="https://tanzil.net" target="_blank" rel="noopener noreferrer">Tanzil Project</a>.{translated && ' The translation is our own and literal, with supplied words in brackets.'}</p>
+      </section>
+    </div>
+    <ManuscriptDialog />
+    <script type="application/json" id="qv-folios" is:inline set:html={folios}></script>
+  </div>
+</BaseLayout>
+
+<script>
+  import { initManuscripts } from '../../../lib/variants-manuscripts';
+  import { initVariantsPage } from '../../../lib/variants-page';
+  initVariantsPage(document);
+  initManuscripts(document);
+</script>

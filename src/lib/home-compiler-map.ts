@@ -17,6 +17,7 @@ function bindMap(map: HTMLElement, signal: AbortSignal): void {
     return id ? map.querySelector<HTMLElement>(`#${CSS.escape(id)}`) : null;
   };
   let held: HTMLElement | null = null;
+  const keys = [...map.querySelectorAll<HTMLButtonElement>("[data-cmap-key]")];
 
   const show = (point: HTMLElement | null) => {
     for (const other of points) {
@@ -26,6 +27,7 @@ function bindMap(map: HTMLElement, signal: AbortSignal): void {
       const panel = callout(other);
       if (panel) panel.hidden = !open;
     }
+    for (const key of keys) key.setAttribute("aria-expanded", String(point !== null && key.dataset.cmapKey === point.dataset.region));
     if (point) map.dataset.active = point.dataset.region ?? "";
     else delete map.dataset.active;
   };
@@ -55,6 +57,15 @@ function bindMap(map: HTMLElement, signal: AbortSignal): void {
       }
       held = point;
       show(point);
+    }, { signal });
+  }
+
+  for (const key of keys) {
+    key.addEventListener("click", () => {
+      const point = points.find(p => p.dataset.region === key.dataset.cmapKey);
+      if (!point) return;
+      if (held === point) release();
+      else { held = point; show(point); }
     }, { signal });
   }
 

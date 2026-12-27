@@ -1,0 +1,214 @@
+---
+/* The title page of al-Kashshāf: what it is, with every
+   surah of the book on its card, as wide as he wrote on it and as tall as he
+   argues in questions, then how the book is arranged and how he says it was
+   written, every surah under its volume with a mark for each passage, then the
+   edition. */
+import TafsirLayout from '../../../../layouts/TafsirLayout.astro';
+import suraNames from '../../../../data/quran/quran-sura-names.json';
+import { kashshaf, kashshafHref, kashshafPageHref, prefaceHref, type KashshafSurah } from '../../../../data/tafsir/kashshaf';
+import { foldText } from '../../../../lib/history-text';
+import { MARK_HEIGHT, reportMarks } from '../../../../lib/tafsir-book-figure';
+
+const { surahs } = kashshaf;
+const nameOf = (n: number): string => suraNames[n - 1].latin;
+const format = (n: number): string => n.toLocaleString('en-US');
+const total = (of: (surah: KashshafSurah) => number): number => surahs.reduce((sum, surah) => sum + of(surah), 0);
+const asking = (surah: KashshafSurah): number => [...surah.asks].filter((mark) => mark === '1').length;
+
+const passages = total((surah) => surah.spans.length);
+const questions = total((surah) => surah.questions);
+const withQuestions = total(asking);
+const words = total((surah) => surah.words);
+const notes = total((surah) => surah.notes);
+
+const volumes = [...new Set(surahs.map((surah) => surah.v))].map((v) => {
+  const inside = surahs.filter((surah) => surah.v === v);
+  return { v, surahs: inside, words: inside.reduce((sum, surah) => sum + surah.words, 0) };
+});
+
+/* A surah as a bar: its width by his words on it, its height by how many of its passages have a question. */
+const GAP = 1600;
+const widest = Math.max(...volumes.map((volume) => volume.words + GAP * (volume.surahs.length - 1)));
+const rows = volumes.map((volume) => {
+  let x = 0;
+  const path = volume.surahs.map((surah) => {
+    const height = Math.max(0.6, (asking(surah) / surah.spans.length) * MARK_HEIGHT);
+    const bar = `M${x} ${MARK_HEIGHT}h${surah.words}v-${height.toFixed(2)}h-${surah.words}z`;
+    x += surah.words + GAP;
+    return bar;
+  }).join('');
+  return { ...volume, path };
+});
+
+const marksOf = (surah: KashshafSurah) => reportMarks([...surah.asks], (mark) => mark === '1');
+const longest = Math.max(...surahs.map((surah) => surah.spans.length));
+import '../../../../styles/home.css';
+import '../../../../styles/plates.css';
+import '../../../../styles/tafsir/plate.css';
+import '../../../../styles/tafsir/pages.css';
+---
+
+<TafsirLayout
+  title={`${kashshaf.title} | Tafsīr | HadithCritic`}
+  description={`Al-Zamakhsharī’s commentary on the Qur’an (d. 538 AH) complete in English and Arabic: ${format(passages)} passages on all 114 surahs, in the order of the book.`}
+  crumbs={[
+    { name: 'Home', url: '/' },
+    { name: 'Projects', url: '/projects/' },
+    { name: 'Tafsīr', url: '/projects/tafsir/' },
+    { name: kashshaf.title, url: kashshafHref },
+  ]}
+>
+  <div class="home pl-page tl-page tb-page" data-plate="tafsir" data-hx-book={kashshaf.id}>
+    <header class="hb-hero" aria-labelledby="book-title">
+      <div class="pl-wrap hb-hero__inner">
+        <div class="hb-hero__head">
+          <nav class="hb-trail" aria-label="Breadcrumb">
+            <a href="/projects/tafsir/">Tafsīr</a>
+            <span>Commentary by passage</span>
+          </nav>
+          <h1 id="book-title">{kashshaf.title.split(' ').map((word) => <Fragment><span>{word}</span>{' '}</Fragment>)}</h1>
+          <p class="hb-hero__author">{kashshaf.name} of Khwārazm <span>d. {kashshaf.died} AH</span></p>
+        </div>
+        <div class="hb-hero__copy">
+          <p class="hb-hero__lede">
+            The whole Qur’an in {format(passages)} passages, from al-Fātiḥa to al-Nās. He takes up a few verses at a time, their
+            words, grammar and readings, and tests what he says with {format(questions)} questions of his own.
+          </p>
+          <div class="hb-hero__actions">
+            <a class="pl-btn" href={prefaceHref}>Begin with his preface</a>
+            <a class="pl-btn pl-btn--ghost" href="#contents">Find a surah</a>
+            <a class="hb-resume" data-tx-resume hidden>Continue reading</a>
+          </div>
+        </div>
+        <div class="tl-cover hb-hero__cover" style={`--tl-cover:url(/images/tafsir/library/${kashshaf.id}.webp)`}>
+          <p class:list={['tl-cover__ar', kashshaf.arabic.length < 16 && 'is-short']} lang="ar" dir="rtl">{kashshaf.arabic}</p>
+          <div class="tl-cover__label" aria-hidden="true"><b>{kashshaf.name}</b><p>d. {kashshaf.died} AH</p></div>
+        </div>
+        <figure class="hb-card tb-order">
+          <figcaption class="pj-plate__cap">
+            <span class="pj-plate__label">The whole book, surah by surah</span>
+            <span class="pj-plate__source">Its {rows.length} volumes from top to bottom, each with the surah it opens on</span>
+          </figcaption>
+          <ol class="tb-parts tk-volumes" role="img" aria-label={`He writes at most length on al-Baqara. ${format(withQuestions)} of the ${format(passages)} passages have a question in them.`}>
+            {rows.map((row) => (
+              <li>
+                <span>{nameOf(row.surahs[0].n)}</span>
+                <svg viewBox={`0 0 ${widest} ${MARK_HEIGHT}`} preserveAspectRatio="none" focusable="false"><path d={row.path} /></svg>
+                <span>{row.surahs.length}</span>
+              </li>
+            ))}
+          </ol>
+          <p class="tk-legend">The wider a surah, the more he wrote on it. The taller, the more of its passages have a question.</p>
+        </figure>
+      </div>
+    </header>
+
+    <section class="pl-section tb-how" id="order" aria-labelledby="order-title">
+      <div class="pl-wrap tb-how__grid">
+        <div>
+          <p class="pl-eyebrow">The arrangement</p>
+          <h2 id="order-title" class="pl-heading">A few verses, then what he says on them.</h2>
+          <div class="tb-prose">
+            <p>
+              The book follows the Qur’an from beginning to end. Each surah opens with where it was revealed. Then come the
+              passages: a verse or a group of verses, and his commentary phrase by phrase. These pages keep every passage where the
+              book has it, and a long surah is read in several parts, divided only between passages. His text runs on without the
+              breaks of the printed page.
+            </p>
+            <p>
+              Much of it is argument. “If you ask,” he writes, and then, “I answer.” {format(withQuestions)} of the passages have at
+              least one such question. The words that open a question and its answer are set in bold here. A new paragraph begins
+              where he puts a question or goes on to another phrase, and in a very long stretch at the end of a sentence.
+            </p>
+            <p>
+              The {format(notes)} notes under his text are not his. The edition prints them from later writers, among them Ibn
+              al-Munayyir, who disputes his Muʿtazilī theology, and Muḥammad ʿUlyān al-Marzūqī, who explains his words. They stand
+              closed under the passage they belong to, each with its writer’s name where that is known.
+            </p>
+          </div>
+        </div>
+        <figure class="pl-sheet tb-label tb-line">
+          <figcaption class="pl-label">How he says it was written</figcaption>
+          <dl class="tk-steps">
+            <div><dt>1</dt><dd>Fellow Muʿtazilīs who heard him explain verses ask him for a book. He declines, then dictates on the opening letters and part of al-Baqara, at length and “with many questions and answers.”</dd></div>
+            <div><dt>2</dt><dd>On the road to Mecca he finds people in every town eager for what he had dictated.</dd></div>
+            <div><dt>3</dt><dd>In Mecca the prince ʿAlī ibn Ḥamza ibn Wahhās tells him he had thought of crossing the desert to Khwārazm for it. Feeling his age, he begins again on a shorter plan.</dd></div>
+            <div><dt>4</dt><dd>He finishes beside the Kaaba in as long as Abū Bakr was caliph, a little over two years. He had expected it to take more than thirty.</dd></div>
+          </dl>
+          <a href={prefaceHref}>Read the preface in full</a>
+        </figure>
+      </div>
+    </section>
+
+    <section class="pl-section hb-toc" id="contents" aria-labelledby="contents-title">
+      <div class="pl-wrap">
+        <div class="pl-exhibit">
+          <header class="pl-head">
+            <p class="pl-eyebrow">Contents</p>
+            <h2 id="contents-title" class="pl-heading">114 surahs in {rows.length} volumes.</h2>
+            <p class="pl-lede">Each mark is a passage, tall when he puts a question in it and short when he does not. The volumes are those of the edition.</p>
+          </header>
+          <div class="pl-sheet tb-toc" data-hx-contents>
+            <label class="hx-field hx-field--find tb-toc__find">
+              <span>Find a surah</span>
+              <input type="search" placeholder="Name or number" autocomplete="off" spellcheck="false" data-hx-filter />
+            </label>
+            {volumes.map((volume) => (
+              <section class="tb-toc__part" data-hx-group aria-labelledby={`volume-${volume.v}`}>
+                <h3 id={`volume-${volume.v}`}>Volume {volume.v} <span>{nameOf(volume.surahs[0].n)} to {nameOf(volume.surahs.at(-1)!.n)}</span></h3>
+                <ol>
+                  {volume.surahs.map((surah) => {
+                    const marks = marksOf(surah);
+                    return (
+                      <li data-hx-row data-search={`${surah.n} ${foldText(nameOf(surah.n))} ${suraNames[surah.n - 1].ar}`}>
+                        <a class="tb-row" href={kashshafPageHref(surah, 0)}>
+                          <span class="tb-row__n">{surah.n}</span>
+                          <span class="tb-row__name">{nameOf(surah.n)}</span>
+                          <span class="tb-row__ar" lang="ar" dir="rtl">{suraNames[surah.n - 1].ar}</span>
+                          <svg class="tb-row__marks" style={`width:${((marks.width / longest) * 100).toFixed(2)}%`} viewBox={`0 0 ${marks.width} ${MARK_HEIGHT}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                            <path d={marks.tall} />
+                            <path class="is-own" d={marks.short} />
+                          </svg>
+                          <span class="tb-row__count">{surah.spans.length}<span class="hx-sr"> passages, {marks.tallCount} with a question</span></span>
+                        </a>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </section>
+            ))}
+            <p class="hx-rail__empty tb-toc__empty" data-hx-empty hidden>No surah here has that name or number.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="pl-section hb-about tb-about" aria-labelledby="about-title">
+      <div class="pl-wrap hb-about__grid">
+        <figure class="hb-about__plate">
+          <img src={kashshaf.painting.src} width={kashshaf.painting.width} height={kashshaf.painting.height} alt={kashshaf.painting.alt} loading="lazy" decoding="async" />
+          <figcaption>An interpretive painting, not a historical source.</figcaption>
+        </figure>
+        <div class="hb-about__copy">
+          <p class="pl-eyebrow">The source</p>
+          <h2 id="about-title" class="pl-heading">One author’s book, with others’ notes.</h2>
+          <dl class="hb-facts">
+            <div><dt>Author</dt><dd>{kashshaf.author} (d. {kashshaf.died} AH)</dd></div>
+            <div><dt>Full title</dt><dd><cite>al-Kashshāf ʿan ḥaqāʾiq ghawāmiḍ al-tanzīl wa-ʿuyūn al-aqāwīl fī wujūh al-taʾwīl</cite></dd></div>
+            <div><dt>Edition</dt><dd>Edited by Muṣṭafā Ḥusayn Aḥmad, 3rd edition (Cairo: Dār al-Rayyān li-l-Turāth; Beirut: Dār al-Kitāb al-ʿArabī, 1407/1987), four volumes, from <a href={`https://shamela.ws/book/${kashshaf.shamela}`} rel="noopener">its text on Shamela</a></dd></div>
+            <div><dt>Extent</dt><dd>{format(passages)} passages on {format(kashshaf.pages)} printed pages; {format(words)} words in English</dd></div>
+            <div><dt>Text</dt><dd>Doubtful places were compared with <a href="https://aco.dlib.nyu.edu/book/cornell_aco000461/1" rel="noopener">a scan of the 1947 printing</a>, and some with other commentaries that quote him. The whole text was not compared with the print. A few readings could not be settled and are marked in the translation or left as printed.</dd></div>
+            <div><dt>English</dt><dd>The translation came without a translator’s name. It was checked against the Arabic passage by passage and corrected in December 2026, with AI assistance.</dd></div>
+          </dl>
+        </div>
+      </div>
+    </section>
+  </div>
+</TafsirLayout>
+
+<script>
+  import '../../../../lib/history-contents.js';
+  import { initResume } from '../../../../lib/tafsir-home';
+  initResume();
+</script>

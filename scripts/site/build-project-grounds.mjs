@@ -11,11 +11,13 @@
  * 8x8 matrix). Palettes and matrix are in lib/dither.mjs.
  * Rerun after changing a palette:
  *   node scripts/site/build-project-grounds.mjs
- * Writes public/images/projects/ground-<id>-<shape>.png. */
+ * Writes public/images/projects/ground-<id>-<shape>.png, and for the four
+ * palettes the blog's branches use, dissolve-<id>-<edge>.png: the squares a
+ * study's cover breaks into at the end of a post (article-end.css). */
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PALETTES, writeDither } from './lib/dither.mjs';
+import { PALETTES, writeDissolve, writeDither } from './lib/dither.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const out = resolve(root, 'public/images/projects');
@@ -49,6 +51,28 @@ function ground(id, stops, shapeName) {
   });
 }
 
+/* A cover breaks up toward one edge into the second-darkest color, which is
+   the ground its text stands on. The strips repeat along that edge every eight
+   cells, so one file fits a cover of any size. `SOLID` rows stay whole. */
+const BRANCH_PALETTES = ['hadith', 'icma', 'tafsir', 'history'];
+const SOLID = 7;
+const EDGES = {
+  bottom: { width: 8, height: 30, depth: (x, y) => (29 - y - SOLID) / (29 - SOLID) },
+  left: { width: 44, height: 8, depth: (x) => (x - SOLID) / (43 - SOLID) },
+};
+
+function dissolve(id, edge) {
+  const { width, height, depth } = EDGES[edge];
+  return writeDissolve({
+    file: resolve(out, `dissolve-${id}-${edge}.png`),
+    width,
+    height,
+    stops: PALETTES[id],
+    toneAt: (x, y) => 0.25 + 0.5 * Math.max(0, depth(x, y)),
+    coverAt: (x, y) => 1 - Math.max(0, depth(x, y)),
+  });
+}
+
 /* Resources and YouTube are not projects: each has a page to open but no card
    on /projects/ and no tile in the footer. */
 const HERO_ONLY = new Set(['resources', 'youtube']);
@@ -59,4 +83,7 @@ for (const [id, stops] of Object.entries(PALETTES)) {
     if (HERO_ONLY.has(id) && !shape.startsWith('hero')) continue;
     console.log(await ground(id, stops, shape));
   }
+}
+for (const id of BRANCH_PALETTES) {
+  for (const edge of Object.keys(EDGES)) console.log(await dissolve(id, edge));
 }

@@ -8,10 +8,16 @@
 
 /** What each key the site writes to localStorage holds, in the reader's words. */
 const NAMES: Record<string, string> = {
+  'hc-hadith-view': 'the language in the hadith texts',
+  'hc-hadith-chains': 'the chains setting in the hadith texts',
   'hc-history-last': 'your last place in a History book',
   'hc-history-reader-fs': 'the text size in the History books',
   'hc-history-tone': 'the page tone in the History books',
   'hc-tafsir-lang': 'the language in the tafsir readers',
+  'hc-tafsir-size': 'the text size in the tafsir readers',
+  'hc-tafsir-tone': 'the page color in the tafsir readers',
+  'hc-tafsir-side': 'whether the contents are open in the tafsir readers',
+  'hc-tafsir-last': 'your last place in the tafsir readers',
   'hc-tafsir-arabic': 'the Arabic setting in the tafsir readers',
   'tafsir-reader-size': 'the text size in the tafsir readers',
   'tafsir-reader-highlights': 'the highlights setting in the tafsir readers',

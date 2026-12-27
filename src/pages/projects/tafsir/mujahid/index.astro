@@ -1,0 +1,243 @@
+---
+/* The title page of Mujāhid's commentary: what it is
+   with every report of the book marked on its card, part by part, then how the
+   book is arranged and who taught it to whom, every surah under its part with
+   a mark for each report, then the edition. The reports are read a surah at a
+   time under ./[surah].astro. */
+import TafsirLayout from '../../../../layouts/TafsirLayout.astro';
+import suraNames from '../../../../data/quran/quran-sura-names.json';
+import collation from '../../../../data/tafsir/mujahid-collation.json';
+import { bookText } from '../../../../data/tafsir/tafsir-books';
+import { bookHref, loadTafsirBook, placedReports, reportHref, splitRef, surahHref, surahWords, surahsByPart, type BookPart, type BookReport, type BookSurah } from '../../../../lib/tafsir-book';
+import { MARK_HEIGHT, reportMarks } from '../../../../lib/tafsir-book-figure';
+
+const ID = 'mujahid';
+
+const text = bookText(ID)!;
+const book = loadTafsirBook(ID);
+const parts = surahsByPart(book);
+const all = placedReports(book);
+const names = new Map(suraNames.map((name) => [name.n, name]));
+const nameOf = (n: number): string => names.get(n)?.latin ?? String(n);
+const format = (n: number): string => n.toLocaleString('en-US');
+
+const fromMujahid = (report: BookReport): boolean => !report.by;
+const speaking = (name: RegExp): number => all.filter(({ report }) => name.test(report.by ?? '')).length;
+const his = all.filter(({ report }) => fromMujahid(report)).length;
+const others = [
+  { name: 'Ibn ʿAbbās', reports: speaking(/^Ibn Abbas$/) },
+  { name: 'al-Ḥasan al-Baṣrī', reports: speaking(/^al-Hasan(?: al-Basri)?$/) },
+  { name: 'Saʿīd ibn Jubayr', reports: speaking(/^Said ibn Jubayr$/) },
+];
+
+/** Reports of a surah that go back to a verse before one already explained. */
+function backward(surah: BookSurah): number {
+  let furthest = 0;
+  return surah.reports.filter((report) => {
+    const verse = report.verses.map(splitRef).find((ref) => ref.surah === surah.n)?.verse;
+    if (verse === undefined) return false;
+    const back = verse < furthest;
+    furthest = Math.max(furthest, verse);
+    return back;
+  }).length;
+}
+const placed = all.filter(({ report }) => report.verses.length > 0).length;
+const back = book.surahs.reduce((sum, surah) => sum + backward(surah), 0);
+const inferred = all.filter(({ report }) => report.inferred).length;
+const inPrint = (action: string): number => collation.readings.filter((reading) => reading.action === action).length;
+const verses = new Set(all.flatMap(({ report }) => report.verses)).size;
+const words = book.surahs.reduce((sum, surah) => sum + surahWords(surah), 0);
+
+const rows = (book.parts ?? []).map((part) => ({
+  part,
+  marks: reportMarks(all.map(({ report }) => report).filter(({ n }) => n >= part.from && n <= part.to), fromMujahid),
+}));
+/** Where a part opens: a surah, or a verse inside one. */
+function opening({ surah, from }: BookPart): string {
+  const report = all.find((item) => item.report.n === from)!.report;
+  return report.at === 1 ? nameOf(surah) : `${nameOf(surah)} ${splitRef(report.verses[0]).verse}`;
+}
+const widest = Math.max(...rows.map((row) => row.marks.width));
+const longest = Math.max(...book.surahs.map((surah) => surah.reports.length));
+const width = (of: number, most: number): string => `width:${((of / most) * 100).toFixed(2)}%`;
+import '../../../../styles/home.css';
+import '../../../../styles/plates.css';
+import '../../../../styles/tafsir/plate.css';
+import '../../../../styles/tafsir/pages.css';
+---
+
+<TafsirLayout
+  title={`${text.title} | Tafsīr | HadithCritic`}
+  description={`The Qur’an commentary transmitted from Mujāhid ibn Jabr (d. 104 AH) in English and Arabic: ${format(all.length)} reports on ${book.surahs.length} surahs, in the order of the edition.`}
+  crumbs={[
+    { name: 'Home', url: '/' },
+    { name: 'Projects', url: '/projects/' },
+    { name: 'Tafsīr', url: '/projects/tafsir/' },
+    { name: text.title, url: bookHref(ID) },
+  ]}
+>
+  <div class="home pl-page tl-page tb-page" data-plate="tafsir" data-hx-book={ID}>
+    <header class="hb-hero" aria-labelledby="book-title">
+      <div class="pl-wrap hb-hero__inner">
+        <div class="hb-hero__head">
+          <nav class="hb-trail" aria-label="Breadcrumb">
+            <a href="/projects/tafsir/">Tafsīr</a>
+            <span>Commentary by report</span>
+          </nav>
+          <h1 id="book-title">{text.title.split(' ').map((word) => <Fragment><span>{word}</span>{' '}</Fragment>)}</h1>
+          <p class="hb-hero__author">{text.name} of Mecca <span>d. {text.died} AH</span></p>
+        </div>
+        <div class="hb-hero__copy">
+          <p class="hb-hero__lede">
+            {format(all.length)} reports on the Qur’an, from al-Fātiḥa to al-Nās, most of them Mujāhid’s own explanations
+            as his students handed them down. They are set out here surah by surah, in the order the book has them.
+          </p>
+          <div class="hb-hero__actions">
+            <a class="pl-btn" href={surahHref(ID, book.surahs[0].n)}>Begin reading</a>
+            <a class="pl-btn pl-btn--ghost" href="#contents">Find a surah</a>
+            <a class="hb-resume" data-tx-resume hidden>Continue reading</a>
+          </div>
+        </div>
+        <div class="tl-cover hb-hero__cover" style={`--tl-cover:url(/images/tafsir/library/${ID}.webp)`}>
+          <p class:list={['tl-cover__ar', text.arabic.length < 16 && 'is-short']} lang="ar" dir="rtl">{text.arabic}</p>
+          <div class="tl-cover__label" aria-hidden="true"><b>{text.name}</b><p>d. {text.died} AH</p></div>
+        </div>
+        <figure class="hb-card tb-order">
+          <figcaption class="pj-plate__cap">
+            <span class="pj-plate__label">The whole book, report by report</span>
+            <span class="pj-plate__source">Its {rows.length} parts from top to bottom, each with the place it opens</span>
+          </figcaption>
+          <ol class="tb-parts" role="img" aria-label={`${format(his)} of the ${format(all.length)} reports are from Mujāhid. The others are spread through all ${rows.length} parts of the book.`}>
+            {rows.map(({ part, marks }) => (
+              <li>
+                <span>{opening(part)}</span>
+                <svg style={width(marks.width, widest)} viewBox={`0 0 ${marks.width} ${MARK_HEIGHT}`} preserveAspectRatio="none" focusable="false">
+                  <path d={marks.tall} />
+                  <path class="is-own" d={marks.short} />
+                </svg>
+                <span>{part.to - part.from + 1}</span>
+              </li>
+            ))}
+          </ol>
+          <ul class="tb-keys">
+            <li><i class="tb-keys__tall"></i>From Mujāhid</li>
+            <li><i class="tb-keys__own"></i>From someone else</li>
+          </ul>
+        </figure>
+      </div>
+    </header>
+
+    <section class="pl-section tb-how" id="order" aria-labelledby="order-title">
+      <div class="pl-wrap tb-how__grid">
+        <div>
+          <p class="pl-eyebrow">The arrangement</p>
+          <h2 id="order-title" class="pl-heading">Surah by surah, and nearly verse by verse.</h2>
+          <div class="tb-prose">
+            <p>
+              The book goes through the Qur’an from beginning to end and has no section on al-Kāfirūn. Within a surah it
+              keeps to the verses: of the {format(placed)} reports whose verse is known, {back} go back to an earlier one.
+              These pages keep every report where the edition prints it.
+            </p>
+            <p>
+              Each surah is one page, divided at every verse or phrase the book takes up, with all the reports it gives there
+              and their chains in full. A verse the book comes back to later is given again where it comes back, and a verse it
+              passes over is not added.
+            </p>
+            <p>
+              Not all of it is Mujāhid. {format(his)} reports are his, and {all.length - his} are not:{' '}
+              {others.map((other, index) => <Fragment>{index > 0 && (index === others.length - 1 ? ' and ' : ', ')}{other.name} has {other.reports}</Fragment>)}.
+              The book gives them in one sequence, so they stay in their places here, each under the name of the person it comes from.
+            </p>
+            <p>
+              The verse numbers are the edition’s. Where it prints none, {inferred} reports could be placed by the words they quote or
+              the reports beside them; {all.length - placed} have no verse and stand after the report they follow in the book.
+            </p>
+          </div>
+        </div>
+        <figure class="pl-sheet tb-label tb-line">
+          <figcaption class="pl-label">How the book came down, in years AH</figcaption>
+          <dl>
+            <div><dt>104</dt><dd>Mujāhid dies. What he taught passes through Ibn Abī Najīḥ to Warqāʾ, from him to Ādam ibn Abī Iyās, who adds reports from other teachers, and from Ādam to Ibrāhīm ibn al-Ḥusayn of Hamadhān.</dd></div>
+            <div><dt>349</dt><dd>ʿAbd al-Raḥmān ibn al-Ḥasan of Hamadhān, on his way to the pilgrimage, teaches it to Ibn Shādhān in a mosque in the Market of Yaḥyā.</dd></div>
+            <div><dt>482</dt><dd>Abū al-Faḍl Ibn Khayrūn has it read back to him from Ibn Shādhān’s teaching.</dd></div>
+            <div><dt>538</dt><dd>His nephew Abū Manṣūr teaches parts 1 to 3.</dd></div>
+            <div><dt>541</dt><dd>Abū al-Saʿūd Ibn Khayrūn teaches parts 4 to 8.</dd></div>
+          </dl>
+          <a href={reportHref(ID, all[0])}>Read the first chain in full</a>
+        </figure>
+      </div>
+    </section>
+
+    <section class="pl-section hb-toc" id="contents" aria-labelledby="contents-title">
+      <div class="pl-wrap">
+        <div class="pl-exhibit">
+          <header class="pl-head">
+            <p class="pl-eyebrow">Contents</p>
+            <h2 id="contents-title" class="pl-heading">{book.surahs.length} surahs in {rows.length} parts.</h2>
+            <p class="pl-lede">A new part opens wherever the book gives its chain of transmission in full again, three times in the middle of a surah. Each mark is a report, tall when it is from Mujāhid and short when it is not. The headings in Arabic are the edition’s.</p>
+          </header>
+          <div class="pl-sheet tb-toc" data-hx-contents>
+            <label class="hx-field hx-field--find tb-toc__find">
+              <span>Find a surah</span>
+              <input type="search" placeholder="Name or number" autocomplete="off" spellcheck="false" data-hx-filter />
+            </label>
+            {parts.map(({ part, surahs }) => (
+              <section class="tb-toc__part" data-hx-group aria-labelledby={`part-${part!.n}`}>
+                <h3 id={`part-${part!.n}`}>Part {part!.n} <span>opens at {opening(part!)}, pp. {part!.page}–{part!.pageEnd}</span></h3>
+                <ol>
+                  {surahs.map((surah) => {
+                    const marks = reportMarks(surah.reports, fromMujahid);
+                    const latin = nameOf(surah.n);
+                    return (
+                      <li data-hx-row data-search={`${surah.n} ${latin.normalize('NFD').replace(/[\u0300-\u036fʿʾ’']/g, '').toLowerCase()} ${surah.heading}`}>
+                        <a class="tb-row" href={surahHref(ID, surah.n)}>
+                          <span class="tb-row__n">{surah.n}</span>
+                          <span class="tb-row__name">{latin}</span>
+                          <span class="tb-row__ar" lang="ar" dir="rtl">{surah.heading}</span>
+                          <svg class="tb-row__marks" style={width(marks.width, longest)} viewBox={`0 0 ${marks.width} ${MARK_HEIGHT}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                            <path d={marks.tall} />
+                            <path class="is-own" d={marks.short} />
+                          </svg>
+                          <span class="tb-row__count">{surah.reports.length}<span class="hx-sr"> reports, {marks.tallCount} from Mujāhid</span></span>
+                        </a>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </section>
+            ))}
+            <p class="hx-rail__empty tb-toc__empty" data-hx-empty hidden>No surah here has that name or number.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="pl-section hb-about tb-about" aria-labelledby="about-title">
+      <div class="pl-wrap hb-about__grid">
+        <figure class="hb-about__plate">
+          <img src={text.painting.src} width={text.painting.width} height={text.painting.height} alt={text.painting.alt} loading="lazy" decoding="async" />
+          <figcaption>An interpretive painting, not a historical source.</figcaption>
+        </figure>
+        <div class="hb-about__copy">
+          <p class="pl-eyebrow">The source</p>
+          <h2 id="about-title" class="pl-heading">Mujāhid’s name, his students’ book.</h2>
+          <dl class="hb-facts">
+            <div><dt>Attributed to</dt><dd>{text.author} (d. {text.died} AH). The attribution names the teacher most of the reports go back to; it does not show that he wrote the book as it stands.</dd></div>
+            <div><dt>Transmitted by</dt><dd>Ādam ibn Abī Iyās, mostly from Warqāʾ, from Ibn Abī Najīḥ</dd></div>
+            <div><dt>Edition</dt><dd><cite>Tafsīr Mujāhid</cite>, edited by Muḥammad ʿAbd al-Salām Abū al-Nīl (Egypt: Dār al-Fikr al-Islāmī al-Ḥadītha, 1410/1989), pp. 193–762, from <a href="https://shamela.ws/book/12810" rel="noopener">its text on Shamela</a>, compared with <a href={collation.scan} rel="noopener">a scan of the printed book</a></dd></div>
+            <div><dt>Extent</dt><dd>{format(all.length)} reports on {format(verses)} verses; {format(words)} words in English</dd></div>
+            <div><dt>Numbers</dt><dd>The edition does not number its reports, so cite a report by its page.</dd></div>
+            <div><dt>Text</dt><dd>Compared with the scan in December 2026, with AI assistance. {inPrint('citation')} wrong verse numbers and {inPrint('printed')} other readings were corrected to the print. The editor’s footnotes, and the lists of those who heard each part read, are not included.</dd></div>
+            <div><dt>English</dt><dd>The translation came without a translator’s name. It was checked against the Arabic report by report and corrected in December 2026, with AI assistance.</dd></div>
+          </dl>
+        </div>
+      </div>
+    </section>
+  </div>
+</TafsirLayout>
+
+<script>
+  import '../../../../lib/history-contents.js';
+  import { initResume } from '../../../../lib/tafsir-home';
+  initResume();
+</script>

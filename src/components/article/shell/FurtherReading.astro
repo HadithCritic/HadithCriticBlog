@@ -1,0 +1,62 @@
+---
+/**
+ * The closing list of a study: a video that plays in place, then the pages it
+ * points to. Each page names the site it is on, so a reader knows where the
+ * link goes. Styled in src/styles/article-end.css.
+ */
+import '../../../styles/article-end.css';
+import { youtubeVideo } from '../../../lib/youtube-video';
+import PixelArrow from './PixelArrow.astro';
+
+export interface Props {
+  video?: { url: string; title: string; channel: string };
+  links?: { href: string; title: string; by?: string }[];
+}
+
+const { video, links = [] } = Astro.props;
+const watch = video && { ...video, ...youtubeVideo(video.url), title: video.title };
+const site = (href: string) => new URL(href).hostname.replace(/^www\./, '');
+---
+
+<section class="hc-onward" aria-label="Further reading links">
+  {watch && (
+    <div class="hc-watch">
+      <a class="hc-watch__still" href={watch.watchUrl} data-video={watch.id} data-start={watch.start} aria-label={`Play video: ${watch.title}`}>
+        <img src={`https://i.ytimg.com/vi/${watch.id}/hqdefault.jpg`} alt="" width="480" height="360" loading="lazy" decoding="async" />
+        <span class="hc-watch__play" aria-hidden="true"></span>
+      </a>
+      <div class="hc-watch__text">
+        <p class="hc-end__label">Video</p>
+        <p class="hc-watch__title"><a href={watch.watchUrl}>{watch.title}</a></p>
+        <p class="hc-end__meta">{[watch.channel, watch.duration, watch.views, watch.published].filter(Boolean).map((part) => <span>{part}</span>)}</p>
+      </div>
+    </div>
+  )}
+  {links.length > 0 && (
+    <ul class="hc-links">
+      {links.map((link) => (
+        <li>
+          <span class="hc-links__site">{site(link.href)}</span>
+          <a href={link.href} target="_blank" rel="noopener noreferrer">{link.title}</a>
+          {link.by && <span class="hc-links__by">{link.by}</span>}
+          <PixelArrow />
+        </li>
+      ))}
+    </ul>
+  )}
+</section>
+
+<script>
+  import { youtubeFrame } from '../../../lib/youtube-frame';
+
+  for (const still of document.querySelectorAll<HTMLAnchorElement>('.hc-watch [data-video]')) {
+    still.addEventListener('click', (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+      event.preventDefault();
+      const frame = youtubeFrame(still.dataset.video!, still.dataset.start, still.getAttribute('aria-label') ?? undefined);
+      still.closest('.hc-watch')!.classList.add('is-playing');
+      still.replaceWith(frame);
+      frame.focus();
+    });
+  }
+</script>

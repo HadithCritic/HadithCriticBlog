@@ -34,7 +34,7 @@
 
 import { chromium } from 'playwright';
 import fs from 'node:fs';
-import path from 'node:path';
+import { ARTICLES_ROOT, articleFiles } from '../blog/lib/article-files.mjs';
 
 const BASE = process.env.BASE_URL || 'http://127.0.0.1:4321';
 const args = process.argv.slice(2);
@@ -55,8 +55,6 @@ if (!Number.isInteger(VIEWPORT_WIDTH) || VIEWPORT_WIDTH < 240 || VIEWPORT_WIDTH 
 const ROUTES = [
   '/',
   '/projects/hadith',
-  '/projects/hadith/collection/al-shama-il-al-muhammadiyah',
-  '/projects/hadith/collection/al-shama-il-al-muhammadiyah/chapter/1',
   '/blogs',
   '/blogs/category/transmission-narrators',
   '/resources',
@@ -67,17 +65,7 @@ const ROUTES = [
 ];
 
 function articleRoutes() {
-  const root = 'src/content/articles';
-  if (!fs.existsSync(root)) return [];
-  const out = [];
-  for (const cat of fs.readdirSync(root)) {
-    const dir = path.join(root, cat);
-    if (!fs.statSync(dir).isDirectory()) continue;
-    for (const f of fs.readdirSync(dir)) {
-      if (f.endsWith('.mdx')) out.push(`/blogs/${cat}/${f.replace(/\.mdx$/, '')}`);
-    }
-  }
-  return out;
+  return fs.existsSync(ARTICLES_ROOT) ? articleFiles().map(({ id }) => `/blogs/${id}`) : [];
 }
 
 /** Runs in the page. Returns every text node whose contrast misses AA. */

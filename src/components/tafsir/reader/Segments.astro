@@ -1,0 +1,115 @@
+---
+/* al-Ṭabarī's passages on an ayah, a card to each: the words he explains and
+   where the edition has them at its head, then his commentary. Beside the text
+   stand who is speaking, where it says so, and how many reports support a view;
+   in a report the chain is small and the words large. */
+import { arabicNumber, repeatsVerse, type Note, type Passage, type Segment } from '../../../lib/tafsir-text';
+import { reportsIn } from '../../../lib/tafsir-passages';
+import Poem from './Poem.astro';
+import Runs from './Runs.astro';
+
+interface Props {
+  passages: Passage[];
+  notes: Note[];
+  lang: 'ar' | 'en';
+  /** The verse the page shows above. */
+  verse?: { n: number; ar: string };
+}
+const { passages, notes, lang, verse } = Astro.props;
+const labels = new Map(notes.map((note) => [note.id, note.label]));
+const p = lang === 'ar' ? 'p' : 't';
+const number = (value: number | string): string => (lang === 'ar' ? arabicNumber(value) : String(value));
+let reports = 0;
+
+type Group = Segment & { t: 'g' };
+type Piece = Exclude<Segment, Group> | { t: 'view'; x?: Segment & { t: 'v' }; g: Group };
+/** A view and the reports that support it are one piece. */
+const pieces = (segments: Segment[]): Piece[] => segments.reduce<Piece[]>((found, segment) => {
+  if (segment.t !== 'g') return [...found, segment];
+  const last = found.at(-1);
+  return last?.t === 'v' ? [...found.slice(0, -1), { t: 'view', x: last, g: segment }] : [...found, { t: 'view', g: segment }];
+}, []);
+
+/** Pieces that stand together, with what is said beside them. */
+interface Block { voice?: string; reports?: number; pieces: Piece[] }
+const blocks = (list: Piece[]): Block[] => list.reduce<Block[]>((found, piece) => {
+  const last = found.at(-1);
+  if (piece.t === 'view') return [...found, { reports: piece.g.r.length, pieces: [piece] }];
+  const voice = piece.t === 'c' ? piece.v : piece.t === 'p' ? piece.by : undefined;
+  if (!last || last.reports !== undefined || voice) return [...found, { voice, pieces: [piece] }];
+  return [...found.slice(0, -1), { ...last, pieces: [...last.pieces, piece] }];
+}, []);
+
+const treats = ({ from, to }: Passage) => (from !== undefined && to !== undefined && to > from ? [from, to] : null);
+const repeats = (passage: Passage, segment: Segment) => segment.t === 'h' && verse !== undefined && !treats(passage) && lang === 'ar' && repeatsVerse(segment.x, verse.ar);
+const nextReport = (): string => `${p}${++reports}`;
+/** The heading a passage opens with goes to the head of its card. */
+const parts = (passage: Passage) => {
+  const [first, ...rest] = passage.segments;
+  return first?.t === 'h' && !first.s && !passage.title ? { head: first, rest } : { head: null, rest: passage.segments };
+};
+---
+
+{passages.map((passage, index) => {
+  const { head, rest } = parts(passage);
+  const several = treats(passage);
+  const count = reportsIn(passage);
+  return (
+    <section class="pl-sheet rd-card tx-passage" id={passage.key}>
+      <header class:list={['rd-band rd-row', !head && !passage.title && 'rd-band--plain']}>
+        <div class="rd-rail">
+          {passages.length > 1 && <span class="rd-no">{number(index + 1)}</span>}
+          {several && <small>{lang === 'ar' ? `في تأويل الآيات ${several.map(arabicNumber).join('–')}` : `On ayahs ${several.join('–')} together`}</small>}
+          {passage.at && <small><span dir="ltr">{passage.at}</span></small>}
+          {count > 0 && <small>{lang === 'ar' ? `عدد الروايات: ${arabicNumber(count)}` : `${count} report${count === 1 ? '' : 's'}`}</small>}
+        </div>
+        {passage.title && <h2 class="tx-h">{passage.title}</h2>}
+        {head && <h2 class:list={['tx-h', repeats(passage, head) && 'tx-h--again']}><Runs runs={head.x} lang={lang} labels={labels} /></h2>}
+      </header>
+      {blocks(pieces(rest)).map((block) => (
+        <div class:list={['rd-row tx-block', block.reports !== undefined && 'tx-block--view']}>
+          <div class="rd-rail">
+            {block.voice && <p class="rd-label">{block.voice}</p>}
+            {block.reports !== undefined && <p class="rd-count"><b>{number(block.reports)}</b> {lang === 'ar' ? 'عدد الروايات' : `report${block.reports === 1 ? '' : 's'}`}</p>}
+          </div>
+          <div class="rd-body">
+            {block.pieces.map((piece) => {
+              if (piece.t === 'h') return <h3 class="tx-h3" data-tx-find><Runs runs={piece.x} lang={lang} labels={labels} /></h3>;
+              if (piece.t === 'c' || piece.t === 'v') return <p class="tx-say" data-tx-find><Runs runs={piece.x} lang={lang} labels={labels} /></p>;
+              if (piece.t === 'p') return <div class="tx-verse" data-tx-find><Poem lines={piece.l} lang={lang} labels={labels} /></div>;
+              return (
+                <div class="tx-view">
+                  {piece.x && <p class="tx-view__says" data-tx-find><Runs runs={piece.x.x} lang={lang} labels={labels} /></p>}
+                  {piece.g.h && <h3 class="tx-view__head"><Runs runs={piece.g.h} lang={lang} labels={labels} /></h3>}
+                  <ol class="tx-reports">
+                    {piece.g.r.map((report) => (
+                      <li id={nextReport()} data-tx-find>
+                        {report.by && <p class="tx-by">{report.by}</p>}
+                        {report.i.length > 0 && <p class="tx-isnad"><Runs runs={report.i} lang={lang} labels={labels} /></p>}
+                        {report.m.length > 0 && <p class="tx-matn"><Runs runs={report.m} lang={lang} labels={labels} /></p>}
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+})}
+
+{notes.length > 0 && (
+  <details class="pl-sheet rd-card rd-foot tx-notes">
+    <summary>{lang === 'ar' ? 'حواشي المحقق' : 'Editor’s notes'} <span>{number(notes.length)}</span></summary>
+    <ol>
+      {notes.map((note) => (
+        <li class="rd-row" id={`${lang === 'ar' ? 'n' : 'e'}${note.id}`}>
+          <p class="rd-rail tk-notes__top"><b>{note.label}</b><small><span dir="ltr">{note.at}</span></small></p>
+          <div class="nb rd-body"><p><Runs runs={note.x} lang={lang} labels={labels} /></p></div>
+        </li>
+      ))}
+    </ol>
+  </details>
+)}

@@ -1,0 +1,36 @@
+---
+/* One reading of a place: the Arabic with its differing letters marked, the
+   words of the translation it changes, who reads so and where it is recorded. */
+import ReaderList from './ReaderList.astro';
+import SourceTags from './SourceTags.astro';
+import { around, cut, sourcesOf, wordsAt, type Manuscript, type Place, type Source, type Wording } from '../../../lib/variants-data';
+
+interface Props {
+  surah: number;
+  v: number;
+  words: string[];
+  place: Place;
+  wording: Wording;
+  sources: Record<string, Source>;
+  manuscripts: Record<string, Manuscript>;
+}
+
+const { surah, v, words, place, wording, sources, manuscripts } = Astro.props;
+const shown = around(words, place.at, wording.at);
+const absent = wording.kind === 'absent';
+const names = [...wording.ten.map((one) => one.n), ...Object.keys(wording.also), ...wording.others, ...wording.ms.map((witness) => manuscripts[witness.m].name)].join('; ');
+---
+
+<li class="qv-row" id={`v${v}-${wording.n}`} data-wording data-has={sourcesOf(wording).join(' ')} data-kind={wording.kind} data-canon={wording.ten.length > 0 ? '' : undefined} data-names={names}>
+  <div class="qv-row__text">
+    <p class="qv-row__ar" lang="ar" dir="rtl">{shown.before && <span>{shown.before} </span>}{absent ? <del>{shown.words}</del> : cut(wording.form, wording.x).map((piece) => (piece.marked ? <b>{piece.text}</b> : piece.text))}{shown.after && <span> {shown.after}</span>}</p>
+    {wording.latin && <p class="qv-row__latin">{wording.latin}</p>}
+  </div>
+  <div class="qv-row__held">
+    {(wording.en !== undefined || wording.unsure || (absent && place.printed.en)) && <p class="qv-row__says">{absent && !wording.en ? <del>{place.printed.en}</del> : wording.unsure || !wording.en ? '[meaning uncertain]' : cut(wording.en, wording.enx).map((piece) => (piece.marked ? <b>{piece.text}</b> : piece.text))}</p>}
+    {absent && !wording.en && !place.printed.en && <p class="qv-row__note">These words are left out.</p>}
+    {wording.note && <p class="qv-row__note">{wording.note}</p>}
+    <ReaderList told={wording} />
+    <SourceTags told={wording} {sources} {manuscripts} at={wordsAt(surah, v, wording.at)} cite={`QV ${surah}:${v}.${wording.n}`} beside={wording.with?.map((n) => `QV ${surah}:${v}.${n}`)} />
+  </div>
+</li>

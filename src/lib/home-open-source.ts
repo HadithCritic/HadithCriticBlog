@@ -1,29 +1,30 @@
 /* The front page open source figures: the src/data folders as a tree with
    their file counts, and the three setup tabs (read the data, run the site,
    cite a source), whose sample record and citation are read from one hadith
-   JSON export. Every count is read from disk at build time. Build time only. */
+   text. Every count is read from disk at build time. Build time only. */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import packageJson from '../../package.json';
+import { LIBRARY_TEXTS, textHref } from './hadith-library';
+import { prepareText, type TextFile } from './hadith-text';
 
 export const GITHUB_REPO = 'https://github.com/HadithCritic/HadithCriticBlog';
 const SITE = 'https://hadithcriticblog.com';
 const DATA_DIR = 'src/data';
 
-/* The narration the "Read the data" and "Cite a source" tabs show. Any
-   narration in a collection with chapter pages will build. */
-const SAMPLE = { slug: 'al-jami-ibn-wahb', id: '303' };
+/* The report the "Read the data" and "Cite a source" tabs show. Any numbered
+   report of a text read on one page will build. */
+const SAMPLE = { slug: 'nuskhat-waki-an-al-amash', id: '1-1' };
 
 /* What each folder holds. Every top-level folder needs a line, so a new area
    cannot appear in the tree unexplained; a subfolder without one shows only
    its count. */
 const NOTES: Record<string, string> = {
-  hadith: 'The hadith collections: the edited page of every collection and chapter, and their JSON exports.',
-  'hadith/pages': 'One folder per collection, with its landing page and a page per chapter, edited as HTML.',
-  'hadith/json': 'One bilingual JSON file per collection, every narration in Arabic and English.',
-  'hadith/local-editions': 'The source text of Ṣaḥīfat Hammām and Faḍāʾil Makka, which have readers of their own.',
+  hadith: 'The hadith texts, the list of them and the regions of their compilers.',
+  'hadith/texts': 'One bilingual JSON file per text, every report in Arabic and English.',
   tafsir: 'The four commentaries on the Qur\'an and the registry that lists them.',
-  'tafsir/pages': 'Mujāhid, al-Thawrī, al-Zamakhsharī and al-Ṭabarī on al-Fātiḥa, one HTML file per surah.',
+  'tafsir/pages': 'Al-Zamakhsharī, one HTML file per surah, and al-Ṭabarī on al-Fātiḥa, one per verse.',
+  'tafsir/commentaries': 'Mujāhid and al-Thawrī, one JSON file each, every report in Arabic and English.',
   'tafsir/tabari': 'Al-Ṭabarī on every other surah, one JSON file each.',
   history: 'The history library: the books it holds and their readers.',
   'history/readers': 'Each book as one prebuilt, editable HTML document.',
@@ -92,70 +93,51 @@ function node(path: string, depth: number): TreeNode {
   };
 }
 
-interface ExportEntry {
-  id: string;
-  number?: string;
-  citation?: string;
-  isnad_ar?: string;
-  matn_ar?: string;
-  isnad_en?: string;
-  matn_en?: string;
-}
-
-interface CompilationExport {
-  title_en: string;
-  entry_count: number;
-  sections: Array<{ entries: ExportEntry[] }>;
-}
-
-/* The chapter page that holds a narration, found by its anchor. */
-function narrationHref(slug: string, id: string): string {
-  const dir = root(`src/data/hadith/pages/${slug}/chapters`);
-  const chapter = readdirSync(dir).find((file) => readFileSync(join(dir, file), 'utf8').includes(`id="hadith-${id}"`));
-  if (!chapter) return fail(`narration ${id} is on no chapter page of ${slug}.`);
-  return `${SITE}/projects/hadith/collection/${slug}/chapter/${chapter.replace(/\.html$/, '')}/#hadith-${id}`;
+function runTab(): SetupTab {
+  const nodeVersion = packageJson.engines?.node ?? fail('package.json gives no Node version.');
+  const dir = GITHUB_REPO.split('/').pop();
+  return {
+    id: 'run',
+    label: 'Run the site',
+    steps: [
+      { text: 'Clone the repository.', code: `git clone ${GITHUB_REPO}.git` },
+      { text: `Install the packages with Node ${nodeVersion.replace('>=', '')} or later.`, code: `cd ${dir} && npm install` },
+      { text: 'Start the dev server; it serves on 127.0.0.1:4321.', code: 'npm run dev' },
+    ],
+    result: null,
+  };
 }
 
 function setupTabs(): SetupTab[] {
   const { slug, id } = SAMPLE;
-  const jsonPath = `${DATA_DIR}/hadith/json/${slug}.json`;
-  const data = JSON.parse(readFileSync(root(jsonPath), 'utf8')) as CompilationExport;
-  const entry = data.sections.flatMap((section) => section.entries).find((item) => item.id === id);
-  if (!entry?.citation || !entry.matn_en) return fail(`${slug} #${id} is missing, or has no citation or English.`);
-  const jsonFiles = readdirSync(root(`${DATA_DIR}/hadith/json`)).filter((name) => name.endsWith('.json')).length;
-  const nodeVersion = packageJson.engines?.node ?? fail('package.json gives no Node version.');
-  const dir = GITHUB_REPO.split('/').pop();
+  const jsonPath = `${DATA_DIR}/hadith/texts/${slug}.json`;
+  const text = LIBRARY_TEXTS.find((item) => item.slug === slug) ?? fail(`${slug} is not in the hadith library.`);
+  const file = JSON.parse(readFileSync(root(jsonPath), 'utf8')) as TextFile;
+  const raw = file.sections.flatMap((section) => section.records).find((record) => record.id === id);
+  const record = prepareText(file).sections.flatMap((section) => section.records).find((item) => item.id === id);
+  if (text.long || !raw || !record?.n || !record.page) return fail(`${slug} ${id} is missing, or has no number or page.`);
 
   return [
     {
       id: 'data',
       label: 'Read the data',
       steps: [
-        { text: `Every collection is one JSON file, ${jsonFiles} in all, in`, code: `${DATA_DIR}/hadith/json/` },
-        { text: `Narrations sit in sections, each with its isnad and matn in Arabic and English. ${data.title_en} has ${data.entry_count}:`, code: `jq '.sections[].entries[] | select(.id == "${id}")' ${jsonPath}` },
+        { text: `Every hadith text is one JSON file, ${LIBRARY_TEXTS.length} in all, in`, code: `${DATA_DIR}/hadith/texts/` },
+        { text: `Reports sit in sections, each with its isnad and matn in Arabic and English. ${text.title} has ${text.reports}:`, code: `jq '.sections[].records[] | select(.id == "${id}")' ${jsonPath}` },
       ],
-      result: { label: 'Output', text: JSON.stringify(entry, null, 2) },
+      result: { label: 'Output', text: JSON.stringify(raw, null, 2) },
     },
-    {
-      id: 'run',
-      label: 'Run the site',
-      steps: [
-        { text: 'Clone the repository.', code: `git clone ${GITHUB_REPO}.git` },
-        { text: `Install the packages with Node ${nodeVersion.replace('>=', '')} or later.`, code: `cd ${dir} && npm install` },
-        { text: 'Start the dev server; it serves on 127.0.0.1:4321.', code: 'npm run dev' },
-      ],
-      result: null,
-    },
+    runTab(),
     {
       id: 'cite',
       label: 'Cite a source',
       steps: [
-        { text: 'Each narration carries its printed edition, volume and page in its citation field.', code: entry.citation },
-        { text: 'Cite that, and link the narration on its chapter page.', code: null },
+        { text: 'Each file names its edition, and each report carries its number and page there.', code: `no. ${record.n}, p. ${record.page}` },
+        { text: 'Cite those, and link the report on its page.', code: null },
       ],
       result: {
         label: 'Citation',
-        text: `${data.title_en}, no. ${entry.number ?? id} (${entry.citation.split(' · ').slice(1).join(', ')}). HadithCritic, ${narrationHref(slug, id)}`,
+        text: `${file.edition.en} No. ${record.n}, p. ${record.page}. HadithCritic, ${SITE}${textHref(slug)}#${record.anchor}`,
       },
     },
   ];

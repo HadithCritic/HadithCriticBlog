@@ -1,9 +1,13 @@
-import type { CompilerRegion } from '../../lib/hadith-compilers';
+/** Where a compiler worked, which is not always where they were born. */
+export type CompilerRegion =
+  | 'medina' | 'mecca' | 'basra' | 'kufa' | 'wasit' | 'baghdad' | 'jibal' | 'merv'
+  | 'nishapur' | 'bukhara' | 'damascus' | 'jazira' | 'palestine' | 'egypt' | 'yemen'
+  | 'maghrib' | 'andalus';
 
 /**
  * Where each compiler region sits on the front page map: one city that stands
- * for the region, in degrees. The region keys are the ones in
- * src/lib/hadith-compilers.ts. `label` is the side of the point its name is
+ * for the region, in degrees. Each text in
+ * library.json names its compiler's region. `label` is the side of the point its name is
  * printed on; regions in the crowded Iraqi cluster print no name and show it
  * only in their callout.
  *

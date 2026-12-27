@@ -1,5 +1,5 @@
 /* Behavior for a reading page of a history or of a commentary read as a book
-   (styles in history-reader.css and tafsir-book.css): text
+   (styles in history-reader.css): text
    size, the paper or dark setting of the leaf, the contents drawer and its filter, the heading being read, reading
    progress, note popovers, the translation notes panel, and remembering the
    page so the title page can offer to continue. */

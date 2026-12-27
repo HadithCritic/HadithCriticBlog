@@ -1,23 +1,22 @@
 /* The hadith corpus figures on the front page: where the compilers worked,
    for the map, and one narration set out in full, for the facing-text card.
-   Read from the compiler registry, the catalogue dates, the map outline built
-   by scripts/site/build-home-map.mjs and one collection's JSON export.
+   Read from the hadith library, the map outline built by
+   scripts/site/build-home-map.mjs and featured-narration.json.
    Build time only; home-data.ts gathers it with the other figures. */
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { LIBRARY_COLLECTIONS } from './hadith-library';
-import { centuryOf, COMPILER_DATES } from './collection-catalogue';
-import { compilerFor, type CompilerRegion } from './hadith-compilers';
-import { REGION_PLACES, type LabelSide } from '../data/hadith/compiler-regions';
+import { LIBRARY_TEXTS, loadText, pageHref, textHref, type LibraryText } from './hadith-library';
+import { pagesOf } from './hadith-pages';
+import { centuryOf } from './hijri';
+import { REGION_PLACES, type CompilerRegion, type LabelSide } from '../data/hadith/compiler-regions';
 import homeMap from '../data/site/home-map.json';
+import featured from '../data/hadith/featured-narration.json';
 import { projectPoint, requireCount, sum } from './home-data-core';
-// The same reader the collection pages use to list a chain's transmitters.
 import { arabicNames, englishNames } from '../../scripts/hadith/lib/chain-from-isnad.mjs';
 
 export interface MapCompiler {
   name: string;
-  collections: number;
-  narrations: number;
+  texts: number;
+  /** None for a compiler whose text is continuous prose. */
+  reports: number;
   century: number;
 }
 
@@ -31,8 +30,8 @@ export interface MapRegion {
   label?: LabelSide;
   /** The region's color on the map. */
   color: string;
-  collections: number;
-  narrations: number;
+  texts: number;
+  reports: number;
   centuries: number[];
   compilers: MapCompiler[];
 }
@@ -44,8 +43,7 @@ export interface CompilerMapFigure {
   source: string;
   regions: MapRegion[];
   centuries: number[];
-  /** Collections placed on the map, out of all in the library. */
-  placed: number;
+  /** Texts in the library, each placed where its compiler worked. */
   total: number;
 }
 
@@ -61,48 +59,23 @@ export interface NarrationFigure {
   compilerAr?: string;
   number: string;
   citation: string;
-  href: string;
+  /** The collection's page, where the collection is in the library. */
+  href?: string;
   /** From the compiler's teacher up to the earliest narrator, as the edition prints it. */
   chain: ChainLink[];
   matnAr: string;
   matnEn: string;
 }
 
-/* The narration the facing-text card shows: short, with a chain the isnad
-   reader divides cleanly in both languages. */
-const FEATURED_NARRATION = { slug: 'al-jami-ibn-wahb', id: '303', compilerAr: 'عَبْدُ اللَّهِ بْنُ وَهْبٍ' };
+const centuriesOf = (texts: LibraryText[]): number[] =>
+  [...new Set(texts.map((text) => centuryOf(text.died)))].sort((a, b) => a - b);
 
-/* Collections listed under another work's compiler entry, as on /hadith. */
-const SAME_COMPILER_AS: Record<string, string> = { 'birr-al-walidayn': 'sahih-al-bukhari' };
-
-interface PlacedCollection {
-  region: CompilerRegion;
-  compiler: string;
-  narrations: number;
-  century: number;
-}
-
-function placedCollections(): PlacedCollection[] {
-  return LIBRARY_COLLECTIONS.flatMap((book) => {
-    const key = SAME_COMPILER_AS[book.slug] ?? book.slug;
-    const compiler = compilerFor(key);
-    const died = COMPILER_DATES[book.slug] ?? COMPILER_DATES[key];
-    if (!compiler || died == null) return [];
-    return [{ region: compiler.region, compiler: compiler.name, narrations: book.hadith_count, century: centuryOf(died) }];
-  });
-}
-
-function regionFigure(key: CompilerRegion, books: PlacedCollection[]): MapRegion {
+function regionFigure(key: CompilerRegion, texts: LibraryText[]): MapRegion {
   const place = REGION_PLACES[key];
-  const names = [...new Set(books.map((book) => book.compiler))];
+  const names = [...new Set(texts.map((text) => text.compiler))];
   const compilers = names.map((name) => {
-    const own = books.filter((book) => book.compiler === name);
-    return {
-      name,
-      collections: own.length,
-      narrations: sum(own.map((book) => book.narrations)),
-      century: Math.min(...own.map((book) => book.century)),
-    };
+    const own = texts.filter((text) => text.compiler === name);
+    return { name, texts: own.length, reports: sum(own.map((text) => text.reports)), century: centuryOf(own[0].died) };
   });
   return {
     key,
@@ -111,29 +84,28 @@ function regionFigure(key: CompilerRegion, books: PlacedCollection[]): MapRegion
     ...projectPoint(place.lon, place.lat, homeMap.frame),
     label: place.label,
     color: place.color,
-    collections: books.length,
-    narrations: sum(books.map((book) => book.narrations)),
-    centuries: [...new Set(books.map((book) => book.century))].sort((a, b) => a - b),
-    compilers: compilers.sort((a, b) => b.narrations - a.narrations),
+    texts: texts.length,
+    reports: sum(texts.map((text) => text.reports)),
+    centuries: centuriesOf(texts),
+    compilers: compilers.sort((a, b) => b.reports - a.reports),
   };
 }
 
 export function compilerMap(): CompilerMapFigure {
-  const books = placedCollections();
-  const keys = Object.keys(REGION_PLACES) as CompilerRegion[];
-  const regions = keys
-    .map((key) => books.filter((book) => book.region === key))
-    .flatMap((own, index) => (own.length ? [regionFigure(keys[index], own)] : []));
-  if (!regions.length) throw new Error('Front page map: no collection has a compiler region.');
+  const regions = (Object.keys(REGION_PLACES) as CompilerRegion[]).flatMap((key) => {
+    const own = LIBRARY_TEXTS.filter((text) => text.region === key);
+    return own.length ? [regionFigure(key, own)] : [];
+  });
+  const placed = sum(regions.map((region) => region.texts));
+  if (placed !== LIBRARY_TEXTS.length) throw new Error('Compiler map: a text in library.json names a region that is not in compiler-regions.ts.');
   return {
     width: homeMap.width,
     height: homeMap.height,
     land: homeMap.land,
     source: homeMap.source,
     regions,
-    centuries: [...new Set(books.map((book) => book.century))].sort((a, b) => a - b),
-    placed: books.length,
-    total: requireCount('library collections', LIBRARY_COLLECTIONS.length),
+    centuries: centuriesOf(LIBRARY_TEXTS),
+    total: requireCount('library texts', LIBRARY_TEXTS.length),
   };
 }
 
@@ -147,41 +119,64 @@ interface ExportEntry {
   matn_en?: string;
 }
 
-interface CompilationExport {
-  title_en: string;
-  sections: Array<{ entries: ExportEntry[] }>;
-}
-
+/** The narration the facing-text card and the corpus plate show: short, with a
+ *  chain the isnad reader divides cleanly in both languages. It is kept in a
+ *  file of its own, so it does not depend on what is in the library. */
 export function featuredNarration(): NarrationFigure {
-  const { slug, id, compilerAr } = FEATURED_NARRATION;
-  return { ...narrationFigure(slug, id, 'Front page narration'), compilerAr };
+  return {
+    ...entryFigure(featured.collection, featured.title_en, featured.entry, 'Front page narration'),
+    compiler: featured.compiler,
+    compilerAr: featured.compiler_ar,
+  };
 }
 
-/** One entry of a collection's JSON export, with its chain divided into
- *  names in both languages. Fails the build, naming `owner`, if the entry is
- *  missing or its chain does not divide the same way in Arabic and English. */
-export function narrationFigure(slug: string, id: string, owner: string): NarrationFigure {
-  const file = resolve(process.cwd(), `src/data/hadith/json/${slug}.json`);
-  const data = JSON.parse(readFileSync(file, 'utf8')) as CompilationExport;
-  const entry = data.sections.flatMap((section) => section.entries).find((item) => item.id === id);
-  const fail = (why: string): never => {
-    throw new Error(`${owner} ${slug} #${id}: ${why}. Pick another entry.`);
+/** The report on writing and narrating from the Prophet, with Hammām's aside. */
+export function writingHadithNarration(): NarrationFigure {
+  const slug = 'sahih-muslim';
+  const reportId = '054-00111';
+  const title = 'Ṣaḥīḥ Muslim';
+  const { sections } = loadText(slug);
+  const section = sections.find(({ records }) => records.some(({ id }) => id === reportId));
+  const record = section?.records.find(({ id }) => id === reportId);
+  const page = pagesOf(sections).find(({ chapters }) => chapters.some((chapter) => chapter.section === section));
+  const isnad = record?.parts.find(({ type }) => type === 'isnad');
+  if (!record?.vol || !record.page || !record.label || !page || !isnad) {
+    throw new Error(`Featured report: ${slug} #${reportId} is missing its edition reference, reader page or chain.`);
+  }
+  const body = record.parts.filter(({ type }) => type === 'matn' || type === 'remark');
+  return {
+    ...entryFigure(slug, title, {
+      id: record.id,
+      number: record.label,
+      citation: `${title} · ${record.vol}:${record.page}`,
+      isnad_ar: isnad.ar,
+      isnad_en: isnad.en,
+      matn_ar: body.map(({ type, ar }) => type === 'remark' ? `(${ar})` : ar).join(' '),
+      matn_en: body.map(({ en }) => en).join(' '),
+    }, 'Featured writing report'),
+    compiler: 'Muslim ibn al-Ḥajjāj',
+    compilerAr: 'مسلم بن الحجاج',
+    href: `${pageHref(slug, page.n)}#${record.anchor}`,
   };
-  if (!entry) return fail('not found in the JSON export');
+}
+
+/** One narration with its chain divided into names in both languages. Fails the
+ *  build, naming `owner`, if the chain does not divide the same way in both. */
+function entryFigure(slug: string, title: string, entry: ExportEntry, owner: string): Omit<NarrationFigure, 'compiler'> {
+  const fail = (why: string): never => {
+    throw new Error(`${owner} ${slug} #${entry.id}: ${why}. Pick another entry.`);
+  };
   if (!entry.isnad_ar || !entry.isnad_en || !entry.matn_ar || !entry.matn_en) return fail('missing its isnad or matn');
 
   const ar: string[] | null = arabicNames(entry.isnad_ar);
   const en: string[] | null = englishNames(entry.isnad_en);
   if (!ar || !en || ar.length !== en.length) return fail('its chain does not divide the same way in both languages');
 
-  const compiler = compilerFor(slug);
-  if (!compiler) return fail('the collection has no compiler entry');
   return {
-    collection: data.title_en,
-    compiler: compiler.name,
-    number: entry.number ?? id,
-    citation: entry.citation ?? data.title_en,
-    href: `/projects/hadith/collection/${slug}/`,
+    collection: title,
+    number: entry.number ?? entry.id,
+    citation: entry.citation ?? title,
+    href: LIBRARY_TEXTS.some((text) => text.slug === slug) ? textHref(slug) : undefined,
     chain: en.map((name, index) => ({ en: name, ar: ar[index] })),
     matnAr: entry.matn_ar,
     matnEn: entry.matn_en,

@@ -1,0 +1,45 @@
+---
+/* The head of a hadith text's page: the project's ground, with the title on
+   its dark end and the Arabic title on its light one. */
+interface Props {
+  /** The link over the title, back to where this page belongs. */
+  up: { text: string; href: string };
+  title: string;
+  /** The title in plain English. */
+  gloss?: string;
+  arabic?: string | null;
+  facts: string[];
+  /** A chapter's own page has a lower head, with both titles together. */
+  small?: boolean;
+  /** Compilation-specific illustration and its panoramic focal point. */
+  artwork?: { slug: string; description: string; focus: number };
+  /** Optional palette for the existing dither ground. */
+  ground?: {slug: string; end: string; light: string};
+}
+
+const { up, title, gloss, arabic, facts, small = false, artwork, ground } = Astro.props;
+const illustrated = Boolean(artwork && !small);
+const LONG_TITLE = 80;
+---
+
+<header class:list={['ht-mast', small && 'ht-mast--small', illustrated && 'ht-mast--book']}
+  style={illustrated && artwork ? `--ht-hero-focus: ${artwork.focus}%` : ground ? `--pl-end:${ground.end};--pl-light:${ground.light};--pl-ground:url(/images/hadith-grounds/${ground.slug}-hero.png);--pl-ground-tall:url(/images/hadith-grounds/${ground.slug}-hero-tall.png)` : undefined}>
+  {illustrated && artwork && (
+    <picture class="ht-mast__art" aria-hidden="true">
+      <source media="(max-width: 540px)" srcset={`/images/hadith-paintings/${artwork.slug}-576.webp`} />
+      <img src={`/images/hadith-paintings/${artwork.slug}.webp`} alt=""
+        width="1024" height="1536" loading="eager" decoding="async" fetchpriority="high" />
+    </picture>
+  )}
+  <div class="pl-wrap ht-mast__inner">
+    <div class="ht-mast__copy">
+      <p class="pl-hero__kicker"><a href={up.href}>{up.text}</a></p>
+      {illustrated && arabic && <p class="ht-mast__book-ar" lang="ar" dir="rtl">{arabic}</p>}
+      <h1 class:list={[title.length > LONG_TITLE && 'is-long']}>{title}{gloss && <span>{gloss}</span>}</h1>
+      {small && arabic && <p class="ht-mast__sub" lang="ar" dir="rtl">{arabic}</p>}
+      <p class="ht-mast__facts">{facts.map((fact) => <span>{fact}</span>)}</p>
+      <slot />
+    </div>
+    {!illustrated && !small && arabic && <p class:list={['ht-mast__ar', arabic.length > 24 && 'ht-mast__ar--long']} lang="ar" dir="rtl">{arabic}</p>}
+  </div>
+</header>

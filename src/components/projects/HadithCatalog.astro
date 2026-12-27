@@ -1,0 +1,95 @@
+---
+import HadithCard from './HadithCard.astro';
+import { LIBRARY_CATEGORIES, LIBRARY_REPORTS, LIBRARY_TEXTS, plural } from '../../lib/hadith-library';
+import { centuryOf, FORM_TITLES, formOf, KIND_ORDER, KIND_TITLES, ordinal } from '../../lib/hadith-catalog';
+import { REGION_PLACES, type CompilerRegion } from '../../data/hadith/compiler-regions';
+import '../../styles/hadith-catalog.css';
+
+/**
+ * The hadith library's filters and shelves. The page is served arranged by
+ * kind; lib/hadith-catalog-view.ts then filters and rearranges the same cards.
+ */
+const countBy = (value: (text: (typeof LIBRARY_TEXTS)[number]) => string) =>
+  LIBRARY_TEXTS.reduce((counts, text) => counts.set(value(text), (counts.get(value(text)) ?? 0) + 1), new Map<string, number>());
+
+const kinds = countBy((text) => text.category);
+const regions = countBy((text) => text.region);
+const centuries = countBy((text) => String(centuryOf(text.died)));
+const forms = countBy((text) => formOf(text.slug, text.category));
+
+const facets = [
+  { name: 'kind', label: 'Kind', options: KIND_ORDER.filter((id) => kinds.has(id)).map((id) => ({ id, title: KIND_TITLES[id], count: kinds.get(id)! })) },
+  {
+    name: 'region',
+    label: 'Region',
+    options: (Object.keys(REGION_PLACES) as CompilerRegion[]).filter((id) => regions.has(id))
+      .map((id) => ({ id, title: REGION_PLACES[id].name, count: regions.get(id)! })),
+  },
+  { name: 'century', label: 'Compiler died in', options: [...centuries.keys()].sort().map((id) => ({ id, title: `${ordinal(Number(id))} century AH`, count: centuries.get(id)! })) },
+  { name: 'form', label: 'Type of general collection', options: Object.keys(FORM_TITLES).filter((id) => forms.has(id)).map((id) => ({ id, title: FORM_TITLES[id], count: forms.get(id)! })) },
+];
+
+const shelves = KIND_ORDER.flatMap((id) => LIBRARY_CATEGORIES.filter((category) => category.id === id));
+---
+
+<div class="hd-catalog">
+  <div class="hd-tools" hidden>
+    <div class="hd-tools__row">
+      <fieldset class="hd-seg">
+        <legend>Arrange by</legend>
+        <label><input type="radio" name="arrange" value="kind" checked /><span>Kind</span></label>
+        <label><input type="radio" name="arrange" value="date" /><span>Date</span></label>
+        <label><input type="radio" name="arrange" value="region" /><span>Region</span></label>
+      </fieldset>
+      <fieldset class="hd-seg">
+        <legend>Order</legend>
+        <label><input type="radio" name="order" value="earliest" checked /><span>Earliest first</span></label>
+        <label><input type="radio" name="order" value="latest" /><span>Latest first</span></label>
+      </fieldset>
+      <label class="hd-search">
+        <span>Search</span>
+        <input type="search" name="q" placeholder="Title, compiler or city" autocomplete="off" />
+      </label>
+    </div>
+
+    <details class="hd-filters">
+      <summary>Filters</summary>
+      {facets.map((facet) => (
+        <fieldset class="hd-facet">
+          <legend>{facet.label}</legend>
+          {facet.options.map((option) => (
+            <button type="button" class="hd-chip" data-facet={facet.name} data-value={option.id} aria-pressed="false">
+              {option.title} <small>{option.count}</small>
+            </button>
+          ))}
+        </fieldset>
+      ))}
+    </details>
+
+    <p class="hd-tools__status">
+      <span aria-live="polite" data-status>{plural(LIBRARY_TEXTS.length, 'text')}, {plural(LIBRARY_REPORTS, 'report')}</span>
+      <button type="button" class="hd-clear" data-clear hidden>Clear filters</button>
+    </p>
+  </div>
+
+  <div class="hd-shelves">
+    {shelves.map((category) => (
+      <section class="hd-kind" id={category.id} aria-labelledby={`${category.id}-title`} data-about={category.about}>
+        <div class="hd-kind__head">
+          <h3 id={`${category.id}-title`}>{category.title}</h3>
+          <p>{category.about}</p>
+        </div>
+        <ol class:list={['hd-cards', category.id === 'general-collections' ? 'hd-cards--major' : 'hd-cards--minor']}>
+          {category.texts.map((text) => <HadithCard text={text} />)}
+        </ol>
+      </section>
+    ))}
+  </div>
+
+  <p class="hd-empty" data-empty hidden>No text matches these filters.</p>
+</div>
+
+<script>
+  import { initCatalog } from '../../lib/hadith-catalog-view';
+  initCatalog(document);
+</script>

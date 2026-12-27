@@ -2,14 +2,11 @@
    site is built from. The page does no arithmetic of its own; a figure that
    cannot be read fails the build (see requireCount). Build time only. */
 import { getCollection, type CollectionEntry } from 'astro:content';
-import { LIBRARY_COLLECTIONS, LIBRARY_NARRATIONS } from './hadith-library';
-import { chronologicalCollections } from './collection-catalogue';
-import { compilerFor } from './hadith-compilers';
-import { medallionThumbFor } from './hadith-art';
+import { LIBRARY_TEXTS } from './hadith-library';
 import { libraryWorks, surahPageHref } from '../data/tafsir/tafsir-library';
 import tafsirCoverage from '../data/tafsir/tafsir-coverage.json';
-import { firstByKey, requireCount } from './home-data-core';
-import { compilerMap, featuredNarration, type CompilerMapFigure, type NarrationFigure } from './home-corpus';
+import { requireCount } from './home-data-core';
+import { compilerMap, writingHadithNarration, type CompilerMapFigure, type NarrationFigure } from './home-corpus';
 import { historyShelf, type HistoryShelfFigure } from './home-history';
 import { verseLayers, type VerseLayersFigure } from './home-tafsir';
 import { weavePlate, type WeaveRow } from './project-plates';
@@ -31,19 +28,9 @@ export interface TafsirWorkFigure {
   href: string;
 }
 
-/** A compiler's medallion in the hero band, linking to the first collection it stands for. */
-export interface MedallionFigure {
-  src: string;
-  compiler: string;
-  title: string;
-  href: string;
-}
-
 export interface HomeData {
-  hero: { medallions: MedallionFigure[] };
   studies: { all: Study[]; tabs: StudyTab[] };
-  hadith: { narrations: number; collections: number };
-  corpus: { map: CompilerMapFigure; narration: NarrationFigure };
+  corpus: { texts: number; map: CompilerMapFigure; narration: NarrationFigure };
   tafsir: { works: TafsirWorkFigure[]; layers: VerseLayersFigure; weave: WeaveRow[] };
   history: { shelf: HistoryShelfFigure };
   qiraat: QiraatFigure;
@@ -70,20 +57,6 @@ function tafsirWorks(): TafsirWorkFigure[] {
   });
 }
 
-/* One medallion per compiler, oldest collection first. A compiler with two works,
-   or two compilers drawn with one medallion, show once and link to the earlier work. */
-function medallionBand(): MedallionFigure[] {
-  const figures = chronologicalCollections(LIBRARY_COLLECTIONS).flatMap((book) => {
-    const compiler = compilerFor(book.slug);
-    const src = medallionThumbFor(compiler);
-    if (!src || !compiler) return [];
-    return [{ src, compiler: compiler.name, title: book.title_en, href: `/projects/hadith/collection/${book.slug}/` }];
-  });
-  const band = firstByKey(firstByKey(figures, (figure) => figure.compiler), (figure) => figure.src);
-  if (band.length < 2) throw new Error('Front page: fewer than two compiler medallions to show.');
-  return band;
-}
-
 export async function loadHomeData(): Promise<HomeData> {
   const all = (
     await getCollection('articles', ({ data }) => (import.meta.env.DEV || !data.draft) && !data.preview)
@@ -91,21 +64,13 @@ export async function loadHomeData(): Promise<HomeData> {
   if (!all.length) throw new Error('Front page: there are no published studies to show.');
 
   const works = tafsirWorks();
-  const narrations = requireCount('hadith narrations', LIBRARY_NARRATIONS);
 
   return {
-    hero: {
-      medallions: medallionBand(),
-    },
     studies: {
       all,
       tabs: studyTabs(all),
     },
-    hadith: {
-      narrations,
-      collections: requireCount('hadith collections', LIBRARY_COLLECTIONS.length),
-    },
-    corpus: { map: compilerMap(), narration: featuredNarration() },
+    corpus: { texts: requireCount('hadith texts', LIBRARY_TEXTS.length), map: compilerMap(), narration: writingHadithNarration() },
     tafsir: { works, layers: await verseLayers(), weave: weavePlate() },
     history: { shelf: await historyShelf() },
     qiraat: qiraatFigure(),

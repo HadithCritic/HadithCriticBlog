@@ -7,6 +7,7 @@ import cloudflare from '@astrojs/cloudflare';
 import { unified } from '@astrojs/markdown-remark';
 import remarkGfm from 'remark-gfm';
 import { rehypeTableWrap } from './src/lib/rehype-table-wrap.mjs';
+import { devManuscripts, manuscriptAssets } from './scripts/site/lib/manuscript-assets.mjs';
 import { devSitemapServer } from './scripts/site/lib/dev-sitemap-server.mjs';
 import { slashRedirects } from './scripts/site/lib/slash-redirects.mjs';
 
@@ -31,6 +32,7 @@ export default defineConfig({
   }),
   integrations: [
     mdx(),
+    manuscriptAssets(),
     {
       name: 'hadithcritic:vite-cache-isolation',
       hooks: {
@@ -44,7 +46,7 @@ export default defineConfig({
       }
     },
     sitemap({
-      filter: (page) => !page.includes('/admin') && !page.includes('/api/')
+      filter: (page) => !page.includes('/admin') && !page.includes('/api/') && !/\/projects\/variants(?:\/|$)/.test(new URL(page).pathname)
     }),
     slashRedirects()
   ],
@@ -58,7 +60,7 @@ export default defineConfig({
     // Large research JSON needs only default imports. This pair also enables
     // Vite's SSR JSON fast path, avoiding a JavaScript AST for every data field.
     json: { stringify: true, namedExports: false },
-    plugins: [devSitemapServer()],
+    plugins: [devSitemapServer(), devManuscripts()],
     optimizeDeps: {
       entries: DEP_SCAN_ENTRIES,
       exclude: ['astro:content']

@@ -50,20 +50,6 @@ export function countBy<T>(items: readonly T[], keyOf: (item: T) => string, orde
   return order.map((key) => ({ key, count: counts.get(key) ?? 0 }));
 }
 
-/**
- * The first item for each key, in the order given. Items whose key is null or
- * empty are left out. Used where several collections share one medallion.
- */
-export function firstByKey<T>(items: readonly T[], keyOf: (item: T) => string | null | undefined): T[] {
-  const seen = new Set<string>();
-  return items.filter((item) => {
-    const key = keyOf(item);
-    if (!key || seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-}
-
 /** The map frame written by scripts/site/build-home-map.mjs, in degrees. */
 export interface MapFrame {
   lonMin: number;

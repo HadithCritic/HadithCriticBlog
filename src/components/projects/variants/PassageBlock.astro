@@ -1,0 +1,54 @@
+---
+/* One place of a verse under its number and color: the printed words first,
+   then every other reading of them. Words whose readings depend on each other
+   make one place, so each row is a phrase somebody transmitted. */
+import ReaderList from './ReaderList.astro';
+import SourceTags from './SourceTags.astro';
+import WordingRow from './WordingRow.astro';
+import { around, cut, hue, isGap, wordsAt, type Manuscript, type Place, type Source } from '../../../lib/variants-data';
+
+interface Props {
+  surah: number;
+  v: number;
+  words: string[];
+  place: Place;
+  sources: Record<string, Source>;
+  manuscripts: Record<string, Manuscript>;
+}
+
+const { surah, v, words, place, sources, manuscripts } = Astro.props;
+const { printed, wordings, described } = place;
+const text = around(words, place.at, place.at);
+const latin = (one: string) => /[a-z]/.test(one);
+---
+
+<li class="qv-place" id={`v${v}-p${place.no}`} data-passage data-hue={hue(place.no)}>
+  <a class="qv-no" href={`#v${v}`} aria-label={`Place ${place.no}, back to verse ${surah}:${v}`}>{place.no}</a>
+  <div class="qv-row qv-row--printed">
+    <div class="qv-row__text">
+      <p class="qv-row__ar" lang="ar" dir="rtl">{isGap(place.at) ? <span>{text.before} <i class="qv-gap"></i> {text.after}</span> : cut(text.words, printed.x).map((piece) => (piece.marked ? <b>{piece.text}</b> : piece.text))}</p>
+      {printed.latin && <p class="qv-row__latin">{printed.latin}</p>}
+    </div>
+    <div class="qv-row__held">
+      {printed.en !== undefined && <p class="qv-row__says">{printed.en || '[nothing added]'}</p>}
+      <ReaderList told={printed} all={printed.all} />
+      <SourceTags told={printed} {sources} {manuscripts} at={wordsAt(surah, v, place.at)} />
+    </div>
+  </div>
+  <ol class="qv-rows">
+    {wordings.map((wording) => <WordingRow {surah} {v} {words} {place} {wording} {sources} {manuscripts} />)}
+  </ol>
+  {described.length > 0 && (
+    <details class="qv-cite qv-place__told">
+      <summary>{described.length === 1 ? 'One more report' : `${described.length} more reports`} on how this is pronounced</summary>
+      <ul>
+        {described.map((one) => (
+          <li>
+            <p><b>{sources[one.s].author}</b>, {one.at}{one.who.length > 0 && `: ${one.who.join(', ')}`}{one.via && `, reported by ${one.via.join(' and ')}`}.</p>
+            {(one.form || one.says) && <p class="qv-quote" lang={latin(`${one.form ?? ''}${one.says ?? ''}`) ? undefined : 'ar'} dir={latin(`${one.form ?? ''}${one.says ?? ''}`) ? undefined : 'rtl'}>{one.form}{one.form && one.says && ' : '}{one.says && <span>{one.says}</span>}</p>}
+          </li>
+        ))}
+      </ul>
+    </details>
+  )}
+</li>

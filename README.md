@@ -18,8 +18,8 @@ The articles under `/blogs/` are written in MDX, with isnad diagrams and other f
 
 | Project | Address | What it holds |
 | :-- | :-- | :-- |
-| **Hadith Corpus** | `/projects/hadith/` | 46 early collections in facing Arabic and English, with chains and source references. No authenticity grades are stored or shown. |
-| **Tafsīr** | `/projects/tafsir/` | Four commentaries: Mujāhid, Sufyān al-Thawrī, al-Ṭabarī and al-Zamakhsharī. Al-Thawrī is read as a book, a surah to a page in the order of the manuscript; the others are read verse by verse. |
+| **Hadith Corpus** | `/projects/hadith/` | Early hadith texts in facing Arabic and English, with chains and page references, sorted into short treatises, single-subject works, hadith notebooks and general collections. No authenticity grades are stored or shown. |
+| **Tafsīr** | `/projects/tafsir/` | Four commentaries: Mujāhid, Sufyān al-Thawrī, al-Ṭabarī and al-Zamakhsharī. Mujāhid, al-Thawrī and al-Zamakhsharī are read as books, in the order of the edition or the manuscript; al-Ṭabarī is read verse by verse, in Arabic first. |
 | **Qira'at Atlas** | `/projects/qiraat/` | The ten canonical readings compared word by word, colored by regional school, with the English of every form. Menus go to a surah and a verse. Filters narrow the words by reader, transmitter, school, tier, type of variant (meaning, grammar or word form, pronunciation) and skeletal text (rasm), and the places of the general rules of recitation by rule. A walkthrough on the front page shows the filters at work on one verse, and the rules are explained at `/projects/qiraat/rules/`. |
 | **History (Tārīkh)** | `/projects/history/` | Early Arabic histories in English, each with its own book page and reader. Eight of nine are open. |
 | **ICMA Register** | `/projects/icma/` | The isnād-cum-matn studies on the site: the tradition each one traces, its common link and its date. |
@@ -50,7 +50,7 @@ The articles under `/blogs/` are written in MDX, with isnad diagrams and other f
 /
 ├── public/
 │   ├── fonts/             # Self-hosted fonts
-│   ├── images/            # Article, collection, cover and project images
+│   ├── images/            # Article and project images
 │   ├── og/                # Social cards, written by npm run build:og
 │   └── _redirects         # Old addresses and where they went
 ├── scripts/               # Data builders, image builders and audits, by area
@@ -60,7 +60,8 @@ The articles under `/blogs/` are written in MDX, with isnad diagrams and other f
 ├── src/
 │   ├── components/        # By area: article, hadith, history, home, projects,
 │   │                      # resources, tafsir, youtube
-│   ├── content/articles/  # The studies, in MDX, by category
+│   ├── content/articles/  # The studies, in MDX, by category; a study with its
+│   │                      # own figures is a folder
 │   ├── data/              # Everything the projects are built from
 │   ├── layouts/
 │   ├── lib/               # Shared code, with unit tests in lib/tests/
@@ -70,15 +71,35 @@ The articles under `/blogs/` are written in MDX, with isnad diagrams and other f
 └── vendor/                # A pinned dependency
 ```
 
+### How a study is put together
+
+Every study shares one frame, so all of them open and close the same way: the width, the title, cover and contents, the section headings, footnotes and bibliography (`src/styles/article.css`), then further reading, topics, the studies on either side and three more from the category (`src/styles/article-end.css`), and the signup band that also closes the front page (`src/components/ClosingBand.astro`). The components are in `src/components/article/shell/`. Everything drawn inside the frame belongs to the study:
+
+```text
+src/content/articles/<category>/<number>-<slug>/
+├── index.mdx      # The text. Every sentence the reader sees starts here
+├── theme.css      # Its colors, set on .hc-article.hc-article--own
+└── *.astro        # Its figures, drawn from its own argument
+```
+
+- The address stays `/blogs/<category>/<number>-<slug>/`, with or without the folder. After turning a file into a folder, restart the development server.
+- A study's styles load only on that study. The site header and footer never take its colors.
+- Verses and other source text come from `src/lib/blog-text.ts`, which returns words and links and no design.
+- `npm run lint:posts` fails if a study imports from another study, or if one in its own folder imports a shared component.
+
+Studies that are still single `.mdx` files use the older shared components in `src/components/article/` and `src/styles/article-plates.css`. They move one at a time, and a shared component is deleted when the last study using it has moved.
+
 ### Where the data lives
 
 | Data | Location | Written by |
 | :-- | :-- | :-- |
-| Hadith collections | `src/data/hadith/pages/`; `src/data/hadith/json/` is an export for reuse, one file per collection | `scripts/hadith/` |
-| Tafsīr, verse by verse | `src/data/tafsir/pages/`, `src/data/tafsir/tabari/` | `scripts/tafsir/` |
+| Hadith texts | Listed in `src/data/hadith/library.json`, with one JSON file for each in `src/data/hadith/texts/` | `npm run import:hadith -- "<folder>"`, from a folder of reviewed CSV files |
+| al-Ṭabarī, Arabic | `src/data/tafsir/tabari/ar/`, one file for each surah | `npm run build:tafsir-arabic -- "<folder>"`, from a folder of CSV files, one for each surah |
+| al-Ṭabarī, English | `src/data/tafsir/tabari/surahs/`; al-Fātiḥa in `src/data/tafsir/pages/tabari/001/`, edited by hand and read into `src/data/tafsir/tabari/fatiha.json` | `npm run build:tafsir -- <source.json>`; `npm run build:tafsir-fatiha` |
 | Tafsīr al-Thawrī | `src/data/tafsir/commentaries/thawri.json` | `scripts/tafsir/build-tafsir-thawri.mjs` |
 | Qira'at | `src/data/quran/qiraat/`, one file for each surah with a difference | `npm run build:qiraat` |
 | Words the source catalogs of the Qira'at leave out | `scripts/quran/lib/qiraat-supplement.json`, with the forms, readers and page of each, read into `src/data/quran/qiraat/` by the build | edited by hand |
+| Corrections to the source catalogs of the Qira'at | `scripts/quran/lib/qiraat-corrections.mjs`, with the evidence for each, read into `src/data/quran/qiraat/` by the build | edited by hand |
 | English of the Qira'at | `src/data/quran/qiraat-english/`, one sentence for each word in the wording of the verse translation, with a slot where its forms differ | edited by hand |
 | Skeletal text of the Qira'at | `src/data/quran/qiraat-rasm.json`, the words whose forms differ in the rasm, with what the early codices have | edited by hand |
 | General rules of recitation, in words | `src/data/quran/qiraat-rule-texts.ts`, what each rule is, what its ways are called and its pages in al-Nashr | edited by hand |
@@ -131,18 +152,22 @@ The site runs locally with no secrets. These are read when present. Both files a
 | `npm run dev` | Development server at `http://127.0.0.1:4321` |
 | `npm run build` | Build the site to `dist/` |
 | `npm run preview` | Serve the built site |
-| `npm run validate` | Footnote lint, unit tests, tafsir tests, type check, design audit and build |
+| `npm run validate` | Footnote and study lint, unit tests, tafsir tests, type check, design audit and build |
 | `npm run check` | Astro and TypeScript type check |
 | `npm run test:lib` | Unit tests in `src/lib/tests/` |
 | `npm run test:tafsir` | Tafsīr parser tests |
 | `npm run test:design` | Design audit of the source files |
 | `npm run lint:footnotes` | Footnote structure across the articles |
+| `npm run lint:posts` | Each study draws its own figures and borrows from no other |
 | `npm run build:e2e` | Build with draft articles included, for the browser tests |
 | `npm run test:e2e` | Playwright suite, against a built site |
+| `npm run import:hadith -- "<folder>"` | Import the hadith texts listed in `library.json` from a folder of reviewed CSV files |
 | `npm run build:og` | Redraw the social cards |
 | `npm run build:qiraat -- <catalog folder> <al-Nashr JSON>` | Rebuild the Qira'at Atlas data |
 | `npm run build:qiraat-rules -- <catalog folder>` | Rebuild the places of the general rules, after `build:qiraat` |
-| `npm run build:tafsir -- <source.json>` | Rebuild the al-Ṭabarī data |
+| `npm run build:tafsir -- <source.json>` | Rebuild al-Ṭabarī’s English |
+| `npm run build:tafsir-arabic -- "<folder>"` | Rebuild al-Ṭabarī’s Arabic. It stops if a letter of the source would be lost |
+| `npm run build:tafsir-fatiha` | Read the hand-edited pages on al-Fātiḥa into data |
 | `npm run sync:youtube` | Refresh video titles, lengths and view counts |
 
 To run the browser tests, stop the development server first, then:

@@ -1,10 +1,10 @@
 /* The Tafsir project registry for the verse-by-verse commentaries: what is
    imported, and the address of each verse.
 
-   Al-Ṭabarī on al-Fātiḥa is authored as complete, hand-edited HTML pages under
-   src/data/tafsir/pages/tabari/001/. Every other surah is rendered from the
-   imported JSON under src/data/tafsir/tabari/surahs/ by
-   src/lib/tafsir-verse-html.ts. */
+   Al-Ṭabarī's Arabic is under tabari/ar/ and his English under
+   tabari/surahs/, except al-Fātiḥa's, which is edited by hand in
+   pages/tabari/001/ and read into tabari/fatiha.json. src/lib/tafsir-text.ts
+   brings them to one shape for the pages. */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import suraNames from '../quran/quran-sura-names.json';
@@ -107,8 +107,8 @@ const indexes = import.meta.glob<{ surahs: ImportedSurah[] }>('./*/index.json', 
   eager: true,
   import: 'default',
 });
-/* Surahs whose verse pages are hand-edited HTML rather than rendered from the data. */
-export const HAND_EDITED_SURAHS = new Set([1]);
+/* The surah whose English is edited by hand (tabari/fatiha.json). */
+export const FATIHA = 1;
 
 export type TafsirWork = (typeof WORKS)[number] & {
   imported: Map<number, ImportedSurah>;

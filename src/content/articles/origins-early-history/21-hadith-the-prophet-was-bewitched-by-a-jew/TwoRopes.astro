@@ -1,0 +1,214 @@
+---
+/**
+ * The isnād as two ropes hung from the event. The first is tied off at Hishām
+ * before it parts into strands; the second never parts at all. The dashed line
+ * between them is drawn as light, not rope, because no chain runs there.
+ * Choosing a narrator dims every length their report did not travel along.
+ */
+import Knot from './Knot.astro';
+import Rope from './Rope.astro';
+import { layouts, strandOf } from './two-ropes';
+
+const LINE = { big: 26, small: 20, normal: 21 };
+const drawings = layouts.map((layout) => {
+  const strands = new Map(layout.people.map((person) => [person.id, strandOf(person.id, layout.lengths)]));
+  const litBy = (...ids: string[]) => [...strands].filter(([, strand]) => ids.every((id) => strand.has(id))).map(([id]) => id).join(' ');
+  return {
+    ...layout,
+    lengths: layout.lengths.map((length) => ({ ...length, litBy: litBy(length.from, length.to) })),
+    people: layout.people.map((person) => ({ ...person, litBy: litBy(person.id) })),
+  };
+});
+const summary = 'Two knotted ropes hang from the claimed event. The first runs from ʿĀʾisha to ʿUrwa to Hishām b. ʿUrwa, then parts into three strands through Yaḥyā, Ḥammād b. Usāma and Ibn Numayr, which meet again in al-Bukhārī and Muslim. The second runs from Zayd b. Arqam to Yazīd b. Ḥayyān to al-Aʿmash to Abū Muʿāwiya, ending in Aḥmad, al-Nasāʾī and al-Ṭabarānī. A dashed line between Hishām and al-Aʿmash marks a contact problem, not an attested isnād.';
+---
+
+<figure class="ropes" data-two-ropes>
+  <p class="hint" data-hint hidden>Select a narrator to trace their strand</p>
+  {drawings.map((drawing) => (
+    <svg class={drawing.name} viewBox={`0 0 ${drawing.width} ${drawing.height}`} role="group" aria-label={summary}>
+      {drawing.tiers.map((tier) => (
+        <text class="tier" x="0" y={tier.y}>{tier.lines.map((line, i) => <tspan x="0" dy={i ? 20 : 0}>{line}</tspan>)}</text>
+      ))}
+      <text class="big" x={drawing.beam.x + drawing.beam.width / 2} y={drawing.beam.y - 16} text-anchor="middle">Claimed event</text>
+      <path class="contact" d={drawing.contact.d} />
+      {drawing.lengths.map((length) => (
+        <g data-lit-by={length.litBy}><Rope d={length.d} width={length.thin ? 5 : 9} /></g>
+      ))}
+      <rect class="beam" x={drawing.beam.x} y={drawing.beam.y} width={drawing.beam.width} height="20" rx="3" />
+      <rect class="beam-top" x={drawing.beam.x} y={drawing.beam.y} width={drawing.beam.width} height="7" rx="3" />
+      <text class="em" x={drawing.contact.x} y={drawing.contact.y} text-anchor="middle">
+        {drawing.contact.lines.map((line, i) => <tspan x={drawing.contact.x} dy={i ? (drawing.name === 'wide' ? 44 : 16) : 0}>{line}</tspan>)}
+      </text>
+      {drawing.people.map((person) => (
+        <g class="person" role="button" tabindex="0" aria-pressed="false" aria-label={person.name} data-person={person.id} data-lit-by={person.litBy}>
+          <circle class="target" cx={person.x} cy={person.y} r={24 * Math.max(1, (person.scale ?? 1) * 0.75)} />
+          <Knot x={person.x} y={person.y} scale={person.scale} tight={person.tight} />
+          <text x={person.label.x} y={person.label.y} text-anchor={person.label.anchor}>
+            {person.label.lines.map(([line, size], i) => (
+              <tspan class={size} x={person.label.x} dy={i ? LINE[size ?? 'normal'] * (drawing.name === 'wide' ? 1 : 0.8) : 0}>{line}</tspan>
+            ))}
+          </text>
+        </g>
+      ))}
+    </svg>
+  ))}
+  <figcaption><slot /></figcaption>
+</figure>
+
+<script>
+  for (const figure of document.querySelectorAll<HTMLElement>('[data-two-ropes]')) {
+    const people = [...figure.querySelectorAll<SVGGElement>('[data-person]')];
+    const parts = [...figure.querySelectorAll<SVGGElement>('[data-lit-by]')];
+    let chosen: string | undefined;
+    const choose = (id?: string) => {
+      chosen = id === chosen ? undefined : id;
+      for (const person of people) person.setAttribute('aria-pressed', String(person.dataset.person === chosen));
+      for (const part of parts) part.classList.toggle('dim', chosen !== undefined && !part.dataset.litBy!.split(' ').includes(chosen));
+    };
+    for (const person of people) {
+      person.addEventListener('click', () => choose(person.dataset.person));
+      person.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          choose(person.dataset.person);
+        } else if (event.key === 'Escape') {
+          choose();
+        }
+      });
+    }
+    figure.querySelector<HTMLElement>('[data-hint]')!.hidden = false;
+  }
+</script>
+
+<style>
+  .ropes {
+    margin: clamp(2.5rem, 5vw, 3.5rem) 0;
+  }
+
+  .hint {
+    margin: 0 0 1rem;
+    color: var(--r-ink-3);
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+
+  .ropes svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+
+  .narrow {
+    display: none !important;
+  }
+
+  @media (max-width: 720px) {
+    .ropes .wide {
+      display: none;
+    }
+
+    .narrow {
+      display: block !important;
+      max-width: 26rem;
+      margin-inline: auto;
+    }
+  }
+
+  .ropes text {
+    fill: var(--r-ink);
+    font-size: 18px;
+  }
+
+  .ropes .big {
+    font-size: 23px;
+    font-weight: 600;
+  }
+
+  .ropes .small,
+  .ropes .tier {
+    fill: var(--r-ink-3);
+    font-size: 16px;
+  }
+
+  .ropes .em {
+    fill: var(--ember);
+    font-size: 17px;
+    font-style: italic;
+  }
+
+  .ropes .narrow text {
+    font-size: 15px;
+  }
+
+  .ropes .narrow .big {
+    font-size: 17px;
+  }
+
+  .ropes .narrow :is(.small, .em) {
+    font-size: 13px;
+  }
+
+  /* Names cross rope on a phone, so they carry the ground with them. */
+  .ropes .narrow .person text {
+    stroke: var(--r-bg);
+    stroke-width: 10px;
+    stroke-linejoin: round;
+    paint-order: stroke;
+  }
+
+  .beam {
+    fill: #8a6248;
+  }
+
+  .beam-top {
+    fill: #b98863;
+  }
+
+  .contact {
+    fill: none;
+    stroke: var(--ember);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-dasharray: 10 9;
+  }
+
+  .target {
+    fill: transparent;
+  }
+
+  .person {
+    cursor: pointer;
+  }
+
+  .person:hover text,
+  .person[aria-pressed='true'] text {
+    fill: var(--r-accent-hover);
+  }
+
+  [data-lit-by] {
+    transition: opacity 200ms ease;
+  }
+
+  [data-lit-by].dim {
+    opacity: 0.22;
+  }
+
+  .ropes figcaption {
+    max-width: 46rem;
+    margin-top: 1.25rem;
+    color: var(--r-ink-2);
+    font-size: 1.0625rem;
+    line-height: 1.55;
+  }
+
+  .ropes figcaption :global(p) {
+    margin: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-lit-by] {
+      transition: none;
+    }
+  }
+</style>

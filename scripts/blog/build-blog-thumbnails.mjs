@@ -1,8 +1,9 @@
-import { readdir, readFile, writeFile, mkdir, access } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, access } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { parse } from 'yaml';
+import { articleFiles } from './lib/article-files.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const articlesRoot = path.join(root, 'src', 'content', 'articles');
@@ -12,16 +13,6 @@ const generatedMap = path.join(root, 'src', 'data', 'blog', 'blog-artwork-genera
 const excludedSlug = '87-al-sabiun-converts-not-a-sect';
 const width = 1672;
 const height = 941;
-
-async function walk(directory) {
-  const entries = await readdir(directory, { withFileTypes: true });
-  const nested = await Promise.all(entries.map(async (entry) => {
-    const file = path.join(directory, entry.name);
-    if (entry.isDirectory()) return walk(file);
-    return file.endsWith('.mdx') ? [file] : [];
-  }));
-  return nested.flat();
-}
 
 function wrapWords(value, maxChars) {
   const words = value.replace(/\s+/g, ' ').trim().split(' ');
@@ -77,16 +68,15 @@ function coverOverlay(title, category) {
   </svg>`);
 }
 
-const files = await walk(articlesRoot);
 const records = [];
 const missing = [];
 
-for (const file of files) {
+for (const { id, file } of articleFiles(articlesRoot)) {
   const markdown = await readFile(file, 'utf8');
   const match = markdown.match(/^---\s*\r?\n([\s\S]*?)\r?\n---/);
   if (!match) continue;
   const data = parse(match[1]);
-  const slug = path.basename(file, '.mdx');
+  const slug = path.posix.basename(id);
   if (slug === excludedSlug) continue;
   const source = path.join(sourceRoot, `${slug}.png`);
   try {
@@ -110,7 +100,7 @@ for (const file of files) {
   await sharp(cover).resize(160).webp({ quality: 76, effort: 4 }).toFile(path.join(outputRoot, `${slug}-160.webp`));
 
   records.push({
-    id: `${path.basename(path.dirname(file))}/${slug}`,
+    id,
     src: `${relative}.webp`,
     srcset: `${relative}-720.webp 720w, ${relative}.webp 1672w`,
     thumbnail: `${relative}-160.webp`,

@@ -1,4 +1,4 @@
-/* The covers of the commentaries read as books (/projects/tafsir/thawri/),
+/* The covers of the commentaries read as books (/projects/tafsir/<work>/),
  * drawn from their paintings in the tafsir project's palette.
  *
  * Rerun after changing a painting or adding a commentary:
@@ -13,7 +13,11 @@ import { PALETTES } from './lib/dither.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const dir = resolve(root, 'public/images/tafsir/covers');
 
-const COVERS = [{ name: 'thawri', painting: 'sufyan-al-thawri-commentary-scene.webp', focus: { wide: 0.76, tall: 0.72 } }];
+const COVERS = [
+  { name: 'mujahid', painting: 'mujahid-commentary-scene.webp', focus: { wide: 0.72, tall: 0.72 } },
+  { name: 'thawri', painting: 'sufyan-al-thawri-commentary-scene.webp', focus: { wide: 0.76, tall: 0.72 } },
+  { name: 'zamakhshari', painting: 'zamakhshari-kashshaf-study-scene.webp', focus: { wide: 0.72, tall: 0.62 } },
+];
 
 mkdirSync(dir, { recursive: true });
 for (const { name, painting, focus } of COVERS) {

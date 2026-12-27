@@ -5,6 +5,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { articleFiles } from '../blog/lib/article-files.mjs';
 import { CENTERS, READERS, SLOTS } from '../../src/data/quran/qiraat-readers.ts';
 
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -26,27 +27,15 @@ export function loadData() {
 
 /** Front matter of every published article, newest first. */
 function loadArticles() {
-  const root = 'src/content/articles';
-  const files = [];
-  const walk = (dir) => {
-    for (const name of fs.readdirSync(dir)) {
-      const full = path.join(dir, name);
-      if (fs.statSync(full).isDirectory()) walk(full);
-      else if (/\.mdx?$/.test(name)) files.push(full);
-    }
-  };
-  walk(root);
-
   const field = (head, key) => {
     const m = head.match(new RegExp(`^${key}:\\s*(.+)$`, 'm'));
     if (!m) return null;
     return m[1].trim().replace(/^["']|["']$/g, '');
   };
 
-  return files
-    .map((file) => {
+  return articleFiles()
+    .map(({ id, file }) => {
       const head = fs.readFileSync(file, 'utf8').split(/^---\s*$/m)[1] ?? '';
-      const id = path.relative(root, file).replace(/\\/g, '/').replace(/\.mdx?$/, '');
       return {
         id,
         title: field(head, 'title'),
@@ -62,28 +51,17 @@ function loadArticles() {
 }
 
 /**
- * The /projects/hadith library, counted the way src/lib/hadith-library.ts and
- * src/lib/collection-units.ts count it: each collection's chapter index, less
- * "sections" entries, or the count its single-page reader records, with the same
- * fixed figures for the editions that have neither.
+ * The /projects/hadith library, read from the same two files as
+ * src/lib/hadith-library.ts: the list of texts and the size of each.
  */
 export function loadLibrary() {
-  const NARRATION_COUNTS = { 'birr-al-walidayn': 78 };
-  const FIXED_COUNTS = { 'sahifat-hammam-ibn-munabbih': 138, 'fada-il-makka': 7 };
-  const shamail = { slug: 'al-shama-il-al-muhammadiyah', title_en: "Al-Shama'il al-Muhammadiyah", title_ar: 'الشمائل المحمدية' };
-  const count = (slug) => {
-    if (NARRATION_COUNTS[slug]) return NARRATION_COUNTS[slug];
-    const pages = path.join('src/data/hadith/pages', slug);
-    const index = path.join(pages, 'chapter-index.json');
-    if (fs.existsSync(index)) return readJson(index).filter((entry) => entry.unit !== 'sections').reduce((sum, entry) => sum + entry.count, 0);
-    const reader = path.join(pages, 'reader-meta.json');
-    const total = fs.existsSync(reader) ? readJson(reader).count : FIXED_COUNTS[slug];
-    if (!Number.isInteger(total)) throw new Error(`No narration count for ${slug}.`);
-    return total;
-  };
-  const collections = [shamail, ...readJson('src/data/hadith/reader-editions.json')]
-    .map((edition) => ({ ...edition, hadith_count: count(edition.slug) }));
-  return { collections, narrations: collections.reduce((sum, book) => sum + book.hadith_count, 0) };
+  const sizes = readJson('src/data/hadith/texts-index.json');
+  const texts = readJson('src/data/hadith/library.json').texts.map((text) => {
+    const size = sizes[text.slug];
+    if (!size) throw new Error(`${text.slug} is listed in library.json but not imported.`);
+    return { slug: text.slug, title: text.title, ar: text.ar, compiler: text.compiler, died: text.died, reports: size.reports, pages: size.pages };
+  });
+  return { texts, reports: texts.reduce((sum, text) => sum + text.reports, 0) };
 }
 
 function loadAtlas(graph) {

@@ -147,8 +147,24 @@ test('the source of a word is one line that opens on the passage', async ({ page
   await expect(source.locator('summary')).toHaveText(/^\s*Source: al-Nashr, vol\. 2, pp\. 208–209\s*$/);
   await source.locator('summary').click();
   await expect(source.locator('blockquote')).toBeVisible();
-  await expect(source.locator('a')).toHaveAttribute('href', /^https:\/\/shamela\.ws\/book\/22642\/\d+$/);
+  await expect(source.locator('a[data-nashr-page]')).toHaveAttribute('href', /^https:\/\/shamela\.ws\/book\/22642\/\d+$/);
   await expect(page.locator('#v28 details details')).toHaveCount(0);
+});
+
+test('word citations link to each cited passage and work alongside older bookmarks', async ({ page }) => {
+  await page.goto('/projects/qiraat/3/#v49-1');
+  const word = page.locator('#v49-w11');
+  await expect(word).toHaveClass(/is-asked/);
+  const source = word.locator('.qa-source');
+  await source.locator('summary').click();
+  await expect(source.locator('a[data-nashr-page]')).toHaveText(['vol. 2, p. 240 at Shamela', 'vol. 2, p. 247 at Shamela']);
+  await expect(source.getByText('vol. 2, p. 240 at Shamela')).toHaveAttribute('href', 'https://shamela.ws/book/22642/738');
+  await expect(source.getByText('vol. 2, p. 247 at Shamela')).toHaveAttribute('href', 'https://shamela.ws/book/22642/745');
+  const permalink = source.getByRole('link', { name: /Q 3:49, word 11/ });
+  await expect(permalink).toHaveAttribute('href', '/projects/qiraat/3/#v49-w11');
+  await page.goto('/projects/qiraat/3/#v49-w17');
+  await expect(page.locator('#v49-w17')).toHaveClass(/is-asked/);
+  await expect(word).not.toHaveClass(/is-asked/);
 });
 
 test('the front page compares readers over the whole Qur’an', async ({ page }) => {
@@ -287,7 +303,7 @@ test.describe('without script', () => {
     await expect(page.locator('[data-qa-filter]')).toBeHidden();
     await expect(page.locator('.qa-word')).toHaveCount(5);
     await page.locator('#v4 .qa-source summary').click();
-    await expect(page.locator('#v4 .qa-source a')).toHaveAttribute('href', /^https:\/\/shamela\.ws\/book\/22642\/\d+$/);
+    await expect(page.locator('#v4 .qa-source a[data-nashr-page]')).toHaveAttribute('href', /^https:\/\/shamela\.ws\/book\/22642\/\d+$/);
 
     await page.goto('/projects/qiraat/');
     await expect(page.locator('.qa-plain')).toBeVisible();

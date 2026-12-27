@@ -4,6 +4,7 @@
    it. The files are described in scripts/quran/build-qiraat-rules.mjs. */
 import { READERS, SLOTS, type TierId } from '../data/quran/qiraat-readers.ts';
 import { holdersOf, MARKS, matchWord, PRINTED_SLOT, unbroken, type Query } from './qiraat.ts';
+export { nashrReferences as readCite } from './qiraat-citations.ts';
 
 /** A rule, 0 or what sets the place apart, and who has each way. */
 export type RuleSet = [rule: string, note: string | 0, ways: Array<[way: string, who: string]>];
@@ -126,13 +127,4 @@ export function readersOfWay(who: string, all: string[]): string {
     .map(([mark, { said }]) => `${said}: ${namesWith(mark, who)}`);
   const said = [outright, ...partly].filter(Boolean).join('; ');
   return said.charAt(0).toUpperCase() + said.slice(1);
-}
-
-/** "1:274–303" as a citation of al-Nashr, with its page at Shamela. */
-export function readCite(cite: string): Array<{ text: string; page: number }> {
-  return cite.split(', ').map((part) => {
-    const [, volume, first, last] = part.match(/^([12]):(\d+)(?:–(\d+))?$/) ?? [];
-    if (!first) throw new Error(`Qira'at rules: "${cite}" is not a volume and page.`);
-    return { text: `vol. ${volume}, ${last ? `pp. ${first}–${last}` : `p. ${first}`}`, page: Number(first) + (volume === '1' ? 1186778 : 1187269) };
-  });
 }

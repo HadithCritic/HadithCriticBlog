@@ -1,0 +1,36 @@
+---
+/* The sheet that opens a surah: what the page holds, a map of the surah's
+   verses that shows which are explained and leads to them, and how to read what
+   follows. */
+import type { MapCell } from '../../../lib/tafsir-cards';
+
+interface Key { kind?: string; label: string; count?: number }
+interface Props {
+  status: string;
+  /** What follows it on the same line. */
+  aside?: string;
+  keys?: Key[];
+  cells?: MapCell[];
+  mapLabel?: string;
+}
+const { status, aside, keys = [], cells = [], mapLabel = 'Verses' } = Astro.props;
+/* On a phone a longer map would push the text off the screen; the contents have the same links. */
+const LONG_MAP = 70;
+---
+<section class="pl-sheet rd-sheet rd-intro" aria-label="About this page">
+  <div class="rd-intro__top">
+    <p class="rd-status">{status}</p>
+    {aside && <p class="rd-aside">{aside}</p>}
+  </div>
+  {cells.length > 0 && (
+    <div class:list={['rd-map', cells.length > LONG_MAP && 'is-long']}>
+      {keys.length > 0 && <ul class="rd-key">{keys.map((key) => <li><i class:list={['rd-cell', key.kind]}></i>{key.label}{key.count !== undefined && <b>{key.count}</b>}</li>)}</ul>}
+      <nav aria-label={mapLabel}>
+        <ol>{cells.map((cell) => <li>{cell.href
+          ? <a class:list={['rd-cell', cell.kind]} href={cell.href} title={cell.says} aria-label={cell.says}>{cell.verse}</a>
+          : <span class:list={['rd-cell', cell.kind]} title={cell.says}>{cell.verse}</span>}</li>)}</ol>
+      </nav>
+    </div>
+  )}
+  <div class="rd-note"><slot /></div>
+</section>

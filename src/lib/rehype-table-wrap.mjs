@@ -14,7 +14,7 @@ const clean = (text) => text.replace(/\s+/g, ' ').trim();
  * `.hc-table` wrapper with a focusable scroll region, and the column names
  * copied onto the body cells as `data-label`. A table of three or more
  * columns is marked `.hc-table--stack`, which becomes a list of entries on a
- * phone (src/styles/article-plates.css, "Tables").
+ * phone (src/styles/article.css, "Tables").
  */
 export function rehypeTableWrap() {
   return (tree) => {

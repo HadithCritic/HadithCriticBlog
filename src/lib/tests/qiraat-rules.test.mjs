@@ -57,9 +57,11 @@ test('the texts are complete and cite al-Nashr', () => {
 });
 
 test('a citation opens the right page at Shamela', () => {
-  assert.deepEqual(readCite('1:274–303'), [{ text: 'vol. 1, pp. 274–303', page: 1187052 }]);
+  assert.deepEqual(readCite('1:274–303'), [{ text: 'vol. 1, pp. 274–303', href: 'https://shamela.ws/book/22642/282' }]);
   assert.deepEqual(readCite('2:23–24, 2:28').map(({ text }) => text), ['vol. 2, pp. 23–24', 'vol. 2, p. 28']);
+  assert.deepEqual(readCite('1:397, 2:240, 247').map(({ href }) => href), [405, 738, 745].map((page) => `https://shamela.ws/book/22642/${page}`));
   assert.throws(() => readCite('p. 12'), /not a volume/);
+  assert.throws(() => readCite('2:247–240'), /not a volume/);
 });
 
 test('every place is inside its verse and gives a transmitter one full way at most', () => {

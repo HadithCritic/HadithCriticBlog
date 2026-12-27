@@ -10,7 +10,7 @@ const ROUTES: Array<[string, string]> = [
   ['/blogs/', '/og/blogs.jpg'],
   ['/blogs/category/transmission-narrators/', '/og/category/transmission-narrators.jpg'],
   ['/projects/hadith/', '/og/hadith.jpg'],
-  ['/projects/hadith/collection/al-shama-il-al-muhammadiyah/', '/og/collection/al-shama-il-al-muhammadiyah.jpg'],
+  ['/projects/hadith/al-shamail-al-muhammadiyya/', '/og/hadith/al-shamail-al-muhammadiyya.jpg'],
   ['/projects/islamic-studies-atlas/', '/og/atlas.jpg'],
   ['/projects/icma/', '/og/icma.jpg'],
   ['/projects/qiraat/', '/og/qiraat.jpg'],

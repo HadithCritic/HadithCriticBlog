@@ -1,0 +1,60 @@
+---
+/* The sources that record a reading, as short tags. They open what each source
+   says, with its page, and the manuscripts with their folios. */
+import FolioLink from './FolioLink.astro';
+import { TAGS, type Manuscript, type Source, type Told, sourcesOf } from '../../../lib/variants-data';
+import { plural } from '../../../lib/qiraat';
+
+interface Props {
+  told: Told;
+  sources: Record<string, Source>;
+  manuscripts: Record<string, Manuscript>;
+  /** The words, for the folios: surah:verse:first-last. */
+  at: string;
+  cite?: string;
+  /** Other numbers that the same statement gives. */
+  beside?: string[];
+}
+
+const { told, sources, manuscripts, at, cite, beside = [] } = Astro.props;
+const has = sourcesOf(told);
+const tags = TAGS.filter((tag) => tag.id !== 'manuscripts' && has.includes(tag.id));
+/* An edition names the wording; letters without vowels only allow it, and others beside it. */
+const read = told.ms.filter((witness) => witness.at);
+const fits = told.ms.length - read.length;
+const names = [...new Set(read.map((witness) => manuscripts[witness.m].name))];
+const latin = (text: string) => /[a-z]/.test(text);
+/* A volume and page speak for themselves; a bare page is called one. */
+const page = (at: string) => (at.includes(':') ? at : `p. ${at}`);
+const by = (witness: Told['ms'][number]) =>
+  witness.by === 'editors' ? 'named by the editors' : witness.by === 'us' ? 'found by comparing the edition with the printed text' : witness.by === 'dots' ? 'by its dots' : 'by its letters';
+---
+
+{(cite || has.length > 0) && (
+  <details class="qv-cite">
+    <summary>
+      {cite && <span class="qv-cite__no">{cite}</span>}
+      {tags.map((tag) => <span class="qv-tag">{tag.short}</span>)}
+      {names.length > 2 ? <span class="qv-tag">{plural(names.length, 'manuscript')}</span> : names.map((name) => <span class="qv-tag">{name}</span>)}
+      {fits > 0 && <span class="qv-tag qv-tag--fits">Letters of {plural(fits, 'manuscript')} fit</span>}
+    </summary>
+    <ul>
+      {told.by.map((one) => (
+        <li>
+          <p><b>{sources[one.s].author}</b>, <cite>{sources[one.s].title}</cite>, {one.s === 'al-nashr' && one.shamela ? <a href={`https://shamela.ws/book/22642/${one.shamela}`} target="_blank" rel="noopener noreferrer">{page(one.at)}</a> : page(one.at)}{one.on && `, at ${one.on}`}{one.who.length > 0 && `: ${one.who.join(', ')}`}{one.via && `, reported by ${one.via.join(' and ')}`}.{one.unsure && ' The book prints it without the vowels that would settle which reading it is.'}</p>
+          {(one.form || one.says) && <p class="qv-quote" lang={latin(`${one.form ?? ''}${one.says ?? ''}`) ? undefined : 'ar'} dir={latin(`${one.form ?? ''}${one.says ?? ''}`) ? undefined : 'rtl'}>{one.form}{one.form && one.says && ' : '}{one.says && <span>{one.says}</span>}</p>}
+          {one.remark && <p>{one.remark}</p>}
+        </li>
+      ))}
+      {told.ms.map((witness) => (
+        <li>
+          <p><b>{manuscripts[witness.m].name}</b>, {manuscripts[witness.m].place}{manuscripts[witness.m].when && `, ${manuscripts[witness.m].when}`}{witness.leaf ? <Fragment>, <FolioLink id={witness.m} folio={witness.leaf} manuscript={manuscripts[witness.m]} {at} photo={witness.seen}>folio {witness.folio ?? witness.leaf}</FolioLink>{witness.line && `, line ${witness.line}`}</Fragment> : witness.folio && `, folio ${witness.folio}, line ${witness.line}`}: {by(witness)}{witness.unsure && ', not certain'}{witness.photo && ', checked on the photograph'}.</p>
+          {witness.letters && <p class="qv-quote" lang="ar" dir="rtl">{witness.letters}</p>}
+          {witness.parallels?.map((one) => <p>The editors compare {one.readers}: <i>{one.reading}</i>{one.match === 'like' && ' (similar)'}.</p>)}
+          <p class="qv-cite__from">{sources[witness.s].title}{witness.at && `, p. ${witness.at}`}</p>
+        </li>
+      ))}
+      {beside.length > 0 && <li><p>Given together with {beside.join(', ')} in the same statement.</p></li>}
+    </ul>
+  </details>
+)}

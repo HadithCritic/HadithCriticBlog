@@ -1,321 +1,211 @@
 ---
-/* The Tafsir library's front page, in the plate language of its card on
-   /projects/: the project's ground with the 114 surahs woven for each
-   commentary on a paper card, the four commentaries quoted on one verse on
-   the project's tint, each commentary as a paper sheet with how much of its
-   Arabic is in English, every surah of the Qur'an for each of them shaded by
-   how much commentary it has, then how the pages read. */
-import BaseLayout from '../../layouts/BaseLayout.astro';
+/* The Tafsir library's front page, in the plate language of the other
+   projects: a dithered ground with a paper card that opens any ayah and shows
+   which surahs each commentary covers, the four commentaries as bound covers,
+   the four of them on one ayah in the same order, and every surah in each. */
+import TafsirLayout from '../../layouts/TafsirLayout.astro';
 import PlateHero from '../../components/projects/PlateHero.astro';
 import WeaveFigure from '../../components/projects/WeaveFigure.astro';
-import TafsirComparison from '../../components/projects/TafsirComparison.astro';
-import { weavePlate } from '../../lib/project-plates';
-import { verseLayers } from '../../lib/home-tafsir';
-import { OG } from '../../lib/seo';
-import verses from '../../data/quran/quran-verses.json';
+import suraNames from '../../data/quran/quran-sura-names.json';
 import coverageData from '../../data/tafsir/tafsir-coverage.json';
-import { defaultWork, formatCount, surahs, verseHref, works } from '../../data/tafsir/tafsir';
-import { pad } from '../../lib/tafsir-render';
-import { editions } from '../../data/tafsir/tafsir-editions';
+import arabicIndex from '../../data/tafsir/tabari/ar/index.json';
+import { formatCount } from '../../data/tafsir/tafsir';
+import { kashshaf } from '../../data/tafsir/kashshaf';
 import { bookText } from '../../data/tafsir/tafsir-books';
-import { libraryWorks, surahEntries, workHref, type SurahEntry } from '../../data/tafsir/tafsir-library';
-import { loadTafsirBook, placedReports } from '../../lib/tafsir-book';
+import { libraryWorks, surahEntries, surahPageHref } from '../../data/tafsir/tafsir-library';
+import { verseLayers } from '../../lib/home-tafsir';
+import { weavePlate } from '../../lib/project-plates';
+import { coverageNote } from '../../lib/tafsir-address';
+import { bookHref } from '../../lib/tafsir-book';
+import { pad } from '../../lib/tafsir-render';
 import '../../styles/home.css';
 import '../../styles/plates.css';
-import '../../styles/project-tafsir.css';
+import '../../styles/tafsir/plate.css';
+import '../../styles/tafsir/library.css';
 
-interface Coverage {
-  unit: string;
-  arabic: number;
-  english: number;
-  surahs?: { arabic: number; english: number };
-  notes?: { arabic: number; english: number };
-}
-
-interface HomeWork {
-  id: string;
-  name: string;
-  title: string;
-  arabic: string;
-  died: number;
-  blurb: string;
-  /** What there is to read: "113 surahs · 1,204 verses". */
-  scope: string;
-  /** Surahs with commentary. */
-  available: number;
-  /** Verses with a page of commentary of their own; none for a commentary read as a book. */
-  pages: number;
-  words: number;
-  href: string;
-  entries: SurahEntry[];
-  /** A line under the list: what the commentary does not have. */
-  missing?: string;
-  progress: { percent: number; detail: string; extra?: string };
-}
-
-const NUMBER_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+interface Coverage { arabic: number; english: number; notes?: { arabic: number; english: number } }
+const coverage = coverageData as Record<string, Coverage>;
+const reports = arabicIndex.reduce((sum, surah) => sum + surah.reports, 0);
 const LEVELS = [1, 2, 3, 4];
-const quran = verses as Record<string, { ar: string; en: string }>;
-const coverageOf = coverageData as Record<string, Coverage>;
-const plural = (n: number, word: string) => `${formatCount(n)} ${word}${n === 1 ? '' : 's'}`;
 
-function progressOf(id: string): HomeWork['progress'] {
-  const c = coverageOf[id];
-  const detail = `${formatCount(c.english)} of ${formatCount(c.arabic)} ${c.unit}s${c.surahs ? ` · ${c.surahs.english} of ${c.surahs.arabic} surahs` : ''}`;
-  const extra = c.notes ? `Editor’s notes: ${formatCount(c.notes.english)} of ${formatCount(c.notes.arabic)} translated; translation in progress.` : undefined;
-  /* Rounded down, so a bar reads 100% only when nothing is left. */
-  return { percent: Math.floor((c.english / c.arabic) * 100), detail, extra };
-}
-
-/* The closing band opens al-Ṭabarī on the first verse. */
-const opening = surahs[0];
-const openingWork = defaultWork;
-const layers = await verseLayers();
-
-const tabari = works[0];
-const library: HomeWork[] = libraryWorks.map((w) => {
-  const entries = surahEntries(w.id);
-  const available = entries.filter((s) => s.state === 'available');
-  const pending = entries.filter((s) => s.state === 'pending').length;
-  const none = entries.filter((s) => s.state === 'none').length;
-  const edition = editions.find((e) => e.id === w.id);
-  const book = bookText(w.id);
-  const verseCount = book
-    ? new Set(placedReports(loadTafsirBook(w.id)).flatMap(({ report }) => report.verses)).size
-    : edition
-      ? edition.parts.reduce((sum, p) => sum + p.verses, 0)
-      : [...tabari.imported.values()].reduce((sum, s) => sum + s.ayahs, 0);
+/* Oldest first, the order of the covers, the comparison and the contents. */
+const library = [...libraryWorks].sort((a, b) => a.died - b.died).map((work) => {
+  const entries = surahEntries(work.id);
+  const available = entries.filter((entry) => entry.state === 'available');
+  const { arabic, english, notes } = coverage[work.id];
   return {
-    id: w.id,
-    name: w.name,
-    title: w.title,
-    arabic: w.arabic,
-    died: w.died,
-    blurb: book?.blurb
-      ?? edition?.blurb
-      ?? `${w.author} (d. ${w.died} AH). The commentary read one verse at a time, with the earlier statements and transmitted reports the discussion brings into view. The commentary is in English; each verse is given in Arabic.`,
-    scope: `${plural(available.length, 'surah')} · ${formatCount(verseCount)} verses`,
-    available: available.length,
-    pages: book ? 0 : verseCount,
-    words: available.reduce((sum, s) => sum + s.words, 0),
-    href: workHref(w) ?? '#contents',
+    ...work,
     entries,
-    missing: pending
-      ? `Translation in progress for ${plural(pending, 'surah')}.`
-      : none
-        ? `The edition has no commentary on ${plural(none, 'surah')}.`
-        : undefined,
-    progress: progressOf(w.id),
+    available: available.length,
+    words: available.reduce((sum, entry) => sum + entry.words, 0),
+    blurb: bookText(work.id)?.blurb ?? (work.id === kashshaf.id
+      ? kashshaf.blurb
+      : `${work.author} (d. ${work.died} AH) takes the Qur’an ayah by ayah. He sets out each view with the ${formatCount(reports)} reports that support it and their chains, then says which he prefers and why. In the Arabic of the edition, with the English beside it as a second text.`),
+    href: work.book ? bookHref(work.id) : surahPageHref(work.id, 1),
+    /* Rounded down, so it reads 100% only when nothing is left. */
+    english: Math.floor((english / arabic) * 100),
+    waiting: notes && notes.english < notes.arabic ? `${formatCount(notes.english)} of ${formatCount(notes.arabic)} editor’s notes are in English` : undefined,
   };
 });
-
-const totalWords = library.reduce((sum, w) => sum + w.words, 0);
-const totalPages = library.reduce((sum, w) => sum + w.pages, 0);
-const surahCount = new Set(library.flatMap((w) => w.entries.filter((s) => s.state === 'available').map((s) => s.n))).size;
-const byDeath = [...library].sort((a, b) => a.died - b.died);
-const earliest = byDeath[0];
-const latest = byDeath.at(-1)!;
-const count = NUMBER_WORDS[library.length] ?? String(library.length);
-const weave = weavePlate();
+const earliest = library[0];
+const latest = library[library.length - 1];
+const millions = (library.reduce((sum, work) => sum + work.words, 0) / 1e6).toFixed(1);
+const lacking = (n: number): string => library.filter((work) => work.entries[n - 1].state !== 'available').map((work) => work.id).join(' ');
+const holding = (n: number): string[] => library.filter((work) => work.entries[n - 1].state === 'available').map((work) => work.short);
+const cover = (id: string): string => `--tl-cover:url(/images/tafsir/library/${id}.webp)`;
+const layers = await verseLayers();
+const verseRef = `${layers.surah}:${layers.verse}`;
 ---
 
-<BaseLayout
+<TafsirLayout
   title="Tafsīr library | HadithCritic"
-  description="Read the Qur'an commentaries of Mujāhid, Sufyān al-Thawrī, al-Zamakhsharī and al-Ṭabarī in English, most with the Arabic of the edition beside it."
-  image={OG.tafsir}
+  description="Read the Qur’an commentaries of Mujāhid, Sufyān al-Thawrī, al-Ṭabarī and al-Zamakhsharī in Arabic and English."
+  type="website"
   crumbs={[{ name: 'Home', url: '/' }, { name: 'Projects', url: '/projects/' }, { name: 'Tafsir', url: '/projects/tafsir/' }]}
 >
-  <div class="home pl-page tf-page" data-plate="tafsir">
+  <div class="home pl-page tl-page" data-plate="tafsir">
     <PlateHero
       id="tafsir"
       arabic="التفسير"
       title="Read the Qur’an"
       accent="with its commentators."
-      titleId="tfh-title"
-      label="The 114 surahs in each commentary"
+      titleId="tafsir-title"
+      label="Open an ayah"
       source="Darker where the commentary says more"
     >
       <p>
-        {count} commentaries, from {earliest.name} (d. {earliest.died} AH) to {latest.name} (d. {latest.died} AH),
-        read in English. Most set the Arabic of the edition beside it.
+        Four commentaries, from {earliest.name} (d. {earliest.died} AH) to {latest.name} (d. {latest.died} AH),
+        in Arabic and English.
       </p>
       <Fragment slot="actions">
         <a href="#commentaries" class="pl-btn">Browse the commentaries</a>
         <a href="#contents" class="pl-btn pl-btn--ghost">Find a surah</a>
+        <a class="tl-resume" data-tx-resume hidden>Continue reading</a>
       </Fragment>
       <Fragment slot="register">
         <div><dt>commentaries</dt><dd>{library.length}</dd></div>
-        <div><dt>surahs with commentary</dt><dd>{surahCount}</dd></div>
-        <div><dt>verse pages</dt><dd>{formatCount(totalPages)}</dd></div>
-        <div><dt>words in English</dt><dd>{formatCount(totalWords)}</dd></div>
+        <div><dt>AH, the authors’ deaths</dt><dd>{earliest.died} to {latest.died}</dd></div>
+        <div><dt>words in English</dt><dd>{millions}m</dd></div>
+        <div><dt>reports in al-Ṭabarī</dt><dd>{formatCount(reports)}</dd></div>
       </Fragment>
-      <WeaveFigure slot="figure" rows={weave} />
+      <div slot="figure" class="tl-finder">
+        <form class="tl-go" data-open-ayah action={surahPageHref('tabari', 1)}>
+          <label class="tl-go__surah"><span>Surah</span>
+            <select>{suraNames.map(({ n, latin, verses }) => <option value={n} data-verses={verses} data-lacks={lacking(n) || undefined}>{n}. {latin}</option>)}</select>
+          </label>
+          <label class="tl-go__ayah"><span>Ayah</span><input type="text" inputmode="numeric" value="1" maxlength="3" autocomplete="off" /></label>
+          <label class="tl-go__work"><span>Commentary</span>
+            <select>{library.map((work) => <option value={work.id} selected={work.id === 'tabari'}>{work.short}</option>)}</select>
+          </label>
+          <button type="submit">Open</button>
+          <p role="alert" data-open-error></p>
+        </form>
+        <div class="tl-map" data-weave>
+          <WeaveFigure rows={weavePlate()} />
+          <i class="tl-map__at" aria-hidden="true"></i>
+        </div>
+        <p class="tl-finder__note" data-weave-note>{coverageNote(suraNames[0].latin, suraNames[0].verses, holding(1), library.length)}</p>
+      </div>
     </PlateHero>
+
+    <section id="commentaries" class="pl-section" aria-labelledby="works-title">
+      <div class="pl-wrap">
+        <header class="pl-head reveal">
+          <p class="pl-eyebrow">The commentaries</p>
+          <h2 id="works-title" class="pl-heading">Four books, oldest first.</h2>
+          <p class="pl-lede">Mujāhid, al-Thawrī and al-Zamakhsharī are read as books, in the order of the edition or the manuscript. Al-Ṭabarī is read ayah by ayah.</p>
+        </header>
+        <ol class="tl-shelf">
+          {library.map((work, i) => (
+            <li class:list={['tl-book', 'reveal', i % 2 === 1 && 'reveal--d1']}>
+              <div class="tl-cover" style={cover(work.id)}>
+                <p class:list={['tl-cover__ar', work.arabic.length < 16 && 'is-short']} lang="ar" dir="rtl">{work.arabic}</p>
+                <div class="tl-cover__label">
+                  <h3><a href={work.href}>{work.name}</a></h3>
+                  <p>d. {work.died} AH</p>
+                </div>
+              </div>
+              <p class="tl-book__title"><cite>{work.title}</cite></p>
+              <p class="tl-book__text">{work.blurb}</p>
+              <p class="tl-book__facts">
+                {work.available} surahs, {work.english === 100 ? 'complete in English' : `${work.english}% in English`}{work.waiting && `. ${work.waiting}`}
+                <a href={`#contents-${work.id}`} aria-label={`List of surahs in ${work.short}`}>List of surahs</a>
+              </p>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
 
     <section id="one-verse" class="pl-section" aria-labelledby="one-verse-title">
       <div class="pl-wrap">
-        <div class="pl-exhibit tf-comparison-exhibit">
-          <header class="pl-head reveal">
-            <h2 id="one-verse-title" class="pl-heading">Every commentator on the same words.</h2>
-            <p class="pl-lede">Compare excerpts from four commentaries on the same verse.</p>
-          </header>
-          <TafsirComparison figure={layers} />
-        </div>
-      </div>
-    </section>
-
-    <section id="commentaries" class="pl-section" aria-labelledby="tfh-works-title">
-      <div class="pl-wrap">
-        <header class="pl-head pl-head--split reveal">
-          <div class="pl-head">
-            <p class="pl-eyebrow">The commentaries</p>
-            <h2 id="tfh-works-title" class="pl-heading">{count} works, surah by surah.</h2>
-            <p class="pl-lede">Al-Thawrī is read in the order of his manuscript, a surah to a page. The others open surah by surah, then verse by verse. The bar shows how much of the Arabic edition is in English so far; where it is short of full, the translation is in progress.</p>
-          </div>
-        </header>
-        <div class="tf-works">
-          {library.map((w, index) => (
-            <article class:list={['pl-sheet', 'tf-work', 'reveal', index % 2 === 1 && 'reveal--d1']} aria-labelledby={`tfh-${w.id}-title`}>
-              <p class="pl-label tf-work__meta"><span>d. {w.died} AH</span><span>{w.scope}</span></p>
-              <p class="tf-work__ar" lang="ar" dir="rtl">{w.arabic}</p>
-              <h3 id={`tfh-${w.id}-title`}>{w.name}</h3>
-              <p class="tf-work__title"><cite>{w.title}</cite></p>
-              <p class="tf-work__text">{w.blurb}</p>
-              <div class="tf-progress">
-                <div class="tf-progress__top"><span>Translated into English</span><strong>{w.progress.percent}%</strong></div>
-                <div class="tf-progress__bar" role="progressbar" aria-label={`${w.name}: translated into English`} aria-valuemin="0" aria-valuemax="100" aria-valuenow={w.progress.percent}><i style={`width:${w.progress.percent}%`}></i></div>
-                <p>{w.progress.detail}{w.progress.extra && <Fragment><br />{w.progress.extra}</Fragment>}</p>
-              </div>
-              <dl class="tf-work__numbers">
-                <div><dt>Surahs to read</dt><dd>{formatCount(w.available)}</dd></div>
-                <div><dt>Words in English</dt><dd>{formatCount(w.words)}</dd></div>
-              </dl>
-              <div class="tf-work__actions">
-                <a class="pl-btn" href={w.href}>Read {w.name}</a>
-                <a class="pl-btn pl-btn--ghost" href={`#contents-${w.id}`}>Contents</a>
-              </div>
-            </article>
-          ))}
-        </div>
-      </div>
-    </section>
-
-    <section id="contents" class="pl-section" aria-labelledby="tfh-contents-title" data-contents>
-      <div class="pl-wrap">
-        <div class="pl-exhibit">
-          <header class="pl-head reveal">
-            <p class="pl-eyebrow">Contents</p>
-            <h2 id="tfh-contents-title" class="pl-heading">Find a surah.</h2>
-            <p class="pl-lede">Choose a commentary. All 114 surahs are listed for each, darker where it has more commentary and struck through where it has none to read. A surah opens on its verses, and each verse opens its own commentary; al-Thawrī’s surahs open on his reports.</p>
-          </header>
-          <div class="tf-bar" data-contents-controls hidden>
-            <div class="tf-tabs" role="tablist" aria-label="Commentaries">
-              {library.map((w, i) => (
-                <button type="button" role="tab" id={`tfh-tab-${w.id}`} aria-controls={`contents-${w.id}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} data-contents-tab={w.id}>{w.name} <small>{w.available}</small></button>
-              ))}
+        <div class="pl-exhibit tl-verse">
+          <header class="tl-verse__head reveal">
+            <div>
+              <p class="pl-eyebrow">One ayah, four commentaries</p>
+              <h2 id="one-verse-title" class="pl-heading">What each says on {layers.surahName} {verseRef}.</h2>
             </div>
-            <label class="tf-find">
-              <span class="sr-only">Filter this list by name or number</span>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-              <input type="search" placeholder="Filter by name or number" autocomplete="off" data-contents-search />
-            </label>
+            <div class="tl-verse__text">
+              <p class="tl-verse__ar" lang="ar" dir="rtl">{layers.ar}</p>
+              <p class="tl-verse__en">{layers.en}</p>
+            </div>
+          </header>
+          <div class="tl-says">
+            {layers.layers.map((layer) => (
+              <article style={cover(layer.id)}>
+                <h3>{layer.name} <span>d. {layer.died} AH</span></h3>
+                {layer.quotes.map((quote) => <blockquote cite={layer.href}><p>{quote.text}</p>{quote.voice && <footer>{quote.voice}</footer>}</blockquote>)}
+                <a href={layer.href} aria-label={`Read ${layer.name} on ${verseRef}`}>Read on</a>
+              </article>
+            ))}
           </div>
-          {library.map((w) => (
-            <section class="pl-sheet tf-surahs" id={`contents-${w.id}`} aria-labelledby={`tfh-parts-${w.id}`} data-contents-panel={w.id}>
-              <div class="tf-surahs__head">
-                <h3 id={`tfh-parts-${w.id}`}>{w.name} <cite>{w.title}</cite></h3>
-                <span class="pl-label" data-contents-count data-total={`${w.available} of 114 surahs`}>{w.available} of 114 surahs</span>
-              </div>
-              <p class="tf-legend">
-                <span>Less commentary {LEVELS.map((level) => <i data-level={level}></i>)} More</span>
-                {w.available < w.entries.length && <span class="tf-legend__none"><i></i> Nothing to read</span>}
-              </p>
-              <ol class="tf-surahs__list">
-                {w.entries.map((s) => (
-                  <li data-contents-item data-search={`${pad(s.n, 3)} ${s.n} ${s.latin} ${s.ar}`}>
-                    {s.href ? (
-                      <a href={s.href} data-level={s.level} aria-label={`Read ${w.name} on ${s.latin}: ${s.note}`}>
-                        <span class="tf-surahs__n">{pad(s.n, 3)}</span>
-                        <span class="tf-surahs__name">{s.latin}<small>{s.note}</small></span>
-                        <span class="tf-surahs__ar" lang="ar" dir="rtl">{s.ar}</span>
-                      </a>
-                    ) : (
-                      <div class="tf-surahs__off" data-state={s.state}>
-                        <span class="tf-surahs__n">{pad(s.n, 3)}</span>
-                        <span class="tf-surahs__name">{s.latin}<small>{s.note}</small></span>
-                        <span class="tf-surahs__ar" lang="ar" dir="rtl">{s.ar}</span>
-                      </div>
-                    )}
-                  </li>
-                ))}
-              </ol>
-              <p class="tf-surahs__empty" data-contents-empty hidden>Nothing in {w.name} matches that. Clear the filter to see the whole list.</p>
-              {w.missing && <p class="tf-surahs__missing">{w.missing}</p>}
-            </section>
-          ))}
         </div>
       </div>
     </section>
 
-    <section id="approach" class="pl-section" aria-labelledby="tfh-structure-title">
+    <section id="contents" class="pl-section" aria-labelledby="contents-title" data-contents>
       <div class="pl-wrap">
         <header class="pl-head reveal">
-          <p class="pl-eyebrow">How the pages read</p>
-          <h2 id="tfh-structure-title" class="pl-heading">More than a block of text.</h2>
-          <p class="pl-lede">The readers separate different kinds of evidence without rewriting the sources. Every distinction is a navigation aid, and the original wording is kept.</p>
+          <p class="pl-eyebrow">Contents</p>
+          <h2 id="contents-title" class="pl-heading">Every surah in each commentary.</h2>
         </header>
-        <div class="tf-ways">
-          <article class="pl-sheet tf-way reveal">
-            <div class="tf-way__demo">
-              <p class="tf-way__ar" lang="ar" dir="rtl">{quran['1:7']?.ar.split(' ').slice(0, 4).join(' ')}</p>
-              <p class="tf-way__en">{quran['1:7']?.en.split(';')[0]}…</p>
-            </div>
-            <h3>One verse at a time.</h3>
-            <p>In three of the commentaries a surah opens on its verses. Selecting one opens that verse in Arabic and English, set apart from the commentary on it.</p>
-          </article>
-          <article class="pl-sheet tf-way reveal reveal--d1">
-            <div class="tf-way__demo">
-              <p class="pl-label">Transmission wording</p>
-              <p class="tf-way__chain"><mark>Ādam narrated to us, he said: Warqāʾ narrated to us, from Ibn Abī Najīḥ, from Mujāhid,</mark> who said:</p>
-            </div>
-            <h3>Voices, distinguished.</h3>
-            <p>Each report names the authority it is transmitted from, and its chain of transmission is set apart from its wording.</p>
-          </article>
-          <article class="pl-sheet tf-way reveal reveal--d2">
-            <div class="tf-way__demo tf-way__demo--pair">
-              <p class="tf-way__en">“The falaq is the morning.”</p>
-              <p class="tf-way__ar" lang="ar" dir="rtl">الْفَلَقُ: الصُّبْحُ</p>
-            </div>
-            <h3>Arabic beside the English.</h3>
-            <p>Mujāhid, al-Thawrī and al-Zamakhsharī are printed in the edition's Arabic next to the translation. Either language can be hidden.</p>
-          </article>
+        <div class="tl-tabs" data-contents-controls hidden>
+          <div role="tablist" aria-label="Commentaries">
+            {library.map((work, i) => (
+              <button type="button" role="tab" id={`tab-${work.id}`} aria-controls={`contents-${work.id}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} data-contents-tab={work.id} style={cover(work.id)}>{work.short}</button>
+            ))}
+          </div>
+          <label><span class="tl-sr">Find a surah by name or number</span><input type="search" placeholder="Find a surah" autocomplete="off" data-contents-search /></label>
         </div>
+        {library.map((work) => (
+          <section class="pl-sheet tl-list" id={`contents-${work.id}`} aria-labelledby={`list-${work.id}`} data-contents-panel={work.id}>
+            <div class="tl-list__head">
+              <h3 id={`list-${work.id}`}>{work.name} <span data-contents-count data-total={`${work.available} of 114 surahs`}>{work.available} of 114 surahs</span></h3>
+              <p class="tl-key" aria-hidden="true">Less commentary {LEVELS.map((level) => <i data-level={level}></i>)} More</p>
+            </div>
+            <ol>
+              {work.entries.map((entry) => (
+                <li data-contents-item data-search={`${pad(entry.n, 3)} ${entry.n} ${entry.latin} ${entry.ar}`}>
+                  {entry.href
+                    ? <a href={entry.href}><span class="tl-n" data-level={entry.level}>{entry.n}</span><b>{entry.latin}</b><span lang="ar" dir="rtl">{entry.ar}</span><small>{entry.note}</small></a>
+                    : <div><span class="tl-n">{entry.n}</span><b>{entry.latin}</b><span lang="ar" dir="rtl">{entry.ar}</span><small>{entry.note}</small></div>}
+                </li>
+              ))}
+            </ol>
+            <p class="tl-empty" data-contents-empty hidden>No surah has that name or number.</p>
+          </section>
+        ))}
       </div>
     </section>
-
-    {opening && (
-      <section class="pl-band" aria-labelledby="tfh-closing-title">
-        <div class="pl-wrap">
-          <div class="pl-sheet">
-            <div>
-              <p class="pl-label">Where to begin</p>
-              <h2 id="tfh-closing-title">See the various interpretative leaps and bounds of scholars across centuries.</h2>
-              <p>Start with {opening.latin} in {openingWork.name}, or open any surah in the other commentaries.</p>
-            </div>
-            <div class="pl-band__actions">
-              <a class="pl-btn" href={verseHref(openingWork, opening.n, 1)}>Open {opening.latin}</a>
-              <a class="pl-btn pl-btn--ghost" href="#contents">Find a surah</a>
-            </div>
-          </div>
-        </div>
-      </section>
-    )}
   </div>
-</BaseLayout>
+</TafsirLayout>
 
 <script>
-  import { initContents } from '../../lib/tafsir-home';
+  import { initContents, initCoverage, initOpenAyah, initResume } from '../../lib/tafsir-home';
   import { initHomeMotion } from '../../lib/home-motion';
   initContents();
+  initOpenAyah();
+  initCoverage();
+  initResume();
   initHomeMotion(document);
 </script>

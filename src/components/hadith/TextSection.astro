@@ -1,0 +1,52 @@
+---
+/* One section of a text: its heading in both languages, then its records. */
+import TextRecords from './TextRecords.astro';
+import type { TextSection } from '../../lib/hadith-text';
+import { chapterHeading } from '../../lib/hadith-pages';
+
+interface Props {
+  section: TextSection;
+  slug?: string;
+  /** Whether the section prints its own heading, or the page's head already has it. */
+  headed: boolean;
+  /** Whether it also names the part it opens. */
+  parted?: boolean;
+}
+
+const { section, slug = '', headed, parted = false } = Astro.props;
+const display = chapterHeading(section, slug);
+/* Some chapters are headed by a paragraph: a verse, or reports with no chain. */
+const LONG_HEADING = 160;
+---
+
+<section class="ht-ch" id={`ch-${section.n}`} data-ht-chapter={section.n}>
+  {parted && section.opensPart && (
+    <p class="ht-ch__part">{section.part?.en}{section.part?.ar && <span lang="ar" dir="rtl">{section.part.ar}</span>}</p>
+  )}
+  {section.prefatory?.map(p => <div class="ht-ch__source-heading" aria-label={p.position}>
+    <div class="ht-ch__en"><p class="ht-ch__source-label">{p.position} · {p.citation}</p><p class="ht-ch__source-text">{p.en}</p></div>
+    <div class="ht-ch__ar" lang="ar" dir="rtl"><p class="ht-ch__source-text">{p.ar}</p></div>
+  </div>)}
+  {headed && section.title && (
+    <Fragment>
+      {display.kind === 'editorial' && <p class="ht-ch__editorial-label"><span>Editorial description · original chapter untitled</span><span lang="ar" dir="rtl">عنوان تحريري · الباب في الأصل بلا عنوان</span></p>}
+      <h2 class:list={['ht-ch__head', display.kind === 'source' && section.title.length > LONG_HEADING && 'ht-ch__head--long', display.kind === 'editorial' && 'ht-ch__head--editorial']} data-heading-kind={display.kind}>
+        <span class="ht-ch__en">{display.title}</span>
+        {display.ar && <span class="ht-ch__ar" lang="ar" dir="rtl">{display.ar}</span>}
+      </h2>
+      {display.kind !== 'source' && (
+        <div class="ht-ch__source-heading" aria-label={display.kind === 'editorial' ? 'Original untitled chapter marker' : 'Full original chapter heading'}>
+          <div class="ht-ch__en">
+            <p class="ht-ch__source-label">{display.kind === 'editorial' ? 'Original heading' : 'Full original heading and preamble'}</p>
+            <p class="ht-ch__source-text">{section.title}</p>
+          </div>
+          {section.titleAr && <div class="ht-ch__ar" lang="ar" dir="rtl">
+            <p class="ht-ch__source-label">{display.kind === 'editorial' ? 'العنوان الأصلي' : 'العنوان الأصلي ومقدمته كاملة'}</p>
+            <p class="ht-ch__source-text">{section.titleAr}</p>
+          </div>}
+        </div>
+      )}
+    </Fragment>
+  )}
+  <TextRecords records={section.records} />
+</section>

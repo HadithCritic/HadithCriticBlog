@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clockTime, countBy, dodge, firstByKey, formatCount, excerpt, hijriYearStartCE, htmlText, latestByKey, median, ordinal, projectPoint, requireCount, sharesOf, sum, timeAxis } from '../home-data-core.ts';
+import { clockTime, countBy, dodge, formatCount, excerpt, hijriYearStartCE, htmlText, latestByKey, median, ordinal, projectPoint, requireCount, sharesOf, sum, timeAxis } from '../home-data-core.ts';
 
 test('formatCount groups thousands the way the site prints them', () => {
   assert.equal(formatCount(13684), '13,684');
@@ -52,16 +52,6 @@ test('countBy fails on a key outside the given order', () => {
 test('countBy does not change the list it is given', () => {
   const items = Object.freeze([Object.freeze({ c: 'a' })]);
   assert.doesNotThrow(() => countBy(items, (item) => item.c, ['a']));
-});
-
-test('firstByKey keeps the first item for each key, in order', () => {
-  const items = [{ k: 'x', n: 1 }, { k: 'y', n: 2 }, { k: 'x', n: 3 }];
-  assert.deepEqual(firstByKey(items, (item) => item.k), [{ k: 'x', n: 1 }, { k: 'y', n: 2 }]);
-});
-
-test('firstByKey skips items without a key', () => {
-  const items = [{ k: null }, { k: 'a' }];
-  assert.deepEqual(firstByKey(items, (item) => item.k), [{ k: 'a' }]);
 });
 
 const FRAME = { lonMin: -11, lonMax: 72, latMin: 11, latMax: 45, lat0: 32, scale: 10 };

@@ -2,8 +2,8 @@
    project's own data, so a card shows something true about what the project
    holds. Time runs left to right in every figure that has it. Build time only;
    a figure that cannot be read fails the build. */
-import { featuredNarration } from './home-corpus';
-import { compilerFor } from './hadith-compilers';
+import { featuredNarration, writingHadithNarration } from './home-corpus';
+import featured from '../data/hadith/featured-narration.json';
 import { historyChronology, type ChronologyFigure } from './home-history';
 import { libraryWorks, surahEntries, type SurahState } from '../data/tafsir/tafsir-library';
 import { academicStudies } from '../data/research/academic-studies';
@@ -24,7 +24,7 @@ export interface ChainPlate {
   wordsAr: string;
   wordsEn: string;
   citation: string;
-  href: string;
+  href?: string;
 }
 
 /** The text inside the last pair of `open`/`close` marks, or null. */
@@ -39,18 +39,38 @@ export function chainPlate(): ChainPlate {
   const wordsAr = quoted(narration.matnAr, '«', '»');
   const wordsEn = quoted(narration.matnEn, "'", "'");
   if (!wordsAr || !wordsEn) throw new Error('Projects: the featured narration has no quoted saying to set on its card.');
-  const compiler = compilerFor('al-jami-ibn-wahb');
-  if (!compiler) throw new Error('Projects: the featured narration has no compiler entry.');
   return {
     nodes: [
       { en: 'The Prophet', ar: 'النبي ﷺ', role: 'source' },
       /* The export lists the chain from the compiler's teacher upward. */
       ...[...narration.chain].reverse().map((link) => ({ ...link, role: 'narrator' as const })),
-      { en: compiler.name, ar: 'ابن وهب', role: 'compiler' },
+      { en: narration.compiler, ar: featured.compiler_short_ar, role: 'compiler' },
     ],
     wordsAr,
     wordsEn,
     citation: `${narration.collection}, no. ${narration.number}`,
+    href: narration.href,
+  };
+}
+
+/** The opening of the report on writing and narrating from the Prophet. */
+export function hadithHeroPlate(): ChainPlate {
+  const narration = writingHadithNarration();
+  const wordsAr = 'لَا تَكْتُبُوا عَنِّي، وَمَنْ كَتَبَ عَنِّي غَيْرَ الْقُرْآنِ فَلْيَمْحُهُ، وَحَدِّثُوا عَنِّي وَلَا حَرَجَ';
+  const wordsEn = 'Do not write from me. Whoever has written anything from me other than the Qurʾān, let him erase it. Narrate from me, and there is no harm in that.';
+  if (!narration.matnAr.startsWith(`«${wordsAr}`) || !narration.matnEn.startsWith(`“${wordsEn}`)) {
+    throw new Error('Hadith hero: the excerpt no longer matches the library record.');
+  }
+
+  return {
+    nodes: [
+      { en: 'The Prophet', ar: 'النبي ﷺ', role: 'source' },
+      ...[...narration.chain].reverse().map((link) => ({ ...link, role: 'narrator' as const })),
+      { en: 'Muslim', ar: 'مسلم', role: 'compiler' },
+    ],
+    wordsAr,
+    wordsEn,
+    citation: `${narration.citation}, no. ${narration.number}`,
     href: narration.href,
   };
 }

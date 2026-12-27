@@ -1,0 +1,60 @@
+---
+import { divisionOf, extentOf, textHref, type LibraryText } from '../../lib/hadith-library';
+import { fold, formOf } from '../../lib/hadith-catalog';
+import { REGION_PLACES } from '../../data/hadith/compiler-regions';
+import coverArt from '../../data/hadith/cover-art.json';
+
+interface Props { text: LibraryText }
+
+const { text } = Astro.props;
+const major = text.category === 'general-collections';
+const subject = text.category === 'single-subject-works';
+const form = formOf(text.slug, text.category);
+const painting = (coverArt as Record<string, string | undefined>)[text.slug];
+const paintingPath = `/images/hadith-paintings/${text.slug}`;
+const [count, unit] = extentOf(text).split(' ');
+const division = divisionOf(text);
+const search = fold([text.title, text.ar, text.gloss, text.compiler, text.via, text.origin, REGION_PLACES[text.region].name].join(' '));
+---
+
+<li
+  data-slug={text.slug}
+  data-kind={text.category}
+  data-region={text.region}
+  data-died={text.died}
+  data-form={form}
+  data-reports={text.reports}
+  data-search={search}
+>
+  <a class:list={['hd-card', major ? 'hd-card--major' : 'hd-card--minor', { 'hd-card--painted': painting, 'hd-card--subject': subject }]} href={textHref(text.slug)} aria-labelledby={`hd-title-${text.slug}`}>
+    {painting && (
+      <img class="hd-card__painting"
+        src={`${paintingPath}.webp`}
+        srcset={`${paintingPath}-576.webp 576w, ${paintingPath}.webp 1024w`}
+        sizes="(max-width: 35rem) 17rem, 12rem"
+        alt={painting}
+        width="1024"
+        height="1536"
+        loading="lazy"
+        decoding="async"
+      />
+    )}
+    <span class="hd-card__body">
+      <span class="hd-card__head">
+        <span class="hd-card__place">{text.origin}</span>
+        <span class="hd-card__died">d. {text.died} AH</span>
+      </span>
+      <span class="hd-card__ar" lang="ar" dir="rtl">{text.ar}</span>
+      <span class="hd-card__title" id={`hd-title-${text.slug}`}>{text.title}</span>
+      {(major || subject) && <span class:list={['hd-card__gloss', { 'hd-card__gloss--subject': subject }]}>{text.gloss}</span>}
+      <span class="hd-card__by">{text.compiler}{text.via && `, ${text.via}`}</span>
+      <span class="hd-card__foot">
+        <span class="hd-card__extent">
+          <span><b>{count}</b> {unit}</span>
+          {division && <span>{division}</span>}
+        </span>
+        <span class="hd-card__arrow" aria-hidden="true">→</span>
+      </span>
+    </span>
+  </a>
+</li>

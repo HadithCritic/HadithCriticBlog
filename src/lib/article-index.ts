@@ -1,5 +1,6 @@
 import type { CollectionEntry } from 'astro:content';
 import { blogArtwork, type BlogArtwork } from '../data/blog/blog-artwork';
+import { categoryByName, type CategoryGround } from './categories';
 import { htmlText } from './html-text.mjs';
 
 /**
@@ -57,6 +58,31 @@ export function toEntries(posts: Article[], all: Article[] = posts): ArticleEntr
       };
     });
 }
+
+/** What a link to another study shows: at the end of a study, for example. */
+export interface StudyLink {
+  href: string;
+  title: string;
+  number: number;
+  dateLabel: string;
+  minutes: number;
+  description?: string;
+  image: string;
+  srcset?: string;
+  ground: CategoryGround;
+}
+
+export const toStudyLink = ({ post, folio, dateLabel, minutes, artwork }: ArticleEntry): StudyLink => ({
+  href: `/blogs/${post.id}/`,
+  title: post.data.title,
+  number: Number(folio),
+  dateLabel,
+  minutes,
+  description: post.data.description,
+  image: artwork?.src ?? post.data.thumbnail ?? '/images/blog/thumbnails/tn.generic.webp',
+  srcset: artwork?.srcset,
+  ground: categoryByName(post.data.category)?.ground ?? 'hadith'
+});
 
 /** Entries grouped by year of publication, newest year first. */
 export function byYear(entries: ArticleEntry[]): { year: number; entries: ArticleEntry[] }[] {

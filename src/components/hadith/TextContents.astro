@@ -1,0 +1,53 @@
+---
+/* The contents of a longer text: its pages, under the books they belong to. A
+   page of several chapters lists them, folded away where the work has books. */
+import { pageHref, plural } from '../../lib/hadith-library';
+import { chapterNavigationTitle, isGrouped, pagesOf, shortTitle } from '../../lib/hadith-pages';
+import type { TextSection } from '../../lib/hadith-text';
+
+interface Props {
+  slug: string;
+  sections: TextSection[];
+}
+
+const { slug, sections } = Astro.props;
+const grouped = isGrouped(sections);
+const hasBooks = sections.some((section) => section.part);
+const pages = pagesOf(sections).map((page) => {
+  const named = page.chapters.filter(({ place }) => place !== null);
+  return {
+    ...page,
+    named: grouped && named.length > 1 ? named : [],
+    // Ahmad's short runs are Companion musnads, not anonymous chapter numbers.
+    // Show the actual source heading when a page has just one of them.
+    singleSource: slug === 'musnad-ahmad' && named.length === 1 ? named[0].section : null,
+    /* The book a page opens, unless the page is the whole of it and has its name. */
+    book: !page.opensBook ? null : grouped ? page.run && { en: page.title, ar: page.titleAr } : page.chapters[0].section.part,
+  };
+});
+---
+
+<h2 id="contents-title">Contents</h2>
+<ol>
+  {pages.map((page) => (
+    <li>
+      {page.book && <h3>{page.book.en}{page.book.ar && <span lang="ar" dir="rtl">{page.book.ar}</span>}</h3>}
+      <a class="ht-contents__page" href={pageHref(slug, page.n)}>
+        <b>{page.n}</b>
+        <span class="ht-contents__en">{page.singleSource?.title ? shortTitle(page.singleSource.title) : page.run ?? shortTitle(page.title)}</span>
+        {(page.singleSource?.titleAr || (page.titleAr && !page.run)) && <span class="ht-contents__ar" lang="ar" dir="rtl">{shortTitle(page.singleSource?.titleAr ?? page.titleAr ?? "")}</span>}
+        <small>{plural(page.reports, 'report')}{grouped && page.numbers && <span>{page.numbers}</span>}</small>
+      </a>
+      {page.named.length > 0 && (
+        <details class="ht-contents__chapters" open={!hasBooks}>
+          <summary>{plural(page.named.length, page.named[0].section.part ? 'chapter' : 'section')}</summary>
+          <ol>
+            {page.named.map(({ section, place }) => (
+              <li><a href={`${pageHref(slug, page.n)}#ch-${section.n}`}><i>{place}</i>{shortTitle(chapterNavigationTitle(section, slug))}</a></li>
+            ))}
+          </ol>
+        </details>
+      )}
+    </li>
+  ))}
+</ol>

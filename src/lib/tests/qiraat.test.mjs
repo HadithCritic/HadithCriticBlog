@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { changeQuery, describeMatches, describeRules, EVERYTHING, formHeldBy, holdersOf, matchWord, pickedSlots, readPlace, readQuery, saysMore, writeQuery } from '../qiraat.ts';
+import { changeQuery, describeMatches, describeRules, EVERYTHING, formHeldBy, holdersOf, matchWord, nashrHref, pickedSlots, readPlace, readQuery, saysMore, writeQuery } from '../qiraat.ts';
 import { CENTERS, READERS, SLOTS, TIERS } from '../../data/quran/qiraat-readers.ts';
 import { placeInVerse, words as split } from '../../../scripts/quran/lib/qiraat-align.mjs';
 import { transliterate } from '../../../scripts/quran/lib/qiraat-translit.mjs';
@@ -36,7 +36,7 @@ test('every reading is well formed and cited', () => {
     for (const reading of word.readings) {
       assert.match(reading.who, /^[#~?>|^.]{20}$/, reading.id);
       assert.ok(tiers.has(reading.tier), reading.id);
-      assert.ok(reading.form && reading.latin && reading.by && reading.cite.page > 0, reading.id);
+      assert.ok(reading.form && reading.latin && reading.by && nashrHref(reading.cite.d), reading.id);
       assert.ok(!/[\u2014]/.test(`${reading.by}${reading.note ?? ''}`), `${reading.id}: no em-dashes`);
       assert.ok(!ids.has(reading.id), `${reading.id} appears once`);
       ids.add(reading.id);
@@ -194,11 +194,11 @@ const holds = (ref, form, ...ids) => {
 
 test('every word of the supplement is in the Atlas, in the forms and from the page written for it', () => {
   for (const { cite, readings, words: places } of supplement.groups) {
-    assert.ok(cite.page > 0 && cite.d && 'j' in cite, JSON.stringify(cite));
+    assert.ok(nashrHref(cite.d) && 'j' in cite, JSON.stringify(cite));
     for (const [ref, place] of Object.entries(places)) {
       const word = at(ref);
       assert.deepEqual(word?.readings.map((reading) => reading.form), place.forms, ref);
-      assert.ok(word.readings.every((reading) => reading.id.startsWith('NS-') && reading.cite.page === cite.page), ref);
+      assert.ok(word.readings.every((reading) => reading.id.startsWith('NS-') && reading.cite.d === cite.d), ref);
       assert.equal(word.readings.length, readings.length, ref);
     }
   }
@@ -240,6 +240,37 @@ test('the added words come out as al-Nashr has them', () => {
   holds('11:27:19', 'bādiʾa', 'duri-amr', 'susi');
   assert.equal(at('33:53:8').readings[0].who[slot('qalun')], '|', 'Qālūn has the hamza of nabīʾ here in pause alone');
   assert.equal(at('3:143:3').readings[0].tier, 'isolated', 'the doubled tāʾ that only al-Dānī reports');
+});
+
+test('the corrected words have the readers the evidence gives them', () => {
+  holds('7:186:7', 'wa-yadharuhum', 'duri-amr', 'susi', 'ruways', 'rawh', 'shuba', 'hafs');
+  holds('7:186:7', 'wa-nadharuhum', 'qalun', 'warsh', 'ibn-wardan', 'ibn-jammaz', 'bazzi', 'qunbul', 'hisham', 'ibn-dhakwan');
+  assert.match(at('7:186:7').note, /Abū ʿAmr/, 'the reader is told that the Atlas departs from the printed al-Nashr');
+  holds('69:42:6', 'tadhakkarūna', 'hafs', 'khalaf-hamza', 'khallad', 'abu-al-harith', 'duri-kisai', 'ishaq', 'idris');
+  holds('69:42:6', 'tadhdhakkarūna', 'qalun', 'warsh', 'ibn-wardan', 'ibn-jammaz', 'duri-amr', 'susi', 'shuba');
+});
+
+test('Ibn ʿĀmir alone reads ayyuhu, at its three places', () => {
+  for (const ref of ['24:31:75', '43:49:3', '55:31:3']) {
+    holds(ref, 'ayyuhu', 'hisham', 'ibn-dhakwan');
+    assert.equal(at(ref).readings.find((reading) => reading.latin === 'ayyuha').who.replaceAll('#', '').length, 2, ref);
+  }
+});
+
+test('a citation leads to its own page at Shamela', () => {
+  /* Each looked up there, by the volume and page in its title. */
+  assert.equal(nashrHref('1:271–272'), 'https://shamela.ws/book/22642/279');
+  assert.equal(nashrHref('2:142'), 'https://shamela.ws/book/22642/640');
+  assert.equal(nashrHref('2:330–333'), 'https://shamela.ws/book/22642/828');
+  assert.throws(() => nashrHref('p. 12'), /not a volume and page/);
+});
+
+test('the light dhāl of tadhakkarūna is never given to those who double it', () => {
+  const light = ['hafs', 'khalaf-hamza', 'khallad', 'abu-al-harith', 'duri-kisai', 'ishaq', 'idris'].map(slot);
+  for (const word of words) {
+    const form = word.readings.find((reading) => reading.latin === 'tadhakkarūna');
+    if (form) [...form.who].forEach((mark, i) => assert.equal(mark, light.includes(i) ? '#' : '.', `${word.ref}: ${SLOTS[i].id}`));
+  }
 });
 
 test('a reading from the supplement carries its witnesses in notation', () => {

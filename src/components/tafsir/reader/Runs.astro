@@ -1,0 +1,26 @@
+---
+/* The words of a segment. Every string is printed as text: nothing here is markup from the source. */
+import type { TextRun } from '../../../lib/tafsir-text';
+import Poem from './Poem.astro';
+
+interface Props {
+  runs: TextRun[];
+  lang: 'ar' | 'en';
+  /** The number each note has in print, by its id. */
+  labels: ReadonlyMap<number, string>;
+}
+const { runs, lang, labels } = Astro.props;
+const notes = lang === 'ar' ? 'n' : 'e';
+const [open, close] = lang === 'ar' ? ['\uFD3F', '\uFD3E'] : ['\uFD3E', '\uFD3F'];
+const verse = (surah: number, from: number) => `/projects/tafsir/tabari/${surah}/${from}/${lang === 'en' ? '?lang=en' : ''}`;
+const name = (id: number) => (lang === 'ar' ? `حاشية ${labels.get(id) ?? ''}` : `Note ${labels.get(id) ?? ''}`);
+---
+{runs.map((run) => {
+  if (typeof run === 'string') return run;
+  if (run[0] === 'q') return <q class="tx-q">{open}{typeof run[1] === 'string' ? run[1] : <Astro.self runs={run[1]} lang={lang} labels={labels} />}{close}</q>;
+  if (run[0] === 'r') return <a class="tx-ref" href={verse(run[2], run[3])}>{lang === 'ar' ? `[${run[1]}]` : run[1]}</a>;
+  if (run[0] === 'n') return <a class="tx-fn" href={`#${notes}${run[1]}`} data-hx-pop={name(run[1])} aria-label={name(run[1])}>{labels.get(run[1])}</a>;
+  if (run[0] === 's') return <Fragment><Astro.self runs={run[1]} lang={lang} labels={labels} />{run[2] !== null && <a class="tx-fn" href={`#${notes}${run[2]}`} data-hx-pop={name(run[2])} aria-label={name(run[2])}>{labels.get(run[2])}</a>}</Fragment>;
+  if (run[0] === 'p') return <Poem lines={run[1]} lang={lang} labels={labels} />;
+  return <i>{run[1]}</i>;
+})}

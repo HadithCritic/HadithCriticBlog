@@ -1,0 +1,47 @@
+---
+/* One report on a phrase: who it comes from and its page, then the whole of it,
+   the chain on lines of its own and the English beside the Arabic. */
+import type { BookPart, BookReport } from '../../../lib/tafsir-book';
+import { colophonHtml, runningHtml, throughAuthor } from '../../../lib/tafsir-book-sections';
+
+interface Props {
+  report: BookReport;
+  /** Verses whose link target this report carries: the first on each. */
+  opens: number[];
+  author: string;
+  /** The part of the book it begins, or ends, if it does. */
+  begins?: BookPart;
+  ends?: BookPart;
+}
+const { report, opens, author, begins, ends } = Astro.props;
+const html = runningHtml(report);
+const colophon = ends?.colophon && { page: ends.colophon.page, ...colophonHtml(ends.colophon) };
+const pages = report.pageEnd ? `pp. ${report.page}–${report.pageEnd}` : `p. ${report.page}`;
+const shared = report.by?.includes(author);
+const besides = !report.by || shared ? '' : throughAuthor(report, author) ? `, handed down by ${author}` : `, not ${author}`;
+const remarks = [...(report.check ?? []).map((line) => line.replace(/^\w+: /, '')), ...(report.note ? [report.note] : [])];
+---
+
+<li class="tb-say" id={`r${report.n}`}>
+  {opens.map((verse) => <span class="tb-anchor" id={`v${verse}`}></span>)}
+  {begins && <p class="rd-part">Part {begins.n} of the book begins</p>}
+  <p class="rd-who">
+    <span><i class:list={['rd-cell', report.by ? 'is-second' : 'is-first']}></i>From <b>{report.by ?? author}</b>{besides}</span>
+    <a class="tb-page" href={`#r${report.n}`} aria-label={`Link to this report, ${pages}`}>{pages}</a>
+  </p>
+  <div class="rd-pair">
+    <p class="tb-en" set:html={html.en} />
+    <p class="tb-ar" lang="ar" dir="rtl" set:html={html.ar} />
+  </div>
+  {remarks.length > 0 && <details class="rd-more"><summary>Note on the text</summary><p>{remarks.join(' ')}</p></details>}
+</li>
+{ends && colophon && (
+  <li class="tb-say tb-colophon">
+    <p class="rd-part">The copyist’s note at the end of part {ends.n}</p>
+    <p class="rd-who"><span></span><span class="tb-page">p. {colophon.page}</span></p>
+    <div class="rd-pair">
+      <p class="tb-en" set:html={colophon.en} />
+      <p class="tb-ar" lang="ar" dir="rtl" set:html={colophon.ar} />
+    </div>
+  </li>
+)}

@@ -1,21 +1,22 @@
 ---
 /**
- * An article page: one centred column with the contents as a closed list
- * under the header, the header as a title page, the body styled by
- * src/styles/article.css, and the end matter after the last note. There is
+ * An article page. Every study has the same opening (ArticleHeader, with the
+ * contents as a closed list in it), one centered column styled by
+ * src/styles/article.css, the same end matter after the last note
+ * (ArticleEnd) and the band that also closes the front page. There is
  * deliberately no progress bar, reading-settings panel, toolbar or floating
  * control.
  */
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import ArticleHeader from '../../components/article/shell/ArticleHeader.astro';
-import EditionOpening from '../../components/article/edition/EditionOpening.astro';
-import '../../styles/edition.css';
 import ArticleContents from '../../components/article/shell/ArticleContents.astro';
 import ArticleEnd from '../../components/article/shell/ArticleEnd.astro';
 import FootnoteSheet from '../../components/article/shell/FootnoteSheet.astro';
+import ClosingBand from '../../components/ClosingBand.astro';
 import { getCollection, render } from 'astro:content';
 import { scholarlyArticle, author } from '../../lib/seo';
 import { categoryByName } from '../../lib/categories';
+import { toEntries, toStudyLink } from '../../lib/article-index';
 import { blogArtwork } from '../../data/blog/blog-artwork';
 
 export async function getStaticPaths() {
@@ -27,47 +28,34 @@ export async function getStaticPaths() {
     return import.meta.env.DEV || includeDraftArticles || !data.draft;
   });
 
-  const sorted = [...posts].sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
-  const folio = (post: (typeof sorted)[number]) => String(sorted.length - sorted.indexOf(post)).padStart(3, '0');
-  const dateLabel = (date: Date) => date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-
-  return sorted.map((post, index) => {
-    const sameBranch = sorted.filter((p) => p.data.category === post.data.category);
-    const further = sameBranch
-      .filter((p) => p.id !== post.id)
-      .slice(0, 3) // three, newest first: enough to continue, not a feed
-      .map((p) => ({
-        href: `/blogs/${p.id}/`,
-        title: p.data.title,
-        folio: folio(p),
-        dateLabel: dateLabel(p.data.date),
-        description: p.data.description,
-        thumb: blogArtwork[p.id]?.thumbnail ?? p.data.thumbnail ?? "/images/blog/thumbnails/tn.generic.webp"
-      }));
-    const earlier = sorted[index + 1];
-    const later = sorted[index - 1];
+  /* Newest first, numbered and ordered as the archive lists them. */
+  const entries = toEntries(posts);
+  return entries.map((entry, index) => {
+    const branch = entries.filter(({ post }) => post.data.category === entry.post.data.category);
+    const [earlier, later] = [entries[index + 1], entries[index - 1]];
     return {
-      params: { id: post.id },
+      params: { id: entry.post.id },
       props: {
-        post,
-        folio: folio(post),
-        further,
-        categoryCount: sameBranch.length,
-        earlier: earlier ? { href: `/blogs/${earlier.id}/`, title: earlier.data.title } : undefined,
-        later: later ? { href: `/blogs/${later.id}/`, title: later.data.title } : undefined
+        post: entry.post,
+        folio: entry.folio,
+        minutes: entry.minutes,
+        // Three, newest first: enough to continue, not a feed.
+        further: branch.filter((other) => other !== entry).slice(0, 3).map(toStudyLink),
+        categoryCount: branch.length,
+        earlier: earlier && toStudyLink(earlier),
+        later: later && toStudyLink(later)
       }
     };
   });
 }
 
-const { post, folio, further, categoryCount, earlier, later } = Astro.props;
+const { post, folio, minutes, further, categoryCount, earlier, later } = Astro.props;
 const { Content, headings } = await render(post);
 const artwork = blogArtwork[post.id];
 const articleImage = artwork?.src ?? post.data.thumbnail;
 
 const rawBody = post.body || '';
 const wordCount = rawBody.replace(/<[^>]*>/g, '').trim().split(/\s+/).filter(Boolean).length;
-const readingMinutes = Math.max(1, Math.round(wordCount / 200));
 const longDate = (date: Date) => date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
 /* Contents: sections and subsections, once each, never the footnote label. */
@@ -77,7 +65,10 @@ const contents = headings
   .filter((h) => (seen.has(h.slug) ? false : (seen.add(h.slug), true)))
   .map((h) => ({ depth: h.depth, text: h.text, slug: h.slug }));
 const showContents = contents.length >= 2;
-const edition = post.data.edition;
+/* Sections are numbered, unless the author already numbered them. */
+const numbered = !headings.some((h) => h.depth === 2 && /^(?:\d+|[IVX]+)\.\s/.test(h.text));
+/* A post in its own folder brings its own colors and figures: see the README. */
+const own = /\/index\.mdx?$/.test(post.filePath ?? '');
 
 const category = categoryByName(post.data.category);
 const categoryHref = category ? `/blogs/category/${category.slug}/` : '/blogs/';
@@ -123,56 +114,36 @@ const crumbs = [
 >
   {/* A div, not a second main: BaseLayout supplies the page's one main
       landmark, and tests/routes.spec.ts asserts there is exactly one. */}
-  <div class:list={['hc-article', { 'hc-article--edition': edition }]} data-category={post.data.category}>
+  <div
+    class:list={['hc-article', { 'hc-article--own': own, 'hc-article--numbered': numbered }]}
+    data-category={post.data.category}
+    data-ground={category?.ground ?? 'hadith'}
+  >
     {/* The title page spans the page, above the reading column and its margin. */}
-    {edition ? (
-      <EditionOpening
-        title={post.data.title}
-        description={post.data.description}
-        category={post.data.category}
-        categoryHref={categoryHref}
-        author={post.data.author}
-        dateISO={post.data.date.toISOString()}
-        dateLabel={longDate(post.data.date)}
-        updatedISO={post.data.updated?.toISOString()}
-        updatedLabel={post.data.updated ? longDate(post.data.updated) : undefined}
-        readingMinutes={readingMinutes}
-        folio={folio}
-        heroImage={articleImage}
-        heroSrcset={artwork?.srcset}
-        heroWidth={artwork?.width}
-        heroHeight={artwork?.height}
-        heroAlt={artwork?.alt ?? post.data.heroAlt}
-        heroCaption={post.data.heroCaption}
-      >
-        {showContents && <ArticleContents headings={contents} placement="inline" />}
-      </EditionOpening>
-    ) : (
-      <ArticleHeader
-        title={post.data.title}
-        description={post.data.description}
-        category={post.data.category}
-        categoryHref={categoryHref}
-        author={post.data.author}
-        dateISO={post.data.date.toISOString()}
-        dateLabel={longDate(post.data.date)}
-        updatedISO={post.data.updated?.toISOString()}
-        updatedLabel={post.data.updated ? longDate(post.data.updated) : undefined}
-        readingMinutes={readingMinutes}
-        folio={folio}
-        heroImage={articleImage}
-        heroSrcset={artwork?.srcset}
-        heroWidth={artwork?.width}
-        heroHeight={artwork?.height}
-        heroAlt={artwork?.alt ?? post.data.heroAlt}
-        heroEngraving={Boolean(artwork && !artwork.fullFrame)}
-      />
-    )}
+    <ArticleHeader
+      title={post.data.title}
+      description={post.data.description}
+      category={post.data.category}
+      categoryHref={categoryHref}
+      author={post.data.author}
+      dateISO={post.data.date.toISOString()}
+      dateLabel={longDate(post.data.date)}
+      updatedISO={post.data.updated?.toISOString()}
+      updatedLabel={post.data.updated ? longDate(post.data.updated) : undefined}
+      readingMinutes={minutes}
+      folio={folio}
+      heroImage={articleImage}
+      heroSrcset={artwork?.srcset}
+      heroWidth={artwork?.width}
+      heroHeight={artwork?.height}
+      heroAlt={artwork?.alt ?? post.data.heroAlt}
+      heroCaption={post.data.heroCaption}
+    >
+      {showContents && <ArticleContents headings={contents} placement="inline" />}
+    </ArticleHeader>
 
     <div class="hc-article__grid">
       <article id="main-article" class="hc-article__main" aria-labelledby="article-title">
-        {showContents && !edition && <ArticleContents headings={contents} placement="inline" />}
-
         <div class="hc-article-body">
           <Content />
         </div>
@@ -192,4 +163,12 @@ const crumbs = [
     {/* Inside the article so the dialog inherits the reader palette. */}
     <FootnoteSheet />
   </div>
+
+  <ClosingBand
+    label="The HadithCritic Dispatch"
+    title="Read the next study when it is published"
+    text="One email per new study, with a direct link to read it. Unsubscribe anytime."
+    ground={category?.ground}
+    feed
+  />
 </BaseLayout>

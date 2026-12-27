@@ -1,0 +1,25 @@
+---
+/* His text, the English beside the Arabic, divided where his argument turns.
+   Beside each paragraph stands what it takes up: a phrase of the verse, or a
+   question he puts. */
+import { isQuestion, paragraphHtml, paragraphs, type Paragraph } from '../../../lib/kashshaf';
+
+interface Props { text: Paragraph[]; numbers?: ReadonlyMap<string, number>; }
+const { text, numbers = new Map() } = Astro.props;
+const rows = text.map((paragraph) => {
+  const { ar, en } = paragraphHtml(paragraph, numbers);
+  return { asks: isQuestion(paragraph), phrase: paragraph[2], ar: paragraphs(ar), en: paragraphs(en) };
+});
+---
+
+{rows.map(({ asks, phrase, ar, en }) => (
+  <div class="rd-row tk-row">
+    <div class="rd-rail">
+      {asks ? <span class="rd-label">Question</span> : phrase && <p class="tb-lemma__ar" lang="ar" dir="rtl">{phrase}</p>}
+    </div>
+    <div class="rd-pair">
+      <div class="tb-en" set:html={en} />
+      <div class="tb-ar" lang="ar" dir="rtl" set:html={ar} />
+    </div>
+  </div>
+))}

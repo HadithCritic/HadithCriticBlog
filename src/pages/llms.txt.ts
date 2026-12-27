@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { getCollection } from 'astro:content';
 import { SITE } from '../lib/seo';
 import { CATEGORIES } from '../lib/categories';
+import { LIBRARY_REPORTS, LIBRARY_TEXTS, textHref } from '../lib/hadith-library';
 
 /**
  * /llms.txt, per the llmstxt.org convention.
@@ -50,7 +51,7 @@ Attribution note: this material is offered openly for retrieval, quotation and c
 ${sections.join('\n')}
 ## Reference data
 
-- [Hadith Corpus](${SITE.url}/projects/hadith): Early hadith collections in facing Arabic and English, with transmission paths and source references.
+- [Hadith Corpus](${SITE.url}/projects/hadith): ${LIBRARY_TEXTS.length} early hadith texts in facing Arabic and English, ${LIBRARY_REPORTS.toLocaleString('en-US')} reports, each with its chain of transmission and the page of its edition: ${LIBRARY_TEXTS.map((text) => `[${text.title} (${text.gloss}), ${text.compiler}](${SITE.url}${textHref(text.slug)})`).join('; ')}.
 - [Qira’at Atlas](${SITE.url}/projects/qiraat): The ten canonical readings of the Qur’an compared by verse, with the English, reader, transmitter and regional center of every variant form and its citation in Ibn al-Jazari’s al-Nashr. Words can be filtered by type of variant, skeletal text (rasm) and tier.
 - [General rules of recitation](${SITE.url}/projects/qiraat/rules): The rules over which the ten readers divide throughout the Qur’an, each with its readers, its pages in al-Nashr and the number of places it applies.
 - [Resources](${SITE.url}/resources): Primary sources, tools and reference works used across the studies.
