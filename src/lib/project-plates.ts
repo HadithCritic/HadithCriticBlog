@@ -25,6 +25,8 @@ export interface ChainPlate {
   wordsEn: string;
   citation: string;
   href?: string;
+  /** Full source text already contains its own quotation marks. */
+  fullText?: boolean;
 }
 
 /** The text inside the last pair of `open`/`close` marks, or null. */
@@ -53,23 +55,18 @@ export function chainPlate(): ChainPlate {
   };
 }
 
-/** The opening of the report on writing and narrating from the Prophet. */
+/** The same complete report used on the front page, with its own editorial wording. */
 export function hadithHeroPlate(): ChainPlate {
   const narration = writingHadithNarration();
-  const wordsAr = 'لَا تَكْتُبُوا عَنِّي، وَمَنْ كَتَبَ عَنِّي غَيْرَ الْقُرْآنِ فَلْيَمْحُهُ، وَحَدِّثُوا عَنِّي وَلَا حَرَجَ';
-  const wordsEn = 'Do not write from me. Whoever has written anything from me other than the Qurʾān, let him erase it. Narrate from me, and there is no harm in that.';
-  if (!narration.matnAr.startsWith(`«${wordsAr}`) || !narration.matnEn.startsWith(`“${wordsEn}`)) {
-    throw new Error('Hadith hero: the excerpt no longer matches the library record.');
-  }
-
   return {
     nodes: [
       { en: 'The Prophet', ar: 'النبي ﷺ', role: 'source' },
       ...[...narration.chain].reverse().map((link) => ({ ...link, role: 'narrator' as const })),
       { en: 'Muslim', ar: 'مسلم', role: 'compiler' },
     ],
-    wordsAr,
-    wordsEn,
+    wordsAr: narration.matnAr,
+    wordsEn: narration.matnEn,
+    fullText: true,
     citation: `${narration.citation}, no. ${narration.number}`,
     href: narration.href,
   };

@@ -3,7 +3,7 @@ import SiteHeader from '../components/SiteHeader.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 import SearchDialog from '../components/SearchDialog.astro';
 import SubscribeDialog from '../components/SubscribeDialog.astro';
-import { SITE, OG, organization, website, webPage, breadcrumbs, graph, withTrailingSlash, type Crumb, type Graph } from '../lib/seo';
+import { SITE, OG, destinationCard, organization, website, webPage, breadcrumbs, graph, withTrailingSlash, type Crumb, type Graph } from '../lib/seo';
 import '../styles/global.css';
 import '../styles/footer.css';
 import '../styles/research-platform.css';
@@ -56,12 +56,17 @@ const projectPage = /^\/(hadith|research)(\/|$)/.test(Astro.url.pathname) || /^\
 
 const base = Astro.site ?? new URL(Astro.url.origin);
 const canonicalUrl = withTrailingSlash(new URL(canonical ?? Astro.url.pathname, base).href);
-const imageUrl = new URL(image, base).href;
+// Static prerender can double-encode non-ASCII path segments. The canonical URL
+// carries the same actual article slug, with standard URL encoding.
+const stamp = destinationCard(Astro.url.pathname) ?? destinationCard(new URL(canonicalUrl).pathname);
+const shareImage = stamp ?? image;
+const shareAlt = stamp ? title.replace(/\s*\|\s*HadithCritic(?: Projects)?$/, '') : imageAlt;
+const imageUrl = new URL(shareImage, base).href;
 
 // The generated cards are all 1200x630. A remote article thumbnail is not, so
 // the dimensions are only declared for our own cards: a wrong width tells a
 // scraper to crop, which is worse than not telling it anything.
-const isOgCard = image.startsWith('/og/');
+const isOgCard = shareImage.startsWith('/og/');
 
 // Explicitly lift the snippet caps. Search and AI answer surfaces truncate
 // aggressively by default; max-snippet:-1 permits a full-length extract, which
@@ -116,7 +121,7 @@ const nodes: Graph[] = noindex
     <meta property="og:url" content={canonicalUrl} />
     <meta property="og:type" content={type} />
     <meta property="og:image" content={imageUrl} />
-    <meta property="og:image:alt" content={imageAlt} />
+    <meta property="og:image:alt" content={shareAlt} />
     {isOgCard && (
       <>
         <meta property="og:image:type" content="image/jpeg" />
@@ -133,7 +138,7 @@ const nodes: Graph[] = noindex
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={imageUrl} />
-    <meta name="twitter:image:alt" content={imageAlt} />
+    <meta name="twitter:image:alt" content={shareAlt} />
     <title>{title}</title>
     {nodes.length > 0 && <script is:inline type="application/ld+json" set:html={graph(nodes)} />}
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />

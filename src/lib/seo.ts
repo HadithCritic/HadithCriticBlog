@@ -30,7 +30,7 @@ export const ID = {
   author: `${SITE.url}/#author`
 } as const;
 
-import { HADITH_CARDS } from './og-cards';
+import { DESTINATION_CARDS, HADITH_CARDS } from './og-cards';
 
 /**
  * Pages are served at their trailing-slash URL: the static host answers
@@ -52,10 +52,7 @@ const abs = (path: string) => withTrailingSlash(new URL(path, SITE.url).href);
  * Social preview cards.
  *
  * Generated at build time by scripts/og/build-og-images.mjs and committed under
- * public/og as 1200x630 JPEGs. Each section has its own card built from the
- * page's engraving and signature instrument, so a pasted link says which part
- * of the site it is before anyone reads it. Articles keep their own
- * illustrated thumbnails. See the script for why these are static.
+ * public/og as 1200×630 JPEGs, with a matching title for each destination.
  */
 const CATEGORY_CARDS = new Set([
   'origins-early-history',
@@ -77,11 +74,29 @@ export const OG = {
   atlas: '/og/atlas.jpg',
   icma: '/og/icma.jpg',
   qiraat: '/og/qiraat.jpg',
+  variants: '/og/variants.jpg',
   category: (slug?: string | null) =>
     slug && CATEGORY_CARDS.has(slug) ? `/og/category/${slug}.jpg` : OG.blogs,
   /** Falls back to the corpus card for a hadith text added after the cards were generated. */
   hadithText: (slug: string) => (HADITH_CARDS.has(slug) ? `/og/hadith/${slug}.jpg` : OG.corpus)
 } as const;
+
+export function destinationCard(pathname: string): string | undefined {
+  let route = pathname.replace(/\/+$/, '') || '/';
+  try {
+    route = decodeURI(route);
+  } catch {
+    return undefined;
+  }
+  if (Object.hasOwn(DESTINATION_CARDS, route)) return DESTINATION_CARDS[route];
+
+  // Numbered pages use the book's card. Commentary passages use the surah card.
+  const book = route.match(/^\/projects\/(?:hadith|history)\/[^/]+(?=\/)/)?.[0];
+  if (book) return DESTINATION_CARDS[book];
+  const surah = route.match(/^\/projects\/tafsir\/[^/]+\/(\d+)(?:\/|$)/)?.[1];
+  if (surah) return DESTINATION_CARDS[`/projects/tafsir/tabari/${surah}`];
+  return undefined;
+}
 
 export type Graph = Record<string, unknown>;
 
