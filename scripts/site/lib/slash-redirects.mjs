@@ -154,7 +154,7 @@ export function slashRedirects() {
           }
         }
 
-        // Cloudflare counts every line after the first dynamic rule as dynamic,
+        // Cloudflare counts every rule starting at the first dynamic rule as dynamic,
         // so the generated static rules go before any dynamic rule already in
         // the file and the generated dynamic rules go last.
         const firstDynamic = lines.findIndex((line) => {
@@ -163,8 +163,10 @@ export function slashRedirects() {
         });
         const splitAt = firstDynamic === -1 ? lines.length : firstDynamic;
 
-        const staticCount = sources.filter((source) => !isDynamicSource(source)).length + staticRules.length;
-        const dynamicCount = sources.filter(isDynamicSource).length + dynamicRules.length;
+        const rulesBeforeDynamic = lines.slice(0, splitAt)
+          .filter((line) => line.trim() && !line.trimStart().startsWith('#')).length;
+        const staticCount = rulesBeforeDynamic + staticRules.length;
+        const dynamicCount = sources.length - rulesBeforeDynamic + dynamicRules.length;
         if (staticCount > MAX_STATIC_RULES || dynamicCount > MAX_DYNAMIC_RULES) {
           throw new Error(
             `_redirects would hold ${staticCount} static rules (limit ${MAX_STATIC_RULES}) and ` +
